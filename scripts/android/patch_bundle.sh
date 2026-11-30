@@ -12,7 +12,7 @@
 #                                 sheet's checkmark
 #   wry_activity.sh    missing -> UnsatisfiedLinkError in onCreate on every
 #                                 device: the stock activity calls tao 0.34's
-#                                 native names and the vendored tao is 0.37
+#                                 native names and our tao fork is 0.37
 #
 # APP_DIR is the generated Gradle project; it defaults to the release one that
 # `dx bundle --release` writes. debug_apk.sh passes the debug one.

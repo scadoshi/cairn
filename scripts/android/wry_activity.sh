@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Rewrite the dx-generated WryActivity.kt for the vendored tao 0.37. Ported
+# Rewrite the dx-generated WryActivity.kt for our tao 0.37 fork. Ported
 # from zwipe's zcripts/android/wry_activity.sh.
 #
 # dx 0.7 copies wry's Kotlin activity, whose native entry points are
 # `create`, `start`, `resume`, `pause`, `stop`, `save`, `destroy`, `memory`
-# and `focus`: the names tao 0.34 exports. The tao Cairn takes from zwipe
+# and `focus`: the names tao 0.34 exports. The tao Cairn takes from our fork
 # (Cargo.toml's [patch.crates-io], tao 0.37 for iOS 27) exports
 # `onFirstActivityCreate`, `onCreate`, `onStart`, `onResume`, `onPause`,
 # `onStop`, `onDestroy`, `onWindowFocusChanged`, `onLowMemory` and
@@ -17,7 +17,7 @@
 #
 # dx regenerates this file on every build, so run it after `dx build` or
 # `dx bundle` and before the Gradle repackage; patch_bundle.sh does. Delete it
-# when Cairn leaves the vendored tao.
+# when Cairn drops the tao patch.
 #
 # Usage: scripts/android/wry_activity.sh [WRY_ACTIVITY_KT]
 set -euo pipefail

@@ -123,9 +123,8 @@ unused_async = "warn"
 print_stdout = "warn"
 print_stderr = "warn"
 
-# tao from zwipe's vendored copy (tao 0.37.0 labeled 0.34.9, with the iOS
-# event loop running mid-scroll). Cargo.lock pins the zwipe commit;
-# `cargo update -p tao` moves it. Its UIScene support is what lets the app
-# launch on iOS 27; see zwipe/vendor/tao/VENDOR.md.
+# tao 0.37 from our fork, labeled 0.34.9 so dioxus-desktop's `tao ^0.34` takes it.
+# iOS 27 needs 0.37's UISceneDelegate at launch, and the fork's iOS event loop keeps
+# running mid-scroll. ZWIPE.md on the branch says when to drop this.
 [patch.crates-io]
-tao = { git = "https://github.com/scadoshi/zwipe" }
+tao = { git = "https://github.com/scadoshi/tao", branch = "zwipe-0.37" }
