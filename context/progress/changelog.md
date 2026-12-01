@@ -4,6 +4,12 @@ Unreleased entries collect at the top. At cut time they move under a version hea
 
 Every entry added here also goes into portfolio's `src/changelog.rs` in the same sitting, in `UPCOMING` under the next version, reworded to zwipe's rules (one phrase, no period). At cut time the version moves there from `UPCOMING` to the top of `RELEASES`, with the date of its heading here written as `Some(Date::new(year, month, day))`. That file is what scottyfermo.com/projects/cairn/changelog shows, and the app has no other public changelog.
 
+## Unreleased, 1.5.1
+
+- Sheets are one color from the title bar down, split only by the line under the title.
+- When toasts stack or unstack, each eases to its new width, and older ones keep to one line.
+- In the Material and Matte Black dark themes, card borders stand out more against the page.
+
 ## 1.5.0, 2026-11-21
 
 - Stat tiles and the lifetime box have bigger numbers.
