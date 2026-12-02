@@ -84,6 +84,16 @@ cp ~/certs/Count_App_Store.mobileprovision $APP/embedded.mobileprovision
 codesign --force --sign "<HASH-OR-NAME>" --entitlements Entitlements-Release.plist $APP
 ```
 
+If `codesign` fails with `errSecInternalComponent` (dx's own signing step fails the same way), the shell is in an ssh security session, not the GUI login: there the login keychain counts as locked and can't prompt, and `security show-keychain-info ~/Library/Keychains/login.keychain-db` says "User interaction is not allowed". An agent pane hits this when its herdr server was started over ssh (`launchctl managername` prints `Background`, and the server's environment carries `SSH_CONNECTION`). No password is needed: restart the herdr server from a GUI terminal, or run the sign and package steps as a one-shot job in the GUI domain, where the keychain is already unlocked:
+
+```bash
+# sign.plist: Label, ProgramArguments (/bin/bash and a script holding steps 4 and 5),
+# StandardOutPath and StandardErrorPath to a log, RunAtLoad true
+launchctl bootstrap gui/$(id -u) sign.plist   # runs the script once, in the GUI session
+cat sign.log
+launchctl bootout gui/$(id -u)/<Label>        # unload it; nothing persists
+```
+
 ## 5. Package
 
 ```bash
