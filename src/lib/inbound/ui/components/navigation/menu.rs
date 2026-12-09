@@ -10,7 +10,7 @@
 
 use dioxus::prelude::*;
 use orangui::icons::{COG, DockIcon};
-use orangui::{BottomSheet, PaletteIcon, SheetFrame, SheetWide};
+use orangui::{MenuDrawer, MenuRow, MenuSquare, PaletteIcon};
 
 use crate::domain::counter::CounterId;
 use crate::inbound::ui::components::about::{AboutButton, VersionButton};
@@ -38,23 +38,19 @@ pub fn Menu(open: Signal<bool>, route: Route) -> Element {
     let on_home = route == Route::Home {};
     let on_settings = route == Route::Config {};
     rsx! {
-        SheetFrame { wide: SheetWide::Drawer,
-            BottomSheet { open, title: "Menu", closable: true,
-                nav { class: "menu-rows",
-                    if !on_home {
-                        HomeRow {}
-                    }
-                    CounterRows { open, route }
+        MenuDrawer { open,
+            icons: rsx! {
+                if !on_settings {
+                    SettingsIcon {}
                 }
-                div { class: "menu-icons",
-                    if !on_settings {
-                        SettingsIcon {}
-                    }
-                    AboutButton {}
-                    VersionButton {}
-                    ThemeButton { open }
-                }
+                AboutButton {}
+                VersionButton {}
+                ThemeButton { open }
+            },
+            if !on_home {
+                HomeRow {}
             }
+            CounterRows { open, route }
         }
     }
 }
@@ -96,10 +92,10 @@ fn CounterRow(id: CounterId, name: String, lit: bool, mut open: Signal<bool>) ->
     let route: Route = use_route();
     let nav = use_navigator();
     rsx! {
-        button {
-            class: if lit { "menu-row fill sq on" } else { "menu-row fill sq" },
-            r#type: "button",
-            onclick: move |_| {
+        MenuRow {
+            label: name,
+            lit,
+            onclick: move |()| {
                 let target = Route::CounterScreen { id: id.0 };
                 if target == route {
                     open.set(false);
@@ -107,7 +103,6 @@ fn CounterRow(id: CounterId, name: String, lit: bool, mut open: Signal<bool>) ->
                     nav.push(target);
                 }
             },
-            span { "{name}" }
         }
     }
 }
@@ -117,13 +112,11 @@ fn CounterRow(id: CounterId, name: String, lit: bool, mut open: Signal<bool>) ->
 fn HomeRow() -> Element {
     let nav = use_navigator();
     rsx! {
-        button {
-            class: "menu-row fill sq",
-            r#type: "button",
-            onclick: move |_| {
+        MenuRow {
+            label: "Home",
+            onclick: move |()| {
                 nav.push(Route::Home {});
             },
-            span { "Home" }
         }
     }
 }
@@ -133,11 +126,9 @@ fn HomeRow() -> Element {
 fn SettingsIcon() -> Element {
     let nav = use_navigator();
     rsx! {
-        button {
-            class: "nav-sq fill sq",
-            r#type: "button",
-            aria_label: "Settings",
-            onclick: move |_| {
+        MenuSquare {
+            label: "Settings",
+            onclick: move |()| {
                 nav.push(Route::Config {});
             },
             DockIcon { path: COG }
@@ -151,12 +142,10 @@ fn ThemeButton(open: Signal<bool>) -> Element {
     let mut drawer_open = use_context::<ThemeDrawerOpen>().0;
     let mut open = open;
     rsx! {
-        button {
-            class: "nav-sq fill sq",
-            r#type: "button",
-            aria_label: "Theme",
-            "data-action": orangui::THEMES_ACTION,
-            onclick: move |_| {
+        MenuSquare {
+            label: "Theme",
+            action: orangui::THEMES_ACTION,
+            onclick: move |()| {
                 open.set(false);
                 drawer_open.set(true);
             },

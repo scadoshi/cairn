@@ -77,7 +77,10 @@ input {
 .sq,
 .stat-chip,
 .action-dock-btn,
-.sheet-form-drawer > .bottom-sheet {
+.sheet-form-drawer > .bottom-sheet,
+.sheet-form-side > .bottom-sheet,
+.menu-row,
+.menu-square {
     border-radius: var(--sq);
     corner-shape: squircle;
 }
@@ -320,7 +323,8 @@ h2 {
 }
 
 /* The handle on the inner edge. */
-.sheet-form-drawer .sheet-handle {
+.sheet-form-drawer .sheet-handle,
+.sheet-form-side .sheet-handle {
     top: 50%;
     left: 7px;
     width: 4px;
@@ -354,40 +358,11 @@ h2 {
         menu
  ==================== */
 
-.menu-rows {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    min-height: 0;
-    overflow-y: auto;
-}
-
-.menu-row {
-    height: 48px;
-    flex: none;
-    padding: 0 16px;
-    justify-content: flex-start;
-    font-size: 0.9375rem;
-    font-weight: 500;
-    background: var(--fill-soft);
-}
-
-.menu-row > span {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.menu-icons {
-    margin-top: auto;
-    padding-top: 16px;
-    display: flex;
-    gap: 8px;
-}
-
-.menu-icons .nav-sq {
-    background: var(--fill-soft);
+/* The kit's menu drawer, its lit row in the pick color like every other
+   pick. */
+.menu-rows > .menu-row.on {
+    background: var(--ink-palette-5, var(--palette-5));
+    color: var(--bg-primary);
 }
 
 /* ==================

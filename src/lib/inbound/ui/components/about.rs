@@ -4,7 +4,7 @@
 
 use dioxus::prelude::*;
 use orangui::icons::{DockIcon, INFO};
-use orangui::{DialogAction, HintDialog, HintLine};
+use orangui::{DialogAction, HintDialog, HintLine, MenuSquare};
 
 use crate::inbound::ui::APP_VERSION;
 use crate::inbound::ui::components::icons::BANG;
@@ -26,11 +26,7 @@ pub fn AboutButton() -> Element {
             actions: vec![DialogAction::Link { label: "scottyfermo.com".into(), href: SITE_URL.into() }],
             HintLine { "I made Cairn as a personal tool. My other projects are on my site." }
         }
-        button {
-            class: "nav-sq fill sq",
-            r#type: "button",
-            aria_label: "From the developer",
-            onclick: move |_| open.set(true),
+        MenuSquare { label: "From the developer", onclick: move |()| open.set(true),
             DockIcon { path: BANG }
         }
     }
@@ -49,11 +45,7 @@ pub fn VersionButton() -> Element {
             actions: vec![DialogAction::Link { label: "Changelog".into(), href: CHANGELOG_URL.into() }],
             HintLine { "Version {APP_VERSION}" }
         }
-        button {
-            class: "nav-sq fill sq",
-            r#type: "button",
-            aria_label: "About",
-            onclick: move |_| open.set(true),
+        MenuSquare { label: "About", onclick: move |()| open.set(true),
             DockIcon { path: INFO }
         }
     }
