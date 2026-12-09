@@ -282,21 +282,16 @@ h2 {
     order: 1;
 }
 
-/* The kit's ? in a drawer's header, drawn like every other ?. */
+/* The kit fills a drawer header's ?; Cairn sizes it like every other ?. */
 .bottom-sheet .sheet-header > .page-header-corner {
     --sq: 12px;
     width: 24px;
     height: 24px;
     min-width: 0;
     margin: 0;
-    padding: 0;
-    border: 0;
     border-radius: var(--sq);
-    background: var(--fill);
-    color: var(--text-primary);
     font-size: 0.75rem;
     box-shadow: none;
-    opacity: 1;
 }
 
 .bottom-sheet .sheet-header > .modes {
@@ -1477,7 +1472,7 @@ h2 {
     color: var(--ink-accent-tertiary, var(--accent-tertiary));
 }
 
-.info-button,
+.info-button:not(.hint-lit),
 .input-clear-btn {
     color: var(--ink-text-muted, var(--text-muted));
 }
