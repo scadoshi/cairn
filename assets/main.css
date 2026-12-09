@@ -68,7 +68,6 @@ input {
     --float-fill: color-mix(in srgb, var(--text-primary) 6%, var(--bg-primary));
     --float-shadow: 0 1px 3px rgb(0 0 0 / 0.4), 0 0 18px rgb(0 0 0 / 0.42), 0 12px 30px -4px rgb(0 0 0 / 0.65);
     --rule: color-mix(in srgb, var(--text-primary) 16%, transparent);
-    --bone: color-mix(in srgb, var(--text-primary) 11%, transparent);
 }
 
 [class*="theme-"][class*="-light"] {
@@ -254,10 +253,6 @@ h2 {
 .sheet-form-drawer > .bottom-sheet.show {
     transform: none;
     transition: transform 0.24s cubic-bezier(0.2, 0.8, 0.3, 1);
-}
-
-.sheet-form-drawer > .sheet-backdrop {
-    opacity: 1;
 }
 
 /* One header: title left in bold, its ? and any modes after it, a plain x
@@ -540,17 +535,9 @@ h2 {
     margin: 8px 0 22px;
 }
 
-/* Skeletons: each figure and name is a bone the size of its text, the
-   step buttons keep their fill and lose their labels. */
-.skel b,
-.bone {
-    color: transparent;
-    background: linear-gradient(var(--bone), var(--bone)) left center / 100% 0.8em no-repeat;
-}
-
+/* The heatmap's place while it loads. */
 .heat-bone {
     height: 114px;
-    background-size: 100% 100%;
 }
 
 /* A heading with its ? after it, then what it heads. */
@@ -872,27 +859,6 @@ h2 {
     align-items: center;
     gap: 0.35rem;
     flex-shrink: 0;
-}
-
-.hint-body {
-    padding: 0.25rem 0;
-    text-align: left;
-    opacity: 1;
-}
-
-.hint-line {
-    margin-bottom: 0.6rem;
-    line-height: 1.5;
-    font-size: 0.9rem;
-}
-
-.hint-line:last-child {
-    margin-bottom: 0;
-}
-
-.hint-bullets {
-    font-size: 0.9rem;
-    line-height: 1.5;
 }
 
 .line-chart {
