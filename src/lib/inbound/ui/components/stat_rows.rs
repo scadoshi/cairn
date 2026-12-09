@@ -48,6 +48,15 @@ impl Stat {
     }
 }
 
+/// What a counter with nothing logged shows in place of its rows.
+pub const NOTHING_LOGGED: &str = "Nothing logged yet";
+
+/// One muted line standing in for rows that would all read zero.
+#[component]
+pub fn NothingLogged() -> Element {
+    rsx! { p { class: "muted empty-line", "{NOTHING_LOGGED}" } }
+}
+
 /// The rows, in the order given. A row with no qualifier lets its figure
 /// take the qualifier's column too.
 #[component]

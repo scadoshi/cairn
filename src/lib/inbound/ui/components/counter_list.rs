@@ -14,7 +14,7 @@ use orangui::icons::EditIcon;
 use crate::domain::counter::{self, CounterId, format};
 use crate::inbound::ui::components::goal_chips::GoalChips;
 use crate::inbound::ui::components::reveal::Reveal;
-use crate::inbound::ui::components::stat_rows::{self, Num, Stat, StatRows};
+use crate::inbound::ui::components::stat_rows::{self, NothingLogged, Num, Stat, StatRows};
 use crate::inbound::ui::components::steps::Steps;
 use crate::inbound::ui::{self, use_prefs};
 use crate::screens::home::Row;
@@ -47,7 +47,8 @@ pub fn CounterList(
 }
 
 /// One counter on the home list: name, pencil and goal chips up top, the
-/// figures, and the step buttons that adjust today's count.
+/// figures, and the step buttons that adjust today's count. Until anything
+/// is logged, one muted line stands in for the chips and the figures.
 #[component]
 fn CounterSection(
     row: Row,
@@ -97,7 +98,9 @@ fn CounterSection(
                         EditIcon {}
                     }
                 }
-                if let Some(goal) = counter.goal {
+                if !summary.has_logged() {
+                    NothingLogged {}
+                } else if let Some(goal) = counter.goal {
                     GoalChips { goal, days,
                         // Red until the day's share is logged, green after.
                         if let Some(left) = left_today {
@@ -110,6 +113,7 @@ fn CounterSection(
                         }
                     }
                 }
+                if summary.has_logged() {
                 StatRows {
                     rows: vec![
                         Stat::new("lifetime", format::compact(summary.lifetime)),
@@ -117,6 +121,7 @@ fn CounterSection(
                             .with_extra(format!("{}/day", stat_rows::rate(summary.this_year.per_day))),
                         Stat::new("today", format::compact(summary.today)),
                     ],
+                }
                 }
             }
             Steps { name: counter.name.to_string(), step, big, confirm_minus, on_tap: bump }

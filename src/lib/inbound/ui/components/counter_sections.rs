@@ -11,7 +11,7 @@ use crate::inbound::ui::components::counter_hints::{CounterHint, SectionHints};
 use crate::inbound::ui::components::goal_chips::GoalChips;
 use crate::inbound::ui::components::help::Help;
 use crate::inbound::ui::components::reveal::Reveal;
-use crate::inbound::ui::components::stat_rows::{self, Num, Stat, StatRows};
+use crate::inbound::ui::components::stat_rows::{self, NothingLogged, Num, Stat, StatRows};
 use crate::inbound::ui::components::steps::Steps;
 use crate::inbound::ui::{self, use_date_format, use_prefs};
 
@@ -32,7 +32,7 @@ fn week_delta(this_week: u32, last_week: u32) -> String {
 
 /// The top of the screen: the lifetime figure, this month, this week against
 /// the last and today, then the step buttons, which call `on_tap` with their
-/// delta.
+/// delta. Until anything is logged, the figure's 0 and the buttons alone.
 #[component]
 pub fn TopSection(
     counter: Counter,
@@ -73,6 +73,7 @@ pub fn TopSection(
                     span { class: "small muted", "lifetime since {date_format().date(counter.created_on)}" }
                 }
             }
+            if summary.has_logged() {
             StatRows {
                 rows: vec![
                     Stat::new("this month", format::compact(summary.this_month)),
@@ -80,6 +81,7 @@ pub fn TopSection(
                         .with_extra(week_delta(week_total, last_week_total)),
                     Stat::new("today", format::compact(summary.today)),
                 ],
+            }
             }
             Steps {
                 name: counter.name.to_string(),
@@ -115,12 +117,16 @@ pub(crate) fn FeedSection(title: String, hint: CounterHint, children: Element) -
     }
 }
 
-/// This year: total, per day, and where that lands by December.
+/// This year: total, per day, and where that lands by December; one muted
+/// line until anything is logged.
 #[component]
 pub fn YearSection(summary: Summary) -> Element {
     let y = &summary.this_year;
     rsx! {
         FeedSection { title: "{y.year}, day {y.days_elapsed}", hint: CounterHint::Year,
+            if !summary.has_logged() {
+                NothingLogged {}
+            } else {
             StatRows {
                 rows: vec![
                     Stat::new("total", format::compact(y.total)),
@@ -128,6 +134,7 @@ pub fn YearSection(summary: Summary) -> Element {
                     Stat::new("projected", format::compact(summary.projected_year_end))
                         .with_extra("by year end at this pace".into()),
                 ],
+            }
             }
         }
     }
@@ -202,7 +209,7 @@ pub fn GoalSection(summary: Summary, goal: Goal) -> Element {
     }
 }
 
-/// How regular the habit is.
+/// How regular the habit is; one muted line until anything is logged.
 #[component]
 pub fn HabitSection(summary: Summary) -> Element {
     let last = summary.days_since_last.map(|d| match d {
@@ -228,16 +235,24 @@ pub fn HabitSection(summary: Summary) -> Element {
     }
     rsx! {
         FeedSection { title: "Habit", hint: CounterHint::Habit,
-            StatRows { rows }
+            if summary.has_logged() {
+                StatRows { rows }
+            } else {
+                NothingLogged {}
+            }
         }
     }
 }
 
-/// Every year so far: its total, per day and active days.
+/// Every year so far: its total, per day and active days; one muted line
+/// until anything is logged.
 #[component]
 pub fn ByYearSection(summary: Summary) -> Element {
     rsx! {
         FeedSection { title: "By year", hint: CounterHint::ByYear,
+            if !summary.has_logged() {
+                NothingLogged {}
+            } else {
             table { class: "year-table",
                 thead { tr { th { "Year" } th { "Total" } th { "Per day" } th { "Active" } } }
                 tbody {
@@ -251,6 +266,7 @@ pub fn ByYearSection(summary: Summary) -> Element {
                     }
                 }
             }
+            }
         }
     }
 }
@@ -263,7 +279,11 @@ pub fn DangerZone(days: usize, on_delete: EventHandler<()>) -> Element {
         Reveal { class: "item",
             h2 { "Danger zone" }
             div { class: "danger-row",
-                p { class: "muted", "Delete this counter and all {days} of its logged days" }
+                if days == 0 {
+                    p { class: "muted", "Delete this counter" }
+                } else {
+                    p { class: "muted", "Delete this counter and all {days} of its logged days" }
+                }
                 button {
                     class: "fill sq danger-btn",
                     r#type: "button",

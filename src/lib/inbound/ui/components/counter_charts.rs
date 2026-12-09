@@ -11,7 +11,7 @@ use crate::inbound::ui::components::choice::Opt;
 use crate::inbound::ui::components::counter_hints::CounterHint;
 use crate::inbound::ui::components::counter_sections::FeedSection;
 use crate::inbound::ui::components::line_chart::{LineChart, Point};
-use crate::inbound::ui::components::stat_rows::{self, Stat, StatRows};
+use crate::inbound::ui::components::stat_rows::{self, NothingLogged, Stat, StatRows};
 use crate::inbound::ui::{self, use_date_format, use_prefs};
 use crate::screens::counter::{Best, Trend};
 use crate::screens::trend_series::{self, Series};
@@ -84,7 +84,8 @@ pub fn TrendsSection(
     }
 }
 
-/// The best day, week, or month, picked by its buttons: how much, the rate, when.
+/// The best day, week, or month, picked by its buttons: how much, the rate,
+/// when. Until anything is logged, one muted line and no buttons.
 #[component]
 pub fn BestsSection(
     entries: Vec<DayCount>,
@@ -143,6 +144,11 @@ pub fn BestsSection(
         (Best::Week, "Week"),
         (Best::Month, "Month"),
     ];
+    if !summary.has_logged() {
+        return rsx! {
+            FeedSection { title: "Bests", hint: CounterHint::Bests, NothingLogged {} }
+        };
+    }
     rsx! {
         FeedSection { title: "Bests", hint: CounterHint::Bests,
             div { class: "opts",
