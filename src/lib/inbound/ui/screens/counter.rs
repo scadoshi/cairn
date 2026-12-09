@@ -217,10 +217,10 @@ pub fn CounterScreen(id: i64) -> Element {
         HintDialog { open: hint_open, title: "One counter",
             HintLine { "The big number is everything you have ever logged here" }
             HintBullets {
-                HintBullet { "Tap a section's " HintKey { color: "--palette-6", "?" } " for what it shows" }
+                HintBullet { "Tap a section's " HintKey { "?" } " for what it shows" }
                 HintBullet { "Subtracting stops at zero" }
                 HintBullet { HintKey { EditIcon {} } " at the bottom right edits the counter" }
-                HintBullet { HintKey { color: "--color-error", "Delete" } " at the bottom takes the whole history with it" }
+                HintBullet { HintKey { danger: true, "Delete" } " at the bottom takes the whole history with it" }
             }
         }
         EditDrawer { open: rename_open, counter: c.clone(), on_saved: move |()| dispatch.call(Action::Load) }

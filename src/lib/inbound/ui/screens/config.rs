@@ -195,7 +195,7 @@ pub fn Config() -> Element {
         }
         HintDialog { open: screen_hint_open, title: "Settings",
             HintLine { "Settings only. Nothing here edits your counts" }
-            HintLine { "Tap any row's " HintKey { color: "--palette-6", "?" } " to learn what it does" }
+            HintLine { "Tap any row's " HintKey { "?" } " to learn what it does" }
         }
     }
 }
