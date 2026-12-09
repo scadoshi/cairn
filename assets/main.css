@@ -541,6 +541,20 @@ h2 {
     margin-top: 8px;
 }
 
+/* The + it points at, drawn small as the dock's own filled square. */
+.empty-line .key {
+    --sq: 13px;
+    width: 26px;
+    height: 26px;
+    margin-left: 4px;
+    vertical-align: middle;
+}
+
+.empty-line .key svg {
+    width: 15px;
+    height: 15px;
+}
+
 /* The counter's lifetime figure, the screen's anchor; long figures step
    down so every digit fits. */
 .odometer b {

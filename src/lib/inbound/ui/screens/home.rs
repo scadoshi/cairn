@@ -252,7 +252,7 @@ pub fn Home() -> Element {
                         h2 { "No counters yet" }
                         p { class: "muted empty-line",
                             "Create one with "
-                            HintKey { DockIcon { path: icons::PLUS } }
+                            span { class: "key fill sq", DockIcon { path: icons::PLUS } }
                         }
                     }
                 }
