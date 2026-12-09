@@ -1138,12 +1138,25 @@ h2 {
     margin-top: 8px;
 }
 
+/* A picker set inline, so a set too wide for one line breaks into balanced
+   lines (never one chip alone on the last). Each chip carries half the line
+   gap above and below, taken back by the set's own margin. */
 .chs,
 .font-choice {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: flex-end;
-    gap: 8px;
+    display: block;
+    margin-block: -4px;
+    text-align: right;
+    text-wrap: balance;
+}
+
+:is(.chs, .font-choice) > * {
+    display: inline-flex;
+    vertical-align: middle;
+    margin-block: 4px;
+}
+
+:is(.chs, .font-choice) > * + * {
+    margin-left: 8px;
 }
 
 .chs .opt,
