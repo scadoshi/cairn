@@ -10,7 +10,7 @@ use orangui::{
     HintDialog, HintKey, SheetFrame, SheetWide, TextInput, icons,
 };
 
-use crate::domain::counter::{CounterId, CounterName, Goal, Step, stats};
+use crate::domain::counter::{Counter, CounterName, Step, stats};
 use crate::domain::preferences::Celebration;
 use crate::inbound::ui::components::choice::choices;
 use crate::inbound::ui::{self, SharedStore, use_prefs, use_store};
@@ -61,15 +61,22 @@ impl Default for CounterFormState {
 
 impl CounterFormState {
     /// Loads an existing counter's values.
-    pub fn load(
-        &mut self,
-        name: &str,
-        goal: Option<Goal>,
-        step: u32,
-        big_step: Option<u32>,
-        celebration: Option<Celebration>,
-    ) {
-        self.set(&Fields::of(name, goal, step, big_step, celebration));
+    pub fn load(&mut self, counter: &Counter) {
+        let Counter {
+            name,
+            goal,
+            step,
+            big_step,
+            celebration,
+            ..
+        } = counter;
+        self.set(&Fields::of(
+            name.as_str(),
+            *goal,
+            step.get(),
+            big_step.map(Step::get),
+            *celebration,
+        ));
     }
 
     /// Clears the form for a new counter.
@@ -341,27 +348,12 @@ pub fn CreateDrawer(open: Signal<bool>, on_saved: EventHandler<()>) -> Element {
 /// The drawer over an existing counter, loaded with its values each time it
 /// opens. Home's cards and the counter screen both open it.
 #[component]
-pub fn EditDrawer(
-    open: Signal<bool>,
-    id: CounterId,
-    current_name: String,
-    current_goal: Option<Goal>,
-    current_step: u32,
-    current_big_step: Option<u32>,
-    current_celebration: Option<Celebration>,
-    on_saved: EventHandler<()>,
-) -> Element {
+pub fn EditDrawer(open: Signal<bool>, counter: Counter, on_saved: EventHandler<()>) -> Element {
     let mut form = use_hook(CounterFormState::default);
-    let seed_name = current_name;
+    let id = counter.id;
     use_effect(move || {
         if open() {
-            form.load(
-                &seed_name,
-                current_goal,
-                current_step,
-                current_big_step,
-                current_celebration,
-            );
+            form.load(&counter);
         }
     });
     rsx! {
@@ -372,6 +364,7 @@ pub fn EditDrawer(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::domain::counter::Goal;
 
     #[test]
     fn validate_marks_every_wrong_field_at_once() {

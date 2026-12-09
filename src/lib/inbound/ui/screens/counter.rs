@@ -13,7 +13,7 @@ use orangui::{
     ActionDock, HintBullet, HintBullets, HintDialog, HintKey, HintLine, use_screen_hint,
 };
 
-use crate::domain::counter::{self, CounterId, Step, StoreError};
+use crate::domain::counter::{self, CounterId, StoreError};
 use crate::inbound::ui::components::celebration::{self, CelebrationHost};
 use crate::inbound::ui::components::confirm_dialog::ConfirmDialog;
 use crate::inbound::ui::components::counter_charts::{BestsSection, TrendsSection};
@@ -234,16 +234,7 @@ pub fn CounterScreen(id: i64) -> Element {
                 HintBullet { HintKey { color: "--color-error", "Delete" } " at the bottom takes the whole history with it" }
             }
         }
-        EditDrawer {
-            open: rename_open,
-            id,
-            current_name: c.name.to_string(),
-            current_goal: c.goal,
-            current_step: c.step.get(),
-            current_big_step: c.big_step.map(Step::get),
-            current_celebration: c.celebration,
-            on_saved: move |()| dispatch.call(Action::Load),
-        }
+        EditDrawer { open: rename_open, counter: c.clone(), on_saved: move |()| dispatch.call(Action::Load) }
         ConfirmDialog {
             open: confirm_delete,
             title: format!("Delete {}?", c.name),

@@ -290,17 +290,7 @@ pub fn Home() -> Element {
         }
         CreateDrawer { open: create_open, on_saved: reload }
         if let Some(c) = editing() {
-            EditDrawer {
-                key: "{c.id.0}",
-                open: edit_open,
-                id: c.id,
-                current_name: c.name.to_string(),
-                current_goal: c.goal,
-                current_step: c.step.get(),
-                current_big_step: c.big_step.map(crate::domain::counter::Step::get),
-                current_celebration: c.celebration,
-                on_saved: reload,
-            }
+            EditDrawer { key: "{c.id.0}", open: edit_open, counter: c, on_saved: reload }
         }
     }
 }
