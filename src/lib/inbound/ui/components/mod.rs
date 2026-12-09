@@ -3,9 +3,9 @@
 pub mod about;
 pub mod alert_dialog;
 pub mod celebration;
+pub mod choice;
 pub mod counter_form;
 pub mod counter_list;
-pub mod danger_zone;
 pub mod heatmap;
 pub mod icon_sheet;
 pub mod icons;
@@ -14,5 +14,5 @@ pub mod navigation;
 pub mod quote_card;
 pub mod reveal;
 pub mod stats;
+pub mod steps;
 pub mod theme_sheet;
-pub mod tile;

@@ -12,9 +12,9 @@ use dioxus::prelude::*;
 use orangui::icons::EditIcon;
 
 use crate::domain::counter::{self, CounterId, format};
-use crate::inbound::ui::components::alert_dialog::ConfirmDialog;
 use crate::inbound::ui::components::reveal::Reveal;
 use crate::inbound::ui::components::stats::{self, Num, Stat, StatRows};
+use crate::inbound::ui::components::steps::Steps;
 use crate::inbound::ui::{self, use_prefs};
 use crate::screens::home::Row;
 
@@ -78,20 +78,7 @@ fn CounterCard(
         .map(|p| counter::stats::pace_remaining_today(p, summary.today))
         .filter(|left| *left > 0 && Some(*left) != left_today);
     let big = counter.big_step.map(|b| i64::from(b.get()));
-    let mut confirm_open = use_signal(|| false);
-    let mut confirm_big = use_signal(|| false);
     let bump = on_tap;
-
-    // Big on the outside: distance from the center matching magnitude is
-    // what makes the row readable without labels.
-    let steps = [
-        big.map(i64::saturating_neg),
-        Some(step.saturating_neg()),
-        Some(step),
-        big,
-    ]
-    .into_iter()
-    .flatten();
 
     rsx! {
         Reveal { class: "item counter",
@@ -134,41 +121,7 @@ fn CounterCard(
                     ],
                 }
             }
-            div { class: "steps",
-                for delta in steps {
-                    button {
-                        key: "{delta}",
-                        class: "fill sq",
-                        r#type: "button",
-                        onclick: move |_| {
-                            if delta >= 0 || !confirm_minus {
-                                bump.call(delta);
-                            } else if Some(delta.saturating_neg()) == big {
-                                confirm_big.set(true);
-                            } else {
-                                confirm_open.set(true);
-                            }
-                        },
-                        if delta > 0 { "+{delta}" } else { "{delta}" }
-                    }
-                }
-            }
-            if let Some(big) = big {
-                ConfirmDialog {
-                    open: confirm_big,
-                    title: format!("Take {big} off {}?", counter.name),
-                    body: "This subtracts from today's count.".to_string(),
-                    confirm_label: format!("Take {big}"),
-                    on_confirm: move |()| bump.call(-big),
-                }
-            }
-            ConfirmDialog {
-                open: confirm_open,
-                title: format!("Take {step} off {}?", counter.name),
-                body: "This subtracts from today's count.".to_string(),
-                confirm_label: format!("Take {step}"),
-                on_confirm: move |()| bump.call(-step),
-            }
+            Steps { name: counter.name.to_string(), step, big, confirm_minus, on_tap: bump }
         }
     }
 }

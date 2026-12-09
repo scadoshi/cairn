@@ -561,21 +561,116 @@ h2 {
     margin-top: 8px;
 }
 
+/* A section's heading with its ? after it. */
+.item > .h {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 14px;
+}
+
+/* The counter's lifetime figure, the screen's anchor; long figures step
+   down so every digit fits. */
+.odometer b {
+    display: block;
+    font-size: 4.25rem;
+    line-height: 1;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    color: var(--ink-palette-5, var(--palette-5));
+}
+
+.odometer.l b {
+    font-size: 3.2rem;
+}
+
+.odometer.xl b {
+    font-size: 2.5rem;
+}
+
+.odometer span {
+    display: block;
+    margin: 8px 0 22px;
+}
+
+/* Choice buttons: an even grid of separate squircles, three across. */
+.opts {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+}
+
+.opts + .opts {
+    margin-top: 8px;
+}
+
+.opt {
+    height: 34px;
+    font-size: 0.8125rem;
+}
+
+/* The heatmap's caption: one small muted line, its parts joined by commas. */
+.heat-scroll + .heat-readout {
+    align-items: flex-start;
+    margin: 10px 0 0;
+}
+
+.heat-readout-row {
+    justify-content: flex-start;
+    gap: 0;
+}
+
+.heat-readout-tag {
+    border: 0;
+    padding: 0;
+    background: none;
+    font-size: 0.75rem;
+}
+
+.heat-readout-tag + .heat-readout-tag::before {
+    content: ", ";
+}
+
+.opts + .stats {
+    margin-top: 18px;
+}
+
+.chart-note {
+    margin: 14px 0 6px;
+}
+
+.chart-legend {
+    margin-top: 10px;
+}
+
+.goal-chips {
+    margin-bottom: 18px;
+}
+
+.danger-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 16px;
+    margin-top: 14px;
+}
+
+.danger-btn {
+    flex: none;
+    height: 32px;
+    padding: 0 12px;
+    margin-left: auto;
+    background: var(--color-error);
+    color: var(--bg-primary);
+    font-weight: 700;
+}
+
 /* ==================
-     danger zone
+       misc
  ==================== */
 
-/* The Danger zone panel at the foot of the counter screen, under a title in
-   the danger color. Compound selector so it outranks orangui's title color. */
-.settings-list-title.danger-zone-title {
-    color: var(--ink-color-error, var(--color-error));
-}
 
-/* Floating fields, the deck form's shape: labels and inputs straight on the
-   grid, no card. */
-.form-section-title {
-    margin-bottom: 0.5rem;
-}
+
+
 
 .text-center {
     text-align: center;
@@ -595,12 +690,6 @@ h2 {
 .chip-tags-center {
     justify-content: center;
     margin: 0.1rem 0 1rem;
-}
-
-.field-label {
-    font-size: 0.75rem;
-    color: var(--ink-text-muted, var(--text-muted));
-    margin-bottom: 0.4rem;
 }
 
 /* A card arrives when the viewport reaches it: entrance.js marks it pending
@@ -676,30 +765,9 @@ h2 {
     color: var(--logo);
 }
 
-/* ==================
-    sections and cards
- ==================== */
 
-/* A header whose tags sit on the name's own line and wrap into it, rather
-   than forming a block that drops below the name the moment it does not
-   fit. Left-aligned, because space-between on a wrapping row leaves a hole
-   between the name and the first tag. */
-.card-header-flow {
-    justify-content: flex-start;
-    align-items: center;
-    row-gap: 0.35rem;
-}
 
-.card-subtitle {
-    font-size: 0.75rem;
-    color: var(--ink-text-muted, var(--text-muted));
-}
 
-/* The step row, a counter's own controls, at the foot of its card or
-   panel: the kit's action bar, inside the card and tighter. */
-.step-row {
-    padding: 0.75rem 1rem;
-}
 
 /* The typed line and the full line share one grid cell, the full one
    invisible, so the paragraph is its final size before a key is pressed. */
@@ -750,13 +818,6 @@ h2 {
     margin-bottom: 1rem;
 }
 
-.form-body {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    padding: 1rem 1rem 1rem;
-}
-
 /* ==================
         inputs
  ==================== */
@@ -774,118 +835,6 @@ h2 {
 }
 
 /* ==================
-        tiles
- ==================== */
-
-/* A readout: number over name in a small box, three to a row. */
-.tile-grid {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 0.5rem;
-    padding: var(--panel-pad);
-}
-
-.tile-grid-2 {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
-.tile-grid + .tile-grid {
-    padding-top: 0;
-}
-
-.tile {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    text-align: center;
-    min-width: 0;
-    padding: 0.7rem 0.3rem 0.6rem;
-    border: 1px solid var(--border-secondary);
-    border-radius: var(--sq);
-    background-color: var(--bg-sink);
-    box-shadow: var(--shadow-sm);
-}
-
-.tile-value {
-    font-size: 1.6rem;
-    font-weight: 700;
-    line-height: 1.1;
-    font-variant-numeric: tabular-nums;
-    color: var(--ink-palette-5, var(--palette-5));
-    overflow-wrap: anywhere;
-}
-
-/* A date or a word: one line, its size following the tile's width, so nine
-   characters of the monospace face (0.6em each) fit the narrowest tile. */
-.tile:has(> .tile-value-word) {
-    container-type: inline-size;
-}
-
-.tile-value-word {
-    white-space: nowrap;
-    overflow-wrap: normal;
-    font-size: min(1.6rem, 17cqi);
-}
-
-.tile-label {
-    margin-top: 0.3rem;
-    font-size: 0.68rem;
-    line-height: 1.2;
-    color: var(--ink-text-muted, var(--text-muted));
-}
-
-.tile-hint {
-    margin-top: 0.15rem;
-    font-size: 0.62rem;
-    line-height: 1.2;
-    color: var(--ink-text-muted, var(--text-muted));
-}
-
-/* The lifetime figure in the tiles' box, inset to line up with the tile
-   grid under it, which closes up to the tiles' own gap. */
-.odometer {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    margin: var(--panel-pad) var(--panel-pad) 0;
-    padding: 1.25rem 1rem 1rem;
-    border: 1px solid var(--border-secondary);
-    border-radius: var(--sq);
-    background-color: var(--bg-sink);
-    box-shadow: var(--shadow-sm);
-}
-
-.odometer + .tile-grid {
-    padding-top: 0.5rem;
-}
-
-.odometer-value {
-    font-size: clamp(3rem, 14vw, 4.5rem);
-    font-weight: 700;
-    line-height: 1;
-    letter-spacing: 0.05em;
-    font-variant-numeric: tabular-nums;
-    color: var(--ink-palette-5, var(--palette-5));
-}
-
-/* Six-plus digits: step the type down so the full figure still fits. */
-.odometer-value-l {
-    font-size: clamp(2.2rem, 10vw, 3.4rem);
-    letter-spacing: 0.03em;
-}
-
-.odometer-value-xl {
-    font-size: clamp(1.7rem, 7.5vw, 2.6rem);
-    letter-spacing: 0.02em;
-}
-
-.odometer-label {
-    margin-top: 0.5rem;
-    font-size: 0.75rem;
-    color: var(--ink-text-muted, var(--text-muted));
-}
-
-/* ==================
         tables
  ==================== */
 
@@ -893,25 +842,22 @@ h2 {
     width: 100%;
     border-collapse: collapse;
     font-variant-numeric: tabular-nums;
-    font-size: 0.9rem;
 }
 
 .year-table th,
 .year-table td {
+    padding: 4px 0;
+    text-align: right;
+}
+
+.year-table :is(th, td):first-child {
     text-align: left;
-    padding: 0.5rem 1rem;
-    border-bottom: 1px solid var(--border-secondary);
 }
 
 .year-table th {
-    font-size: 0.7rem;
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
+    font-size: 0.75rem;
+    font-weight: 400;
     color: var(--ink-text-muted, var(--text-muted));
-}
-
-.year-table tr:last-child td {
-    border-bottom: none;
 }
 
 /* ==================
@@ -964,39 +910,6 @@ h2 {
    sits level with the sentence it ends. */
 .pref-note > .hint-key {
     font-size: inherit;
-}
-
-/* ==================
-        charts
- ==================== */
-
-.chart-body {
-    padding: 0.75rem 1rem 0.5rem;
-}
-
-/* Chips in a card header take the whole row under the title and wrap, so
-   a long set never runs past the card's clipped edge. */
-.chip-row-tight {
-    flex-basis: 100%;
-    min-width: 0;
-    margin-bottom: 0;
-    gap: 0.35rem;
-    flex-wrap: wrap;
-}
-
-.chip-row-tight .chip {
-    white-space: nowrap;
-}
-
-/* The pace chip keeps the muted fill with the primary text color: the muted
-   tone on its own tint is the faintest chip on a light page. */
-.stat-chip-muted.pace-chip {
-    color: var(--text-primary);
-}
-
-.chip-row-basis {
-    justify-content: center;
-    margin-bottom: 0.5rem;
 }
 
 .line-chart {
@@ -1053,60 +966,6 @@ h2 {
     stroke-width: 1.4;
     stroke-dasharray: 5 4;
     opacity: 0.9;
-}
-
-/* What the chart is, above it, as a plain line. The chips below name the
-   lines and carry the figures; this says what the series is. */
-.chart-note {
-    margin: 0 0 0.3rem;
-    font-size: 0.7rem;
-    color: var(--ink-text-muted, var(--text-muted));
-    text-align: center;
-}
-
-/* A chip that names a line draws that line inside itself. The mark takes
-   currentColor, so it is whatever color the chip already is and the two
-   cannot drift apart. */
-.stat-chip-key {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.35rem;
-}
-
-.chart-key {
-    display: inline-block;
-    width: 1rem;
-    height: 2px;
-    border-radius: 1px;
-    background: currentColor;
-}
-
-.chart-key-overlay {
-    height: 3px;
-}
-
-.chart-key-trend {
-    background: repeating-linear-gradient(
-        to right,
-        currentColor 0 4px,
-        transparent 4px 7px
-    );
-}
-
-/* The band is an area rather than a line, so it is drawn as one: taller,
-   and as faint as the band on the chart. */
-.chart-key-band {
-    height: 0.6rem;
-    border-radius: 2px;
-    opacity: 0.35;
-}
-
-.chart-tags {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: 0.3rem;
-    margin-top: 0.5rem;
 }
 
 /* ==================
