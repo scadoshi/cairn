@@ -1637,3 +1637,70 @@ a.nav-dropdown-item:visited,
 /* The kit puts the stack in the window's bottom-left corner, as far from
    the left edge as from the bottom, the newest at the bottom, and gives it
    all its motion, reduced motion included; nothing here moves it. */
+
+/* Toasts are rare, so each one shows whole: a column that never overlaps,
+   sized to its text and clear of the dock, a squircle tinted by its kind
+   with no outline, the text left, a plain x. */
+.theme-root .toast-container {
+    left: 16px;
+    bottom: calc(28px + var(--keyboard-inset, 0px));
+    max-width: min(28rem, calc(100vw - 96px));
+}
+
+.theme-root .toast-container ol {
+    gap: 8px;
+}
+
+.theme-root .toast-container li,
+.theme-root .toast-container:not(.expanded) li:not(:first-child) {
+    width: auto;
+    min-width: 0;
+    margin-bottom: 0;
+}
+
+.theme-root .toast-container:not(.expanded) li:not(:first-child) [role="alertdialog"] {
+    width: fit-content;
+}
+
+.theme-root .toast-container:not(.expanded) li:not(:first-child) :is([id$="-label"], [id$="-description"]) {
+    overflow: visible;
+    white-space: normal;
+}
+
+.theme-root .toast-container [role="alertdialog"] {
+    padding: 10px 8px 10px 14px;
+    border: 0;
+    border-radius: var(--sq);
+    corner-shape: squircle;
+    box-shadow: var(--float-shadow);
+    line-height: 1.35;
+}
+
+.theme-root .toast-container [data-type="success"] {
+    background: color-mix(in srgb, var(--color-success) 22%, var(--bg-primary));
+}
+
+.theme-root .toast-container [data-type="error"] {
+    background: color-mix(in srgb, var(--color-error) 24%, var(--bg-primary));
+}
+
+.theme-root .toast-container [data-type="warning"] {
+    background: color-mix(in srgb, var(--color-warning) 22%, var(--bg-primary));
+}
+
+.theme-root .toast-container [data-type="info"] {
+    background: color-mix(in srgb, var(--text-primary) 10%, var(--bg-primary));
+}
+
+.theme-root .toast-container [role="alertdialog"] [id$="-label"] {
+    margin: 0;
+    font-size: 0.875rem;
+    letter-spacing: 0;
+    text-align: left;
+}
+
+.theme-root .toast-container [role="alertdialog"] button {
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+}
