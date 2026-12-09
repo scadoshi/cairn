@@ -26,14 +26,14 @@ use crate::inbound::ui::components::celebration::{self, CelebrationHost};
 use crate::inbound::ui::components::choice::Opt;
 use crate::inbound::ui::components::help::Help;
 use crate::inbound::ui::components::icon_drawer::{IconDrawer, IconHint};
-use crate::inbound::ui::components::theme_drawer::{ThemeHint, ThemeSheetOpen};
+use crate::inbound::ui::components::theme_drawer::{ThemeDrawerOpen, ThemeHint};
 use crate::inbound::ui::{
-    SharedStore, TOAST_NORMAL, bump_store_version, use_date_format, use_prefs, use_store,
+    SaveError, SharedStore, TOAST_NORMAL, bump_store_version, use_date_format, use_prefs, use_store,
 };
 use crate::outbound::{app_icon, paths};
 use crate::screens::config::{
-    Action, CONFLICT_BODY, DataRow, Effect, Notice, PendingImport, State, Topic, conflict_names,
-    conflict_title, rollover_label,
+    Action, CONFLICT_BODY, DataRow, Effect, Notice, PendingImport, Pick, State, Topic,
+    conflict_names, conflict_title, file_error, no_backup, picked, rollover_label,
 };
 
 /// The weekdays in the order the Rest days row lists them.
@@ -73,9 +73,10 @@ fn weekday_name(day: Weekday) -> &'static str {
 pub fn Config() -> Element {
     let theme = use_context::<Signal<ThemeConfig>>();
     let store = use_store();
-    let mut theme_open = use_context::<ThemeSheetOpen>().0;
+    let mut theme_open = use_context::<ThemeDrawerOpen>().0;
     let mut date_format = use_date_format();
     let mut prefs = use_prefs();
+    let save_error = use_context::<SaveError>().0;
     let mut icon_open = use_signal(|| false);
     let icon = use_signal(app_icon::current);
     let mut hint_open = use_signal(|| false);
@@ -101,6 +102,12 @@ pub fn Config() -> Element {
         )
     };
     let p = prefs();
+    // The prefs are read in a statement of their own, so no read guard is
+    // alive when the write lands.
+    let mut pick = move |which: Pick| {
+        let next = picked(*prefs.peek(), which);
+        prefs.set(next);
+    };
     let icon_name = if p.app_icon == AppIcon::MatchesTheme {
         "Match theme".to_owned()
     } else {
@@ -110,6 +117,9 @@ pub fn Config() -> Element {
     rsx! {
         div { class: "screen-content",
             div { class: "feed content-enter",
+                if let Some(e) = save_error() {
+                    p { class: "item form-error", "{e}" }
+                }
                 Group { title: "Appearance",
                     Row { label: "Theme", topic: Topic::Theme, help,
                         control: rsx! { Value { text: orangui::display_theme_name(&theme().name), label: "Change theme", onclick: move |()| theme_open.set(true) } },
@@ -118,52 +128,36 @@ pub fn Config() -> Element {
                         control: rsx! { Value { text: icon_name, label: "Change app icon", onclick: move |()| icon_open.set(true) } },
                     }
                     Row { label: "Mark", topic: Topic::Mark, help,
-                        control: choices(Logo::ALL, p.logo, |l| l.label().to_owned(), move |l| prefs.write().logo = l),
+                        control: choices(Logo::ALL, |l| l == p.logo, |l| l.label().to_owned(), move |l| pick(Pick::Mark(l))),
                     }
                     Row { label: "Font", topic: Topic::Font, help,
-                        under: rsx! {
-                            span { class: "chs",
-                                for f in Font::ALL {
-                                    Opt { label: f.label(), on: p.font == f, font: family(f), onclick: move |()| prefs.write().font = f }
-                                }
-                            }
-                        },
+                        under: choices_in(Font::ALL, |f| f == p.font, |f| f.label().to_owned(), |f| Some(family(f)), move |f| pick(Pick::Font(f))),
                     }
                     Row { label: "Dates", topic: Topic::Dates, help,
-                        control: choices(DateFormat::ALL, date_format(), |d| d.label().to_owned(), move |d| date_format.set(d)),
+                        control: choices(DateFormat::ALL, |d| d == date_format(), |d| d.label().to_owned(), move |d| date_format.set(d)),
                     }
                 }
                 Group { title: "When to count",
                     Row { label: "Day starts", topic: Topic::DayStarts, help,
-                        under: choices(Preferences::ROLLOVER_HOURS, p.rollover_hour, rollover_label, move |h| prefs.write().rollover_hour = h),
+                        under: choices(Preferences::ROLLOVER_HOURS, |h| h == p.rollover_hour, rollover_label, move |h| pick(Pick::DayStarts(h))),
                     }
                     Row { label: "Week starts", topic: Topic::WeekStarts, help,
-                        control: choices([Weekday::Mon, Weekday::Sun], p.week_start, |d| weekday_name(d).to_owned(), move |d| prefs.write().week_start = d),
+                        control: choices([Weekday::Mon, Weekday::Sun], |d| d == p.week_start, |d| weekday_name(d).to_owned(), move |d| pick(Pick::WeekStarts(d))),
                     }
                     Row { label: "Rest days", topic: Topic::RestDays, help,
-                        under: rsx! {
-                            span { class: "chs",
-                                for day in WEEK {
-                                    Opt {
-                                        label: weekday_name(day).get(..3).unwrap_or_default(),
-                                        on: preferences::rest_mask_has(p.rest_days, day),
-                                        onclick: move |()| prefs.with_mut(|q| q.rest_days = preferences::rest_mask_toggled(q.rest_days, day)),
-                                    }
-                                }
-                            }
-                        },
+                        under: choices(WEEK, |d| preferences::rest_mask_has(p.rest_days, d), |d| weekday_name(d).get(..3).unwrap_or_default().to_owned(), move |d| pick(Pick::RestDay(d))),
                     }
                 }
                 Group { title: "Counter behavior",
                     Row { label: "Sort counters", topic: Topic::SortCounters, help,
-                        under: choices(CounterOrder::ALL, p.counter_order, |o| o.label().to_owned(), move |o| prefs.write().counter_order = o),
+                        under: choices(CounterOrder::ALL, |o| o == p.counter_order, |o| o.label().to_owned(), move |o| pick(Pick::Sort(o))),
                     }
                     Row { label: "Goal animation", topic: Topic::Celebration, help,
                         control: rsx! { TestButton { picked: p.celebration } },
-                        under: choices(Celebration::ALL, p.celebration, |c| c.label().to_owned(), move |c| prefs.write().celebration = c),
+                        under: choices(Celebration::ALL, |c| c == p.celebration, |c| c.label().to_owned(), move |c| pick(Pick::Animation(c))),
                     }
                     Row { label: "Confirm minus", topic: Topic::ConfirmMinus, help,
-                        control: choices([false, true], p.confirm_minus, |on| if on { "On" } else { "Off" }.to_owned(), move |on| prefs.write().confirm_minus = on),
+                        control: choices([false, true], |on| on == p.confirm_minus, |on| if on { "On" } else { "Off" }.to_owned(), move |on| pick(Pick::ConfirmMinus(on))),
                     }
                 }
                 Group { title: "Data",
@@ -209,12 +203,23 @@ pub fn Config() -> Element {
     }
 }
 
-/// One option button per value in `all`, `current` lit, each calling `set`
-/// with its value.
-fn choices<T: Copy + PartialEq + 'static>(
+/// One option button per value in `all`, lit where `on` holds, each calling
+/// `set` with its value.
+fn choices<T: Copy + 'static>(
     all: impl IntoIterator<Item = T>,
-    current: T,
+    on: impl Fn(T) -> bool,
     label: impl Fn(T) -> String,
+    set: impl FnMut(T) + Clone + 'static,
+) -> Element {
+    choices_in(all, on, label, |_| None, set)
+}
+
+/// [`choices`] with each label drawn in the CSS font family `font` gives it.
+fn choices_in<T: Copy + 'static>(
+    all: impl IntoIterator<Item = T>,
+    on: impl Fn(T) -> bool,
+    label: impl Fn(T) -> String,
+    font: impl Fn(T) -> Option<&'static str>,
     set: impl FnMut(T) + Clone + 'static,
 ) -> Element {
     rsx! {
@@ -222,7 +227,8 @@ fn choices<T: Copy + PartialEq + 'static>(
             for v in all {
                 Opt {
                     label: label(v),
-                    on: v == current,
+                    on: on(v),
+                    font: font(v),
                     onclick: {
                         let mut set = set.clone();
                         move |()| set(v)
@@ -369,8 +375,7 @@ fn export_csv(store: &(impl CounterStore + ?Sized)) -> Result<(usize, PathBuf), 
     for c in counters {
         let entries = store.entries(c.id).map_err(|e| e.to_string())?;
         let path = dir.join(format!("count-{}.csv", c.name.slug()));
-        std::fs::write(&path, csv::render(&entries))
-            .map_err(|e| format!("{}: {e}", path.display()))?;
+        std::fs::write(&path, csv::render(&entries)).map_err(|e| file_error(&path, &e))?;
         written = written.saturating_add(1);
     }
     Ok((written, dir))
@@ -385,7 +390,7 @@ fn write_backup(store: &(impl CounterStore + ?Sized)) -> Result<PathBuf, String>
         .map_err(|e| e.to_string())?;
     let dir = paths::exports().map_err(|e| format!("export folder: {e}"))?;
     let path = paths::backup_file(&dir, Local::now().date_naive());
-    std::fs::write(&path, text).map_err(|e| format!("{}: {e}", path.display()))?;
+    std::fs::write(&path, text).map_err(|e| file_error(&path, &e))?;
     Ok(path)
 }
 
@@ -394,9 +399,9 @@ fn write_backup(store: &(impl CounterStore + ?Sized)) -> Result<PathBuf, String>
 fn read_backup(store: &(impl CounterStore + ?Sized)) -> Result<PendingImport, String> {
     let dir = paths::exports().map_err(|e| format!("export folder: {e}"))?;
     let file = paths::latest_backup(&dir)
-        .map_err(|e| format!("{}: {e}", dir.display()))?
-        .ok_or_else(|| format!("no backup in {}", dir.display()))?;
-    let text = std::fs::read_to_string(&file).map_err(|e| format!("{}: {e}", file.display()))?;
+        .map_err(|e| file_error(&dir, &e))?
+        .ok_or_else(|| no_backup(&dir))?;
+    let text = std::fs::read_to_string(&file).map_err(|e| file_error(&file, &e))?;
     let backup = backup::parse(&text).map_err(|e| e.to_string())?;
     let existing = store.list_counters().map_err(|e| e.to_string())?;
     let conflicts = backup.conflicts(&existing);
@@ -520,7 +525,7 @@ mod tests {
         let html = render(|| {
             rsx! {
                 Row { label: "Mark", topic: Topic::Mark, help: |_| {},
-                    control: choices(Logo::ALL, Logo::Scadoshi, |l| l.label().to_owned(), |_| {}),
+                    control: choices(Logo::ALL, |l| l == Logo::Scadoshi, |l| l.label().to_owned(), |_| {}),
                 }
             }
         });
@@ -537,7 +542,7 @@ mod tests {
         let html = render(|| {
             rsx! {
                 Row { label: "Export", topic: Topic::Export, help: |_| {},
-                    under: choices([1u8, 2, 3], 2, |n| n.to_string(), |_| {}),
+                    under: choices([1u8, 2, 3], |n| n == 2, |n| n.to_string(), |_| {}),
                     note: Notice { row: DataRow::Export, text: "Couldn't export CSV: read-only".to_owned(), failed: true },
                 }
             }
@@ -546,6 +551,31 @@ mod tests {
         let note = html.find(r#"class="note small err""#).unwrap();
         assert!(under < note && !html.contains(r#"class="ctl""#), "{html}");
         assert!(html.contains("export CSV: read-only"), "{html}");
+    }
+
+    #[test]
+    fn test_is_off_while_the_animation_is_off() {
+        fn app(picked: Celebration) -> Element {
+            use_context_provider(|| CelebrationHost(Signal::new(Vec::new())));
+            rsx! { TestButton { picked } }
+        }
+        let render_with = |picked: Celebration| {
+            let mut dom = VirtualDom::new_with_props(
+                |picked: Celebration| rsx! { orangui::ToastStack { Probe { picked } } },
+                picked,
+            );
+            dom.rebuild_in_place();
+            dioxus_ssr::render(&dom)
+        };
+        #[component]
+        fn Probe(picked: Celebration) -> Element {
+            app(picked)
+        }
+        assert!(
+            render_with(Celebration::Off).contains("disabled"),
+            "Off has nothing to play"
+        );
+        assert!(!render_with(Celebration::Confetti).contains("disabled"));
     }
 
     #[test]

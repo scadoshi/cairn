@@ -19,14 +19,14 @@ use crate::outbound::app_icon;
 /// Whether the Themes drawer is up. Provided at the root so the menu, which
 /// folds as it raises the drawer, and Settings both reach it.
 #[derive(Debug, Clone, Copy)]
-pub struct ThemeSheetOpen(pub Signal<bool>);
+pub struct ThemeDrawerOpen(pub Signal<bool>);
 
-/// Provides [`ThemeSheetOpen`] to the tree below and returns its signal, the
+/// Provides [`ThemeDrawerOpen`] to the tree below and returns its signal, the
 /// one the root hands [`ThemeDrawer`]. The signal is made once, so the
 /// drawer and everything that reaches for the context share it across the
 /// root's re-renders.
-pub fn use_theme_sheet_open() -> Signal<bool> {
-    use_context_provider(|| ThemeSheetOpen(Signal::new(false))).0
+pub fn use_theme_drawer_open() -> Signal<bool> {
+    use_context_provider(|| ThemeDrawerOpen(Signal::new(false))).0
 }
 
 /// Redraws the home-screen icon in `kept` when the icon follows the theme.
@@ -204,7 +204,7 @@ mod tests {
     /// the shown theme changes.
     #[component]
     fn Root() -> Element {
-        let open = use_theme_sheet_open();
+        let open = use_theme_drawer_open();
         let tick = use_context_provider(|| Signal::new(0u32));
         rsx! {
             Sheet { open, tick: tick() }
@@ -216,7 +216,7 @@ mod tests {
     #[component]
     fn Sheet(open: Signal<bool>, tick: u32) -> Element {
         let _ = tick;
-        let from_context = use_context::<ThemeSheetOpen>().0;
+        let from_context = use_context::<ThemeDrawerOpen>().0;
         SEEN.with(|seen| seen.borrow_mut().push((open, from_context)));
         rsx! {}
     }

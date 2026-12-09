@@ -1,16 +1,19 @@
 //! Settings: the hint topics, and the Data rows' backup, import and CSV
 //! export with the line each leaves under its row.
 //!
-//! The pickers write the app's preference signal directly, which the app
-//! persists. The files are the client's to write and read: an export or a
+//! A picker's tap is a [`Pick`], applied to the app's preference signal,
+//! which the app persists. The files are the client's to write and read: an export or a
 //! backup is an effect, answered with what happened, and what happened is
 //! said once, in a note under the row that did it.
 
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 
+use chrono::Weekday;
+
 use crate::domain::counter::CounterName;
 use crate::domain::counter::backup::{Backup, OnConflict, Restored};
+use crate::domain::preferences::{self, Celebration, CounterOrder, Font, Logo, Preferences};
 
 /// What Replace and Keep mine do, under the conflict dialog's names.
 pub const CONFLICT_BODY: &str = "Replace swaps yours, and their history, for the backup's. Keep mine leaves yours and imports the rest.";
@@ -32,6 +35,45 @@ pub enum Topic {
     ConfirmMinus,
     Backup,
     Export,
+}
+
+/// A tap on one of Settings' pickers, with the value it stands for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Pick {
+    /// Mark: the letter.
+    Mark(Logo),
+    /// Font: the typeface.
+    Font(Font),
+    /// Day starts: the rollover hour.
+    DayStarts(u32),
+    /// Week starts: Monday or Sunday.
+    WeekStarts(Weekday),
+    /// Rest days: a day, which flips.
+    RestDay(Weekday),
+    /// Sort counters: the order.
+    Sort(CounterOrder),
+    /// Goal animation: the animation.
+    Animation(Celebration),
+    /// Confirm minus: on or off.
+    ConfirmMinus(bool),
+}
+
+/// `prefs` with `pick` applied: a rest day flips, every other pick sets its
+/// value.
+#[must_use]
+pub fn picked(prefs: Preferences, pick: Pick) -> Preferences {
+    let mut next = prefs;
+    match pick {
+        Pick::Mark(logo) => next.logo = logo,
+        Pick::Font(font) => next.font = font,
+        Pick::DayStarts(hour) => next.rollover_hour = hour,
+        Pick::WeekStarts(day) => next.week_start = day,
+        Pick::RestDay(day) => next.rest_days = preferences::rest_mask_toggled(prefs.rest_days, day),
+        Pick::Sort(order) => next.counter_order = order,
+        Pick::Animation(celebration) => next.celebration = celebration,
+        Pick::ConfirmMinus(on) => next.confirm_minus = on,
+    }
+    next
 }
 
 /// The Data row a note sits under.
@@ -87,6 +129,16 @@ fn short(path: &Path) -> String {
         || path.display().to_string(),
         |name| name.to_string_lossy().into_owned(),
     )
+}
+
+/// What failed on `path`, which the note names by its last part.
+pub fn file_error(path: &Path, e: &impl std::fmt::Display) -> String {
+    format!("{}: {e}", short(path))
+}
+
+/// The export folder `dir` holds no backup.
+pub fn no_backup(dir: &Path) -> String {
+    format!("no backup in {}", short(dir))
 }
 
 /// "1 file written to {folder}", "3 files written to {folder}".
@@ -200,7 +252,10 @@ impl State {
                 self.topic = Some(topic);
                 Vec::new()
             }
-            Action::ExportCsv => vec![Effect::ExportCsv],
+            Action::ExportCsv => {
+                self.notice = None;
+                vec![Effect::ExportCsv]
+            }
             Action::Exported(result) => {
                 self.notice = Some(match result {
                     Ok((n, dir)) => Notice::done(DataRow::Export, exported_line(n, &dir)),
@@ -208,7 +263,10 @@ impl State {
                 });
                 Vec::new()
             }
-            Action::SaveBackup => vec![Effect::SaveBackup],
+            Action::SaveBackup => {
+                self.notice = None;
+                vec![Effect::SaveBackup]
+            }
             Action::BackupSaved(result) => {
                 self.notice = Some(match result {
                     Ok(file) => {
@@ -220,7 +278,10 @@ impl State {
                 });
                 Vec::new()
             }
-            Action::Import => vec![Effect::ReadBackup],
+            Action::Import => {
+                self.notice = None;
+                vec![Effect::ReadBackup]
+            }
             // With no name in common it imports at once; otherwise it asks.
             Action::BackupRead(Ok(found)) => {
                 let ask = !found.conflicts.is_empty();
@@ -351,6 +412,97 @@ mod tests {
             restored_line(done(2, 0, 4), &file),
             "Imported 2 counters, kept 4 of yours. Read from b.json"
         );
+    }
+
+    #[test]
+    fn each_pick_sets_its_own_preference_and_nothing_else() {
+        let before = Preferences::default();
+        let cases = [
+            (
+                Pick::Mark(Logo::Scadoshi),
+                Preferences {
+                    logo: Logo::Scadoshi,
+                    ..before
+                },
+            ),
+            (
+                Pick::Font(Font::IosevkaAile),
+                Preferences {
+                    font: Font::IosevkaAile,
+                    ..before
+                },
+            ),
+            (
+                Pick::DayStarts(4),
+                Preferences {
+                    rollover_hour: 4,
+                    ..before
+                },
+            ),
+            (
+                Pick::WeekStarts(Weekday::Sun),
+                Preferences {
+                    week_start: Weekday::Sun,
+                    ..before
+                },
+            ),
+            (
+                Pick::Sort(CounterOrder::Name),
+                Preferences {
+                    counter_order: CounterOrder::Name,
+                    ..before
+                },
+            ),
+            (
+                Pick::Animation(Celebration::Off),
+                Preferences {
+                    celebration: Celebration::Off,
+                    ..before
+                },
+            ),
+            (
+                Pick::ConfirmMinus(true),
+                Preferences {
+                    confirm_minus: true,
+                    ..before
+                },
+            ),
+        ];
+        for (pick, want) in cases {
+            assert_eq!(picked(before, pick), want, "{pick:?}");
+        }
+    }
+
+    #[test]
+    fn a_rest_day_flips_and_leaves_the_others() {
+        let sat = picked(Preferences::default(), Pick::RestDay(Weekday::Sat));
+        let both = picked(sat, Pick::RestDay(Weekday::Sun));
+        assert!(preferences::rest_mask_has(both.rest_days, Weekday::Sat));
+        assert!(preferences::rest_mask_has(both.rest_days, Weekday::Sun));
+        let back = picked(both, Pick::RestDay(Weekday::Sat));
+        assert!(
+            !preferences::rest_mask_has(back.rest_days, Weekday::Sat),
+            "a second tap clears it"
+        );
+        assert!(preferences::rest_mask_has(back.rest_days, Weekday::Sun));
+    }
+
+    #[test]
+    fn a_file_action_clears_the_last_note_as_it_starts() {
+        let mut state = State::default();
+        state.update(Action::Exported(Err("read-only".to_owned())));
+        state.update(Action::Import);
+        assert_eq!(
+            note(&state, DataRow::Export),
+            None,
+            "Import, then Cancel, leaves no stale note"
+        );
+        state.update(Action::BackupSaved(Ok(PathBuf::from("/e/b.json"))));
+        state.update(Action::ExportCsv);
+        assert_eq!(note(&state, DataRow::Backup), None);
+        state.update(Action::Exported(Ok((1, PathBuf::from("/e")))));
+        state.update(Action::SaveBackup);
+        assert_eq!(note(&state, DataRow::Export), None);
     }
 
     #[test]

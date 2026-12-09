@@ -49,6 +49,11 @@ pub fn use_date_format() -> Signal<DateFormat> {
     use_context::<Signal<DateFormat>>()
 }
 
+/// Why the last change to the preferences didn't stick, shown at the top of
+/// Settings; `None` once a save works. Provided by [`App`].
+#[derive(Debug, Clone, Copy)]
+pub struct SaveError(pub Signal<Option<String>>);
+
 /// The preferences, provided by [`App`].
 pub fn use_prefs() -> Signal<Preferences> {
     use_context::<Signal<Preferences>>()
@@ -225,9 +230,9 @@ pub fn App() -> Element {
     use_context_provider(|| components::navigation::menu::MenuOpen(Signal::new(false)));
     use_context_provider(|| StoreVersion(Signal::new(0)));
     // Made once, above the router, so the menu and Settings share it.
-    let theme_sheet_open = components::theme_drawer::use_theme_sheet_open();
-    // The kit's page keys on a keyboard: `t` opens the theme sheet on its search field, `g` `g`
-    // and Shift+G go to the top and bottom of the screen.
+    let theme_drawer_open = components::theme_drawer::use_theme_drawer_open();
+    // The kit's page keys on a keyboard: `t` opens the Themes drawer, `g` `g` and Shift+G go to
+    // the top and bottom of the screen.
     let no_steps = use_signal(|| false);
     orangui::use_page_keys(
         orangui::PageKeys {
@@ -257,13 +262,22 @@ pub fn App() -> Element {
     // entries from the events so history follows the new day boundary.
     let prefs_store = Arc::clone(&store);
     let mut last_rollover = use_signal(move || saved_prefs.rollover_hour);
+    let mut save_error = use_context_provider(|| SaveError(Signal::new(None))).0;
     use_effect(move || {
         let current = prefs();
-        let _ = prefs_store.set_preferences(&current);
+        let mut failed = prefs_store
+            .set_preferences(&current)
+            .err()
+            .map(|e| format!("Couldn't save your settings: {e}"));
         if current.rollover_hour != last_rollover() {
             last_rollover.set(current.rollover_hour);
-            let _ = prefs_store.rebuild_entries(&current);
+            if let Err(e) = prefs_store.rebuild_entries(&current) {
+                failed = Some(format!(
+                    "Couldn't re-sort past taps to the new day start: {e}"
+                ));
+            }
         }
+        save_error.set(failed);
     });
     let saved_format = store.date_format().unwrap_or_default();
     let date_format = use_signal(move || saved_format);
@@ -336,7 +350,7 @@ pub fn App() -> Element {
                 DialogHostView {}
                 // The Themes drawer, beside the dialogs for the same reason:
                 // the folded menu would clip it.
-                components::theme_drawer::ThemeDrawer { open: theme_sheet_open }
+                components::theme_drawer::ThemeDrawer { open: theme_drawer_open }
                 // Same reason as the dialogs: a fixed overlay inside a
                 // screen is clipped by the card or the scroll column.
                 components::celebration::CelebrationHostView {}

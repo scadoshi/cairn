@@ -14,7 +14,7 @@ use orangui::{BottomSheet, PaletteIcon, SheetFrame, SheetWide};
 
 use crate::domain::counter::CounterId;
 use crate::inbound::ui::components::about::{AboutButton, VersionButton};
-use crate::inbound::ui::components::theme_drawer::ThemeSheetOpen;
+use crate::inbound::ui::components::theme_drawer::ThemeDrawerOpen;
 use crate::inbound::ui::router::Route;
 use crate::inbound::ui::{self, StoreVersion, use_prefs, use_store};
 
@@ -148,7 +148,7 @@ fn SettingsIcon() -> Element {
 /// The palette: closes the menu and opens the Themes drawer. `t` presses it.
 #[component]
 fn ThemeButton(open: Signal<bool>) -> Element {
-    let mut sheet_open = use_context::<ThemeSheetOpen>().0;
+    let mut sheet_open = use_context::<ThemeDrawerOpen>().0;
     let mut open = open;
     rsx! {
         button {
@@ -172,7 +172,7 @@ mod tests {
     #[test]
     fn t_finds_the_palette() {
         fn app() -> Element {
-            use_context_provider(|| ThemeSheetOpen(Signal::new(false)));
+            use_context_provider(|| ThemeDrawerOpen(Signal::new(false)));
             let open = use_signal(|| false);
             rsx! { ThemeButton { open } }
         }

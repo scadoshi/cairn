@@ -19,6 +19,12 @@ use crate::screens::draft::Draft;
 /// whether it is the theme's dark palette.
 type Pick = (Option<String>, bool);
 
+/// The pick a light or dark tap makes: the same theme in that mode, or none
+/// while Match theme is lit, since that draws in the theme's own mode.
+fn mode_pick(shown: &Pick, is_dark: bool) -> Option<Pick> {
+    shown.0.clone().map(|name| (Some(name), is_dark))
+}
+
 /// What the App icon row's ? and the drawer's ? say.
 #[component]
 pub fn IconHint(open: Signal<bool>) -> Element {
@@ -82,7 +88,6 @@ pub fn IconDrawer(mut open: Signal<bool>, mut icon: Signal<ThemeConfig>) -> Elem
 
     let (name, dark) = model.read().shown().clone();
     let matching = name.is_none();
-    let mode_name = name.clone();
     rsx! {
         SheetFrame { wide: SheetWide::Drawer,
             BottomSheet {
@@ -97,8 +102,9 @@ pub fn IconDrawer(mut open: Signal<bool>, mut icon: Signal<ThemeConfig>) -> Elem
                     Modes {
                         dark: if matching { theme().is_dark } else { dark },
                         on_pick: move |is_dark| {
-                            if mode_name.is_some() {
-                                model.write().pick((mode_name.clone(), is_dark));
+                            let next = mode_pick(model.peek().shown(), is_dark);
+                            if let Some(next) = next {
+                                model.write().pick(next);
                             }
                         },
                     }
@@ -151,6 +157,20 @@ mod tests {
         rsx! {
             IconDrawer { open, icon }
         }
+    }
+
+    #[test]
+    fn a_mode_tap_keeps_the_theme_and_does_nothing_under_match_theme() {
+        let nord = (Some("nord".to_owned()), true);
+        assert_eq!(
+            mode_pick(&nord, false),
+            Some((Some("nord".to_owned()), false))
+        );
+        assert_eq!(
+            mode_pick(&(None, true), false),
+            None,
+            "Match theme leaves the mode alone"
+        );
     }
 
     #[test]

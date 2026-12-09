@@ -340,39 +340,36 @@ pub struct Preferences {
     /// Which mark the home screen shows.
     pub logo: Logo,
     /// What happens when a daily goal is met.
-    #[serde(deserialize_with = "celebration_or_default")]
+    #[serde(deserialize_with = "known_or_default")]
     pub celebration: Celebration,
     /// What colors the home-screen icon.
     pub app_icon: AppIcon,
     /// The typeface the app's words are set in.
+    #[serde(deserialize_with = "known_or_default")]
     pub font: Font,
 }
 
-/// Reads the stored celebration, falling back to the default for anything
-/// this build does not know.
+/// Reads a stored choice, falling back to its default for anything this
+/// build does not know.
 ///
-/// Settings are one JSON blob, so a variant this build dropped would
-/// otherwise fail the whole struct and quietly reset the theme, the rest
-/// days and the rollover hour along with it. Scanline is one: phones that
-/// picked it while it was offered still have it stored.
-fn celebration_or_default<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Celebration, D::Error> {
+/// Settings are one JSON blob, so a variant this build dropped, or one a newer
+/// build added, would otherwise fail the whole struct and quietly reset the
+/// theme, the rest days and the rollover hour along with it. Scanline is one:
+/// phones that picked it while it was offered still have it stored.
+fn known_or_default<'de, D, T>(d: D) -> Result<T, D::Error>
+where
+    D: serde::Deserializer<'de>,
+    T: Deserialize<'de> + Default,
+{
     #[derive(Deserialize)]
     #[serde(untagged)]
-    enum Stored {
-        Known(Celebration),
-        /// The name of something this build dropped. Kept as a payload so
-        /// serde has a shape to match; nothing reads it.
-        Gone(
-            #[expect(
-                dead_code,
-                reason = "serde needs a payload to match a dropped name; nothing reads it"
-            )]
-            String,
-        ),
+    enum Stored<T> {
+        Known(T),
+        Unknown(serde::de::IgnoredAny),
     }
     Ok(match Stored::deserialize(d)? {
-        Stored::Known(c) => c,
-        Stored::Gone(_) => Celebration::default(),
+        Stored::Known(value) => value,
+        Stored::Unknown(_) => T::default(),
     })
 }
 
@@ -563,6 +560,27 @@ mod tests {
         // The point of the fallback: everything else survives.
         assert_eq!(p.week_start, Weekday::Sun);
         assert_eq!(p.rest_days, 5);
+    }
+
+    #[test]
+    fn an_unknown_font_falls_back_and_keeps_every_other_setting() {
+        let stored = r#"{"week_start":"Sun","rest_days":5,"font":"Comic Sans"}"#;
+        let p: Preferences =
+            serde_json::from_str(stored).expect("stored settings must still parse");
+        assert_eq!(p.font, Font::JetBrainsMono);
+        assert_eq!(p.week_start, Weekday::Sun);
+        assert_eq!(p.rest_days, 5);
+    }
+
+    #[test]
+    fn a_picked_font_round_trips() {
+        let picked = Preferences {
+            font: Font::IosevkaAile,
+            ..Preferences::default()
+        };
+        let json = serde_json::to_string(&picked).unwrap();
+        let back: Preferences = serde_json::from_str(&json).unwrap();
+        assert_eq!(back, picked, "{json}");
     }
 
     #[test]

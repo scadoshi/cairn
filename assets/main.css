@@ -1270,12 +1270,11 @@ h2 {
     margin-bottom: 8px;
 }
 
-.list {
+.grp > .list {
     max-width: 44rem;
 }
 
 .srow {
-    --sq: 14px;
     padding: 8px;
     border-radius: var(--sq);
 }
@@ -1286,18 +1285,18 @@ h2 {
     }
 }
 
-.line {
+.srow > .line {
     display: flex;
     align-items: center;
     gap: 8px;
     min-height: 34px;
 }
 
-.lab {
+.line > .lab {
     white-space: nowrap;
 }
 
-.ctl {
+.line > .ctl {
     margin-left: auto;
     display: flex;
     align-items: center;
@@ -1305,7 +1304,7 @@ h2 {
 }
 
 /* A set too long for the line drops under it, still on the right edge. */
-.under {
+.srow > .under {
     display: flex;
     justify-content: flex-end;
     margin-top: 8px;
@@ -1319,58 +1318,60 @@ h2 {
 }
 
 .chs .opt,
-.act {
+.ctl > .act {
     height: 32px;
     padding: 0 11px;
     font-size: 0.8125rem;
 }
 
-.act.test {
+.ctl > .act.test {
     gap: 6px;
     padding-left: 9px;
 }
 
-.act.test svg {
+.ctl > .act.test svg {
     width: 14px;
     height: 14px;
 }
 
-.act:disabled {
+.ctl > .act:disabled {
     opacity: 0.45;
     cursor: default;
 }
 
-.val {
+.ctl > .val {
     margin-right: 2px;
 }
 
-.pencil {
+.ctl > .pencil {
     width: 32px;
     height: 32px;
 }
 
-.pencil svg {
+.ctl > .pencil svg {
     width: 16px;
     height: 16px;
 }
 
 /* What a file action did, right under its row: a path breaks wherever it
    must. */
-.note {
+.srow > .note {
     margin: 2px 8px 6px;
     text-align: right;
     overflow-wrap: anywhere;
 }
 
-.note.err {
+.srow > .note.err {
     color: var(--ink-color-error, var(--color-error));
 }
 
 /* The proportional face for every word but the marks, which keep the
-   monospace their block letters are drawn in. */
+   monospace their block letters are drawn in, and the chart's ticks and the
+   level-up banner, whose figures and letters line up in columns. JetBrains
+   Mono stands in for the few characters the subset lacks. */
 .font-aile,
-.font-aile :not(.logo, .app-icon-tile pre) {
-    font-family: "Iosevka Aile", sans-serif;
+.font-aile :not(.logo, .app-icon-tile pre, .chart-tick, .levelup-word) {
+    font-family: "Iosevka Aile", "JetBrains Mono", sans-serif;
 }
 
 /* ==================
@@ -1451,12 +1452,12 @@ h2 {
     margin-left: 8px;
 }
 
-.mode {
+.modes > .mode {
     width: 32px;
     height: 32px;
 }
 
-.mode svg {
+.modes > .mode svg {
     width: 17px;
     height: 17px;
 }
