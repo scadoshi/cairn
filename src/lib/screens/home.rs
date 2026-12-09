@@ -136,9 +136,9 @@ pub enum Effect {
     },
     /// Go to the counter's screen.
     Open(CounterId),
-    /// Open the edit sheet on this counter.
+    /// Open the edit drawer on this counter.
     Edit(Counter),
-    /// Open the create sheet.
+    /// Open the create drawer.
     Create,
 }
 

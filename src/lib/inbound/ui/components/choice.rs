@@ -1,5 +1,6 @@
 //! A choice as separate squircle buttons, the current one lit: the trend and
-//! best pickers on the counter screen and every short picker on Settings.
+//! best pickers on the counter screen, every picker on Settings and the
+//! counter form's grids.
 
 use dioxus::prelude::*;
 
@@ -20,6 +21,52 @@ pub fn Opt(
             "aria-pressed": if on { "true" } else { "false" },
             onclick: move |_| onclick.call(()),
             "{label}"
+        }
+    }
+}
+
+/// One option button per value in `all` inside an element of `class`, lit
+/// where `on` holds, each calling `set` with its value.
+///
+/// # Errors
+///
+/// Dioxus's render error, when the markup fails to build.
+pub fn choices<T: Copy + 'static>(
+    class: &'static str,
+    all: impl IntoIterator<Item = T>,
+    on: impl Fn(T) -> bool,
+    label: impl Fn(T) -> String,
+    set: impl FnMut(T) + Clone + 'static,
+) -> Element {
+    choices_in(class, all, on, label, |_| None, set)
+}
+
+/// [`choices`] with each label drawn in the CSS font family `font` gives it.
+///
+/// # Errors
+///
+/// Dioxus's render error, when the markup fails to build.
+pub fn choices_in<T: Copy + 'static>(
+    class: &'static str,
+    all: impl IntoIterator<Item = T>,
+    on: impl Fn(T) -> bool,
+    label: impl Fn(T) -> String,
+    font: impl Fn(T) -> Option<&'static str>,
+    set: impl FnMut(T) + Clone + 'static,
+) -> Element {
+    rsx! {
+        div { class,
+            for v in all {
+                Opt {
+                    label: label(v),
+                    on: on(v),
+                    font: font(v),
+                    onclick: {
+                        let mut set = set.clone();
+                        move |()| set(v)
+                    },
+                }
+            }
         }
     }
 }

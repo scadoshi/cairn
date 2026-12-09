@@ -194,7 +194,7 @@ mod tests {
     use super::*;
 
     thread_local! {
-        /// What each render of `Sheet` saw: the signal handed down as a prop
+        /// What each render of `Drawer` saw: the signal handed down as a prop
         /// beside the one read from the context.
         static SEEN: RefCell<Vec<(Signal<bool>, Signal<bool>)>> = const { RefCell::new(Vec::new()) };
     }
@@ -207,14 +207,14 @@ mod tests {
         let open = use_theme_drawer_open();
         let tick = use_context_provider(|| Signal::new(0u32));
         rsx! {
-            Sheet { open, tick: tick() }
+            Drawer { open, tick: tick() }
         }
     }
 
     /// Stands in for the menu and the drawer together: the menu writes the
     /// context's signal, the drawer reads its prop.
     #[component]
-    fn Sheet(open: Signal<bool>, tick: u32) -> Element {
+    fn Drawer(open: Signal<bool>, tick: u32) -> Element {
         let _ = tick;
         let from_context = use_context::<ThemeDrawerOpen>().0;
         SEEN.with(|seen| seen.borrow_mut().push((open, from_context)));

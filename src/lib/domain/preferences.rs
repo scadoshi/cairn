@@ -36,7 +36,7 @@ impl CounterOrder {
 /// What colors the home-screen icon.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub enum AppIcon {
-    /// The theme picked in the App icon sheet, kept until another pick.
+    /// The theme picked in the App icon drawer, kept until another pick.
     #[default]
     Picked,
     /// The app's theme and its mode, switching with them.

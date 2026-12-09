@@ -21,7 +21,7 @@ use crate::domain::counter::{
 use crate::inbound::ui::components::celebration::{self, CelebrationHost};
 use crate::inbound::ui::components::choice::Opt;
 use crate::inbound::ui::components::confirm_dialog::ConfirmDialog;
-use crate::inbound::ui::components::counter_form::EditSheet;
+use crate::inbound::ui::components::counter_form::EditDrawer;
 use crate::inbound::ui::components::counter_hints::{CounterHint, CounterHintDialog, SectionHints};
 use crate::inbound::ui::components::goal_chips::GoalChips;
 use crate::inbound::ui::components::heatmap::Heatmap;
@@ -340,7 +340,7 @@ pub fn CounterScreen(id: i64) -> Element {
                 HintBullet { HintKey { color: "--color-error", "Delete" } " at the bottom takes the whole history with it" }
             }
         }
-        EditSheet {
+        EditDrawer {
             open: rename_open,
             id,
             current_name: c.name.to_string(),

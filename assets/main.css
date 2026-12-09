@@ -66,33 +66,27 @@ input {
     --fill-soft: color-mix(in srgb, var(--text-primary) 8%, transparent);
     --fill-firm: color-mix(in srgb, var(--text-primary) 14%, transparent);
     --float-fill: color-mix(in srgb, var(--text-primary) 6%, var(--bg-primary));
-    --float-shadow: 0 1px 3px rgb(0 0 0 / 0.4), 0 0 18px rgb(0 0 0 / 0.42), 0 12px 30px -4px rgb(0 0 0 / 0.65);
+    --dock-button-size: 48px;
     --rule: color-mix(in srgb, var(--text-primary) 16%, transparent);
-}
-
-[class*="theme-"][class*="-light"] {
-    --float-shadow: 0 1px 3px rgb(0 0 0 / 0.16), 0 0 18px rgb(0 0 0 / 0.12), 0 12px 30px -4px rgb(0 0 0 / 0.26);
 }
 
 /* The squircle. */
 .sq,
 .stat-chip,
 .action-dock-btn,
-.sheet-form-drawer > .bottom-sheet,
-.alert-dialog {
+.sheet-form-drawer > .bottom-sheet {
     border-radius: var(--sq);
     corner-shape: squircle;
 }
 
-/* What floats over the page: the raised fill and the three-layer shadow. */
+/* What floats over the page: the raised fill and the kit's three-layer
+   shadow. */
 .bar.floating,
 .action-dock-btn,
-.sheet-form-drawer > .bottom-sheet,
-.alert-dialog {
+.sheet-form-drawer > .bottom-sheet {
     background: var(--float-fill);
-    box-shadow: var(--float-shadow);
+    box-shadow: var(--shadow-md);
 }
-
 
 /* The one button: a neutral fill, no outline; the lit choice in accent. */
 .fill {
@@ -243,7 +237,7 @@ h2 {
     bottom: calc(16px + env(safe-area-inset-bottom, 0px));
     left: auto;
     right: 16px;
-    width: min(24rem, calc(100vw - 44px));
+    width: min(25rem, calc(100vw - 44px));
     max-height: none;
     border: 0;
     transform: translateX(calc(100% + 16px));
@@ -318,7 +312,7 @@ h2 {
 }
 
 .bottom-sheet > .sheet-content {
-    padding: 1.25rem 20px 20px 24px;
+    padding: 1.5rem 20px 20px 24px;
 }
 
 /* The content fills the drawer, so a row can sit at its foot. */
@@ -337,19 +331,22 @@ h2 {
     background: color-mix(in srgb, var(--text-primary) 28%, transparent);
 }
 
+/* The check rides the keyboard up, as the page's dock does. */
 .bottom-sheet .sheet-dock {
     position: absolute;
     right: 20px;
-    bottom: 20px;
+    bottom: calc(20px + var(--keyboard-inset, 0px));
     left: auto;
     margin: 0;
 }
 
 /* Save on a drawer: the drawer already floats, so the check is a filled
    square on it with no shadow of its own. */
+.bottom-sheet .sheet-dock {
+    --dock-button-size: 44px;
+}
+
 .bottom-sheet .sheet-dock .action-dock-btn {
-    width: 44px;
-    height: 44px;
     background: var(--fill);
     box-shadow: none;
 }
@@ -410,8 +407,6 @@ h2 {
 }
 
 .action-dock-btn {
-    width: 48px;
-    height: 48px;
     margin: 0;
 }
 
@@ -605,7 +600,7 @@ h2 {
 }
 
 .opt {
-    height: 32px;
+    height: var(--opt-height, 32px);
     font-size: 0.8125rem;
 }
 
@@ -730,7 +725,6 @@ h2 {
     transition: opacity 0.06s;
 }
 
-
 /* ==================
         inputs
  ==================== */
@@ -738,7 +732,6 @@ h2 {
 .form-error {
     color: var(--ink-color-error, var(--color-error));
     font-size: 0.85rem;
-    text-align: center;
 }
 
 /* A field's own error line, sized like the form's bottom one. */
@@ -777,126 +770,6 @@ h2 {
 
 .sheet-title {
     letter-spacing: 0.1em;
-}
-
-/* ==================
-        dialogs
- ==================== */
-
-/* One dialog shape: a floating squircle, title left in bold, text left, no
-   rules. */
-.alert-dialog {
-    width: calc(100% - 48px);
-    max-width: 24rem;
-    --dialog-pad-x: 20px;
-    padding: 20px;
-    gap: 10px;
-    border: 0;
-    text-align: left;
-    line-height: 1.5;
-    font-size: 0.875rem;
-}
-
-.alert-dialog-title {
-    font-size: 1.125rem;
-    font-weight: 700;
-    letter-spacing: 0;
-    color: var(--text-primary);
-}
-
-.alert-dialog-description {
-    margin: 0;
-    padding: 0;
-    font-size: inherit;
-    opacity: 1;
-    color: var(--text-primary);
-}
-
-/* Confirm buttons: equal parts across a phone, each in the gray fill; only
-   one that deletes is red. */
-.alert-dialog-actions {
-    display: grid;
-    grid-auto-flow: column;
-    grid-auto-columns: minmax(0, 1fr);
-    gap: 8px;
-    margin-top: 10px;
-}
-
-.alert-dialog :is(.alert-dialog-cancel, .alert-dialog-action, .alert-dialog-action-danger) {
-    height: 44px;
-    padding: 0 12px;
-    border: 0;
-    border-radius: var(--sq);
-    corner-shape: squircle;
-    box-shadow: none;
-    background: var(--fill);
-    color: var(--text-primary);
-    font-size: 0.875rem;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-}
-
-.alert-dialog .alert-dialog-action-danger {
-    background: var(--color-error);
-    color: var(--bg-primary);
-    font-weight: 700;
-}
-
-.line-chart {
-    display: block;
-    width: 100%;
-    height: 9rem;
-    overflow: visible;
-}
-
-.chart-axis {
-    stroke: var(--border-primary);
-    stroke-width: 1;
-}
-
-.chart-axis-faint {
-    stroke: var(--border-muted);
-    stroke-dasharray: 2 3;
-}
-
-.chart-tick {
-    fill: var(--text-muted);
-    font-family: "JetBrains Mono", monospace;
-    font-size: 8px;
-}
-
-/* The kit's .chart-line draws the line; cairn's is finer. */
-.chart-line {
-    stroke-width: 1.6;
-}
-
-.chart-overlay {
-    color: var(--palette-4);
-    stroke-width: 2.2;
-    animation-duration: 1.3s;
-    animation-delay: 0.15s;
-}
-
-/* The average and the spread around it, drawn behind the data. Muted on
-   purpose: they are background for the line, not a second line. */
-.chart-band {
-    fill: var(--text-muted);
-    opacity: 0.1;
-}
-
-.chart-mean {
-    stroke: var(--text-muted);
-    stroke-width: 1;
-    stroke-dasharray: 1 4;
-    opacity: 0.7;
-}
-
-.chart-trend {
-    stroke: var(--palette-2);
-    stroke-width: 1.4;
-    stroke-dasharray: 5 4;
-    opacity: 0.9;
 }
 
 /* ==================
@@ -1373,6 +1246,7 @@ h2 {
 /* Each label left in the text color over its field: a field to the next
    label 1rem, a label to its field 0.5rem. */
 .counter-form {
+    --opt-height: 36px;
     display: flex;
     flex-direction: column;
 }
@@ -1527,8 +1401,7 @@ h2 {
 
 .message-error,
 .btn-danger,
-.btn-action-danger,
-.alert-dialog-action-danger {
+.btn-action-danger {
     color: var(--ink-color-error, var(--color-error));
 }
 
@@ -1539,18 +1412,16 @@ h2 {
     }
 }
 
-/* The sheet's × and a dialog's text read at 4.5:1 or better
-   in every theme: the text color a fifth of the way to the panel on a dark
-   theme, barely eased on a light one, where the theme's own text sits near
-   that bar. The kit fades the sheet's × and a dialog's text with opacity;
-   each eases its color instead. */
-.sheet-close,
-.alert-dialog-description {
+/* The sheet's × reads at 4.5:1 or better in every theme: the text color a
+   fifth of the way to the panel on a dark theme, barely eased on a light
+   one, where the theme's own text sits near that bar. The kit fades it with
+   opacity; it eases its color instead. */
+.sheet-close {
     opacity: 1;
     color: color-mix(in srgb, var(--text-primary) 80%, var(--bg-primary));
 }
 
-[class*="theme-"][class*="-light"] :is(.sheet-close, .alert-dialog-description) {
+[class*="theme-"][class*="-light"] .sheet-close {
     color: color-mix(in srgb, var(--text-primary) 95%, var(--bg-primary));
 }
 

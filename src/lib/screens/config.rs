@@ -371,6 +371,16 @@ mod tests {
     }
 
     #[test]
+    fn a_failure_names_the_file_or_folder_not_the_full_path() {
+        let docs = Path::new("/var/mobile/Containers/Data/Application/X/Documents");
+        assert_eq!(no_backup(docs), "no backup in Documents");
+        assert_eq!(
+            file_error(&docs.join("count-pushups.csv"), &"permission denied"),
+            "count-pushups.csv: permission denied"
+        );
+    }
+
+    #[test]
     fn the_labels_read_as_the_app_says_them() {
         assert_eq!(conflict_title(1), "1 counter is already here");
         assert_eq!(conflict_title(2), "2 counters are already here");

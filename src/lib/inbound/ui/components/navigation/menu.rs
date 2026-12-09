@@ -148,7 +148,7 @@ fn SettingsIcon() -> Element {
 /// The palette: closes the menu and opens the Themes drawer. `t` presses it.
 #[component]
 fn ThemeButton(open: Signal<bool>) -> Element {
-    let mut sheet_open = use_context::<ThemeDrawerOpen>().0;
+    let mut drawer_open = use_context::<ThemeDrawerOpen>().0;
     let mut open = open;
     rsx! {
         button {
@@ -158,7 +158,7 @@ fn ThemeButton(open: Signal<bool>) -> Element {
             "data-action": orangui::THEMES_ACTION,
             onclick: move |_| {
                 open.set(false);
-                sheet_open.set(true);
+                drawer_open.set(true);
             },
             PaletteIcon {}
         }

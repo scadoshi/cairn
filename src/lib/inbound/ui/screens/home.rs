@@ -24,9 +24,7 @@ use orangui::{
 use crate::domain::counter::{Counter, CounterId, format};
 use crate::domain::preferences::Logo;
 use crate::inbound::ui::components::celebration::{self, CelebrationHost};
-use crate::inbound::ui::components::counter_form::{
-    CounterDrawer, CounterFormState, EditSheet, save_form,
-};
+use crate::inbound::ui::components::counter_form::{CreateDrawer, EditDrawer};
 use crate::inbound::ui::components::counter_list::CounterList;
 use crate::inbound::ui::components::quote_card::QuoteCard;
 use crate::inbound::ui::components::reveal::Reveal;
@@ -34,7 +32,6 @@ use crate::inbound::ui::components::skeleton::{CounterSkeleton, SkeletonRows};
 use crate::inbound::ui::components::stat_rows::{Num, Stat, StatRows};
 use crate::inbound::ui::router::Route;
 use crate::inbound::ui::{self, SharedStore, use_date_format, use_prefs, use_store};
-use crate::screens::counter_form::Mode;
 use crate::screens::home::{Action, Effect, Row, State};
 use crate::screens::tap::Outcome;
 
@@ -45,7 +42,7 @@ pub(crate) const LOGO_CAIRN: &str = include_str!("../../../../../assets/c.txt");
 const LOGO_SCADOSHI: &str = include_str!("../../../../../assets/s.txt");
 
 /// Performs what Home's model asks: the store's reads and writes, the
-/// toasts and celebrations, the navigation and the sheets.
+/// toasts and celebrations, the navigation and the drawers.
 #[derive(Clone, Copy)]
 struct Driver {
     state: Signal<State>,
@@ -106,9 +103,9 @@ impl Driver {
                 None
             }
             Effect::Edit(counter) => {
-                // Mount the sheet closed, then open it a beat later. One
+                // Mount the drawer closed, then open it a beat later. One
                 // that mounts already open has no off-screen state to slide
-                // up from, so it appears in place instead of rising. The
+                // in from, so it appears in place instead of sliding. The
                 // wait has to outlast BottomSheet's own premount guard,
                 // which drops `transition: none` after WebKit's first
                 // post-insert paint.
@@ -291,9 +288,9 @@ pub fn Home() -> Element {
                 HintBullet { HintKey { DockIcon { path: icons::PLUS } } " at the bottom right starts a counter" }
             }
         }
-        CreateSheet { open: create_open, on_created: reload }
+        CreateDrawer { open: create_open, on_saved: reload }
         if let Some(c) = editing() {
-            EditSheet {
+            EditDrawer {
                 key: "{c.id.0}",
                 open: edit_open,
                 id: c.id,
@@ -305,33 +302,5 @@ pub fn Home() -> Element {
                 on_saved: reload,
             }
         }
-    }
-}
-
-/// Create a counter in a sheet, the same form the edit sheet uses.
-#[component]
-fn CreateSheet(open: Signal<bool>, on_created: EventHandler<()>) -> Element {
-    let mut open = open;
-    let store = use_store();
-    let prefs = use_prefs();
-    let mut form = use_hook(CounterFormState::default);
-
-    // Every open starts blank.
-    use_effect(move || {
-        if open() {
-            form.clear();
-        }
-    });
-
-    let save = move |()| {
-        let today = ui::today(&prefs.peek());
-        if save_form(&mut form, Mode::Create, &store, today) {
-            on_created.call(());
-            open.set(false);
-        }
-    };
-
-    rsx! {
-        CounterDrawer { open, title: "Create counter", form, on_save: save }
     }
 }

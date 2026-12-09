@@ -2,7 +2,7 @@
 //!
 //! iOS keeps the choice itself, so nothing is stored here: every read asks
 //! the OS for its alternate icon name. Every other platform has one fixed
-//! icon, and the pick is held for the session so the sheet behaves the same
+//! icon, and the pick is held for the session so the drawer behaves the same
 //! there. Whether the icon follows the theme is a preference, stored with
 //! the rest.
 //!

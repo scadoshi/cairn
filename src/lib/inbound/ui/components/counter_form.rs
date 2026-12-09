@@ -12,11 +12,13 @@ use orangui::{
 
 use crate::domain::counter::{CounterId, CounterName, Goal, Step, stats};
 use crate::domain::preferences::Celebration;
-use crate::inbound::ui::components::choice::Opt;
+use crate::inbound::ui::components::choice::choices;
 use crate::inbound::ui::{self, SharedStore, use_prefs, use_store};
-use crate::screens::counter_form::{Fields, FormErrors, GoalUnit, Mode, ValidCounter, Write};
+use crate::screens::counter_form::{
+    Fields, FormErrors, GoalUnit, Mode, ValidCounter, Write, amount_typed,
+};
 
-/// The form's state, owned by the host sheet.
+/// The form's state, owned by the drawer.
 #[derive(Clone, Copy, PartialEq)]
 pub struct CounterFormState {
     /// Counter name as typed.
@@ -119,7 +121,7 @@ impl CounterFormState {
 /// the app the store changed, which draws the change in place. Returns
 /// whether it saved; a failed write leaves its message at the bottom of the
 /// form. A new counter starts on `today`.
-pub fn save_form(
+fn save_form(
     form: &mut CounterFormState,
     mode: Mode,
     store: &SharedStore,
@@ -163,9 +165,10 @@ fn use_revalidate_on_edit(state: CounterFormState) {
 }
 
 /// The form body: each label left over its field, single choices as an even
-/// grid of option buttons, the derived rates under the period.
+/// grid of option buttons, the derived rates under the period. Enter in a
+/// field calls `on_enter`, as the Save check does.
 #[component]
-pub fn CounterForm(state: CounterFormState) -> Element {
+pub fn CounterForm(state: CounterFormState, on_enter: EventHandler<()>) -> Element {
     let CounterFormState {
         name,
         amount,
@@ -186,38 +189,45 @@ pub fn CounterForm(state: CounterFormState) -> Element {
         ..Fields::blank()
     };
     let preview = shown.preview(days);
-    let big_steps = shown.big_steps();
+    // Zero is "none", and it comes first so the default reads as the absence
+    // of a second button rather than a size.
+    let big_steps: Vec<u32> = std::iter::once(0).chain(shown.big_steps()).collect();
+    // Default first: most counters follow the app-wide setting rather than
+    // each carrying its own.
+    let animations = std::iter::once(None).chain(Celebration::ALL.map(Some));
     let errors = errors();
     let field_error = |message: &Option<String>| message.as_deref().map(ui::sentence_case);
 
     rsx! {
-        form { class: "counter-form", onsubmit: move |e| e.prevent_default(),
+        form {
+            class: "counter-form",
+            onsubmit: move |e| e.prevent_default(),
+            onkeydown: move |e| {
+                if e.key() == Key::Enter {
+                    e.prevent_default();
+                    on_enter.call(());
+                }
+            },
             TextInput {
                 value: name,
                 id: "counter_name",
                 label: "Name",
-                placeholder: "Not set",
                 maxlength: CounterName::MAX_LEN,
                 error: field_error(&errors.name),
             }
             // A text field, not type=number: iOS WebKit drops keystrokes when a
             // number input's value is rewritten mid-typing, which a bound value
-            // does on every key. inputmode still brings up the number pad, and
-            // the filter keeps only digits.
+            // does on every key. inputmode still brings up the number pad.
             TextInput {
                 value: amount,
                 id: "counter_goal",
                 label: "Goal",
                 placeholder: "Not set",
                 inputmode: "numeric",
-                filter: move |typed: String| typed.chars().filter(char::is_ascii_digit).collect::<String>(),
+                filter: move |typed: String| amount_typed(&typed),
                 error: field_error(&errors.goal),
             }
-            div { class: "opts",
-                for (u, label) in [(GoalUnit::Day, "Per day"), (GoalUnit::Week, "Per week"), (GoalUnit::Year, "Per year")] {
-                    Opt { label, on: unit() == u, onclick: move |()| unit.set(u) }
-                }
-            }
+            {choices("opts", [GoalUnit::Day, GoalUnit::Week, GoalUnit::Year], |u| u == unit(), |u| u.label().to_owned(), move |u| unit.set(u))}
             if let Some(parts) = preview {
                 div { class: "chips",
                     for (text, entered) in parts {
@@ -229,35 +239,17 @@ pub fn CounterForm(state: CounterFormState) -> Element {
                 }
             }
             FieldLabel { label: "Step" }
-            div { class: "opts five",
-                for n in Step::ALLOWED {
-                    Opt { label: n.to_string(), on: step() == n, onclick: move |()| step.set(n) }
-                }
-            }
+            {choices("opts five", Step::ALLOWED, |n| n == step(), |n| n.to_string(), move |n| step.set(n))}
             if let Some(e) = field_error(&errors.step) {
                 p { class: "form-error", "{e}" }
             }
             FieldLabel { label: "Big step" }
-            div { class: "opts five",
-                // Zero is "none", and it comes first so the default reads as
-                // the absence of a second button rather than a size.
-                Opt { label: "None", on: big_step() == 0, onclick: move |()| big_step.set(0) }
-                for n in big_steps {
-                    Opt { label: n.to_string(), on: big_step() == n, onclick: move |()| big_step.set(n) }
-                }
-            }
+            {choices("opts five", big_steps, |n| n == big_step(), |n| if n == 0 { "None".to_owned() } else { n.to_string() }, move |n| big_step.set(n))}
             if let Some(e) = field_error(&errors.big_step) {
                 p { class: "form-error", "{e}" }
             }
             FieldLabel { label: "Goal animation" }
-            div { class: "opts four",
-                // Default first: most counters should follow the app-wide
-                // setting rather than each carrying its own opinion.
-                Opt { label: "Default", on: celebration().is_none(), onclick: move |()| celebration.set(None) }
-                for c in Celebration::ALL {
-                    Opt { label: c.label(), on: celebration() == Some(c), onclick: move |()| celebration.set(Some(c)) }
-                }
-            }
+            {choices("opts four", animations, |c| c == celebration(), |c| c.map_or("Default", Celebration::label).to_owned(), move |c| celebration.set(c))}
             if let Some(e) = field_error(&errors.form) {
                 p { class: "form-error", "{e}" }
             }
@@ -272,31 +264,44 @@ fn FormHint(open: Signal<bool>) -> Element {
         HintDialog { open, title: "Counter",
             HintBullets {
                 HintBullet { HintKey { "Name" } " names the counter and its CSV export" }
-                HintBullet { HintKey { "Goal" } " is optional. Any period becomes what today has to clear, and changing it leaves logged days alone" }
+                HintBullet { HintKey { "Goal" } " is optional. Changing it leaves logged days alone" }
+                HintBullet { HintKey { "Per day" } " " HintKey { "Per week" } " " HintKey { "Per year" } " say what the goal counts; today's share follows from it" }
                 HintBullet { HintKey { "Step" } " is how much one tap adds, and minus takes off" }
-                HintBullet { HintKey { "Big step" } " adds a second, larger pair of buttons" }
-                HintBullet { HintKey { "Default" } " plays the goal animation set in Settings" }
+                HintBullet { HintKey { "Big step" } " adds a second pair of buttons, and has to be larger than the step" }
+                HintBullet { HintKey { "Goal animation" } " plays when this counter finishes its day. " HintKey { "Default" } " follows Settings" }
             }
         }
     }
 }
 
-/// The drawer Create and Edit share: `form` under `title`, its hint behind
-/// the header's ?, and Save as the check at its foot, calling `on_save`.
+/// The drawer Create and Edit share: the form in `mode` under its title, its
+/// hint behind the header's ?, and Save as the check at its foot. Save, or
+/// Enter in a field, checks and writes the counter, then calls `on_saved`
+/// and closes.
 #[component]
-pub fn CounterDrawer(
-    open: Signal<bool>,
-    title: &'static str,
+fn CounterDrawer(
+    mut open: Signal<bool>,
+    mode: Mode,
     form: CounterFormState,
-    on_save: EventHandler<()>,
+    on_saved: EventHandler<()>,
 ) -> Element {
     let hint = use_signal(|| false);
+    let store = use_store();
+    let prefs = use_prefs();
+    let mut form = form;
+    let save = use_callback(move |()| {
+        let today = ui::today(&prefs.peek());
+        if save_form(&mut form, mode, &store, today) {
+            on_saved.call(());
+            open.set(false);
+        }
+    });
     rsx! {
         SheetFrame { wide: SheetWide::Drawer,
-            BottomSheet { open, title, hint: Some(hint), closable: true,
-                CounterForm { state: form }
+            BottomSheet { open, title: mode.title(), hint: Some(hint), closable: true,
+                CounterForm { state: form, on_enter: move |()| save.call(()) }
                 ActionDock { place: DockPlace::Sheet,
-                    DockAction { label: "Save", icon: icons::CHECK, onclick: move |()| on_save.call(()) }
+                    DockAction { label: "Save", icon: icons::CHECK, onclick: move |()| save.call(()) }
                 }
             }
         }
@@ -304,11 +309,24 @@ pub fn CounterDrawer(
     }
 }
 
-/// The drawer over an existing counter, loaded with its values each time it
-/// opens. Here rather than on either screen because both reach it: the card
-/// on the list and the counter screen itself.
+/// The drawer for a new counter, blank each time it opens.
 #[component]
-pub fn EditSheet(
+pub fn CreateDrawer(open: Signal<bool>, on_saved: EventHandler<()>) -> Element {
+    let mut form = use_hook(CounterFormState::default);
+    use_effect(move || {
+        if open() {
+            form.clear();
+        }
+    });
+    rsx! {
+        CounterDrawer { open, mode: Mode::Create, form, on_saved }
+    }
+}
+
+/// The drawer over an existing counter, loaded with its values each time it
+/// opens. Home's cards and the counter screen both open it.
+#[component]
+pub fn EditDrawer(
     open: Signal<bool>,
     id: CounterId,
     current_name: String,
@@ -318,10 +336,7 @@ pub fn EditSheet(
     current_celebration: Option<Celebration>,
     on_saved: EventHandler<()>,
 ) -> Element {
-    let mut open = open;
-    let store = use_store();
     let mut form = use_hook(CounterFormState::default);
-
     let seed_name = current_name;
     use_effect(move || {
         if open() {
@@ -334,18 +349,8 @@ pub fn EditSheet(
             );
         }
     });
-
-    let prefs = use_prefs();
-    let save = move |()| {
-        let today = ui::today(&prefs.peek());
-        if save_form(&mut form, Mode::Edit(id), &store, today) {
-            on_saved.call(());
-            open.set(false);
-        }
-    };
-
     rsx! {
-        CounterDrawer { open, title: "Edit counter", form, on_save: save }
+        CounterDrawer { open, mode: Mode::Edit(id), form, on_saved }
     }
 }
 
@@ -371,19 +376,34 @@ mod tests {
         });
     }
 
+    fn render(app: fn() -> Element) -> String {
+        let mut dom = VirtualDom::new(app);
+        dom.rebuild_in_place();
+        dioxus_ssr::render(&dom)
+    }
+
     #[test]
     fn the_drawer_lays_out_each_choice_as_a_grid_with_the_defaults_lit() {
         fn app() -> Element {
+            use_context_provider(|| -> SharedStore {
+                std::sync::Arc::new(crate::outbound::sqlite::SqliteStore::in_memory().unwrap())
+            });
+            use_context_provider(
+                || Signal::new(crate::domain::preferences::Preferences::default()),
+            );
             let open = use_signal(|| true);
-            let form = use_hook(CounterFormState::default);
-            rsx! { CounterDrawer { open, title: "Create counter", form, on_save: |()| {} } }
+            rsx! { CreateDrawer { open, on_saved: |()| {} } }
         }
-        let mut dom = VirtualDom::new(app);
-        dom.rebuild_in_place();
-        let html = dioxus_ssr::render(&dom);
+        let html = render(app);
         assert!(
             html.contains("sheet-form-drawer"),
             "a drawer, not a bottom sheet: {html}"
+        );
+        assert!(html.contains("Create counter"), "{html}");
+        assert_eq!(
+            html.matches("page-header-corner").count(),
+            1,
+            "one ?, in the header: {html}"
         );
         assert_eq!(
             html.matches(r#"class="opts five""#).count(),
@@ -398,6 +418,26 @@ mod tests {
             .collect();
         assert_eq!(lit, ["Per day", "1", "None", "Default"], "{html}");
         assert!(html.contains(r#"aria-label="Save""#), "{html}");
+    }
+
+    #[test]
+    fn a_field_s_error_sits_right_under_it() {
+        fn app() -> Element {
+            let state = use_hook(|| {
+                let mut state = CounterFormState::default();
+                state.errors.set(FormErrors {
+                    big_step: Some("the big step must be larger than the step".to_owned()),
+                    ..FormErrors::default()
+                });
+                state
+            });
+            rsx! { CounterForm { state, on_enter: |()| {} } }
+        }
+        let html = render(app);
+        let big = html.find(">Big step<").unwrap();
+        let error = html.find("The big step must be larger").unwrap();
+        let animation = html.find(">Goal animation<").unwrap();
+        assert!(big < error && error < animation, "{html}");
     }
 
     thread_local! {

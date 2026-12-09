@@ -1,4 +1,4 @@
-//! The Create and Edit counter sheets' form: what it holds, how it checks,
+//! The Create and Edit counter drawer's form: what it holds, how it checks,
 //! and what a save writes and says.
 //!
 //! One model in two modes, as zwipe's deck form is. The typed name and goal
@@ -6,7 +6,7 @@
 //! before checking, so every rule here is plain data.
 
 use crate::domain::counter::models::{CounterId, CounterName, Goal, Step, ValidationError};
-use crate::domain::counter::{self};
+use crate::domain::counter::{self, format};
 use crate::domain::preferences::Celebration;
 
 /// The goal field's message for anything but a whole number of at least 1.
@@ -23,6 +23,15 @@ pub enum GoalUnit {
 }
 
 impl GoalUnit {
+    /// The option's text.
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::Day => "Per day",
+            Self::Week => "Per week",
+            Self::Year => "Per year",
+        }
+    }
+
     /// The goal for `n` in this unit.
     ///
     /// # Errors
@@ -73,9 +82,9 @@ pub struct FormErrors {
     pub name: Option<String>,
     /// Under the goal field.
     pub goal: Option<String>,
-    /// Under the step chips.
+    /// Under the step options.
     pub step: Option<String>,
-    /// Under the big step chips.
+    /// Under the big step options.
     pub big_step: Option<String>,
     /// At the bottom of the form.
     pub form: Option<String>,
@@ -142,7 +151,7 @@ impl Fields {
     ) -> Self {
         let (amount, unit) = match goal {
             Some(g @ (Goal::PerDay(n) | Goal::PerWeek(n) | Goal::PerYear(n))) => {
-                (n.to_string(), GoalUnit::of(g))
+                (format::thousands(n), GoalUnit::of(g))
             }
             None => (String::new(), GoalUnit::Day),
         };
@@ -207,7 +216,7 @@ impl Fields {
 
     /// The typed amount as a goal in the picked unit, when it is one.
     fn goal(&self) -> Option<Goal> {
-        let n = self.amount.trim().parse::<u32>().ok()?;
+        let n = self.amount.trim().replace(',', "").parse::<u32>().ok()?;
         self.unit.goal(n).ok()
     }
 
@@ -226,7 +235,25 @@ impl Fields {
     }
 }
 
-/// Which sheet the form is in.
+/// The goal field's text after a keystroke: its digits, grouped by
+/// thousands as the mock writes them ("10,000"). A number too large to group
+/// stays as its digits, for the check to refuse.
+pub fn amount_typed(typed: &str) -> String {
+    let digits: String = typed.chars().filter(char::is_ascii_digit).collect();
+    digits.parse::<u32>().map_or(digits, format::thousands)
+}
+
+impl Mode {
+    /// The drawer's title.
+    pub const fn title(self) -> &'static str {
+        match self {
+            Self::Create => "Create counter",
+            Self::Edit(_) => "Edit counter",
+        }
+    }
+}
+
+/// Which drawer the form is in.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Mode {
     /// Create counter.
@@ -342,6 +369,28 @@ mod tests {
             None,
             "blank is no goal"
         );
+    }
+
+    #[test]
+    fn the_goal_reads_grouped_and_checks_without_its_commas() {
+        assert_eq!(amount_typed("10000"), "10,000");
+        assert_eq!(
+            amount_typed("1,0000"),
+            "10,000",
+            "a comma typed in the wrong place moves"
+        );
+        assert_eq!(amount_typed("12a3"), "123");
+        assert_eq!(amount_typed(""), "");
+        assert_eq!(
+            amount_typed("99999999999"),
+            "99999999999",
+            "too large stays digits"
+        );
+        let f = Fields::of("Pull-ups", Some(Goal::PerYear(10_000)), 5, None, None);
+        assert_eq!(f.amount, "10,000");
+        assert!(f.validate().is_ok(), "the commas don't fail the check");
+        assert_eq!(Mode::Create.title(), "Create counter");
+        assert_eq!(Mode::Edit(CounterId(1)).title(), "Edit counter");
     }
 
     #[test]

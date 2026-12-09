@@ -90,7 +90,7 @@ pub enum Action {
     /// The screen opened on a counter, by mount or by moving from another
     /// counter: start fresh and load it.
     Open,
-    /// The screen came back to the foreground, or the edit sheet saved.
+    /// The screen came back to the foreground, or the edit drawer saved.
     Load,
     /// The store's answer to [`Effect::LoadCounter`].
     Loaded(Loaded),
