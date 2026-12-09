@@ -255,9 +255,10 @@ impl State {
         self.error.as_deref()
     }
 
-    /// The four totals: logged today, goals met, lifetime and streak.
-    pub fn across(&self, day: NaiveDate, prefs: &Preferences) -> Across {
-        across(&self.rows, day, prefs)
+    /// The four totals: logged today, goals met, lifetime and streak; `None`
+    /// until anything has been logged, when all four would read zero.
+    pub fn totals(&self, day: NaiveDate, prefs: &Preferences) -> Option<Across> {
+        Some(across(&self.rows, day, prefs)).filter(|a| a.lifetime > 0)
     }
 
     /// The rows in `order`, as of `day`.
@@ -404,6 +405,22 @@ mod tests {
     }
 
     #[test]
+    fn no_totals_until_something_is_logged() {
+        let fresh = loaded(vec![row(1, "Pushups", Some(Goal::PerDay(10)), &[])]);
+        assert_eq!(fresh.totals(day(11, 8), &prefs()), None, "a new counter");
+        assert_eq!(
+            loaded(vec![]).totals(day(11, 8), &prefs()),
+            None,
+            "no counters"
+        );
+        let logged = loaded(vec![row(1, "Pushups", None, &[(3, 2, 1)])]);
+        assert!(
+            logged.totals(day(11, 8), &prefs()).is_some(),
+            "one day logged, months ago"
+        );
+    }
+
+    #[test]
     fn the_totals_are_the_domains_sum_of_the_held_rows() {
         let rows = vec![
             row(
@@ -426,7 +443,7 @@ mod tests {
             day(11, 8),
             &prefs(),
         );
-        let got = loaded(rows).across(day(11, 8), &prefs());
+        let got = loaded(rows).totals(day(11, 8), &prefs()).unwrap();
         assert_eq!(got, want);
         assert_eq!(
             (got.logged_today, got.goals_met, got.with_goals),

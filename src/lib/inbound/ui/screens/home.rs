@@ -170,7 +170,7 @@ pub fn Home() -> Element {
     let now = ui::shown_day();
 
     // Read once, the guard dropped before drawing.
-    let (loading, across, empty, error, rows) = {
+    let (loading, totals, empty, error, rows) = {
         let model = driver.state.read();
         let rows: Vec<Row> = model
             .rows(prefs().counter_order, now)
@@ -179,7 +179,7 @@ pub fn Home() -> Element {
             .collect();
         (
             model.is_loading(),
-            model.across(now, &prefs()),
+            model.totals(now, &prefs()),
             model.is_empty(),
             model.error().map(str::to_owned),
             rows,
@@ -217,7 +217,7 @@ pub fn Home() -> Element {
                     }
                     if loading {
                         SkeletonRows { labels: vec!["logged today", "goals met", "lifetime", "streak"] }
-                    } else if !empty {
+                    } else if let Some(across) = totals {
                         StatRows {
                             rows: vec![
                                 Stat::new("logged today", format::compact(across.logged_today)),
