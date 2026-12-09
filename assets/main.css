@@ -8,7 +8,7 @@
  ==================== */
 
 /* In a layer, so it sits under every unlayered rule: the kit's :where()
-   defaults (dialog padding, chip padding, pref-note margin) have zero
+   defaults (dialog padding, chip padding) have zero
    specificity like this reset, and this sheet loads after the kit's. */
 @layer reset {
     * {
@@ -273,16 +273,41 @@ h2 {
     color: var(--text-primary);
 }
 
-.bottom-sheet .sheet-header > :not(.sheet-title, .sheet-close) {
-    order: 1;
-    position: static;
+/* Each keeps its own box for the 44px tap area the touch rule centers on it,
+   with the kit's corner offsets cleared. */
+.bottom-sheet .sheet-header > :not(.sheet-title) {
+    position: relative;
+    inset: auto;
     transform: none;
 }
 
-.bottom-sheet .sheet-close {
+.bottom-sheet .sheet-header > :not(.sheet-title, .sheet-close) {
+    order: 1;
+}
+
+/* The kit's ? in a drawer's header, drawn like every other ?. */
+.bottom-sheet .sheet-header > .page-header-corner {
+    --sq: 12px;
+    width: 24px;
+    height: 24px;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: var(--sq);
+    background: var(--fill);
+    color: var(--text-primary);
+    font-size: 0.75rem;
+    box-shadow: none;
+    opacity: 1;
+}
+
+.bottom-sheet .sheet-header > .modes {
     order: 2;
-    position: static;
-    transform: none;
+}
+
+.bottom-sheet .sheet-close {
+    order: 3;
     margin-left: auto;
     width: 32px;
     height: 32px;
@@ -665,30 +690,6 @@ h2 {
     cursor: pointer;
 }
 
-/* The icon in the App icon sheet: the mark as text on its theme's dark
-   background, rounded the way iOS rounds the home screen icon, and bordered
-   in its own muted text like the theme sheet's swatches. */
-.app-icon-tile {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
-    width: 2.75rem;
-    height: 2.75rem;
-    border-radius: 22.37%;
-    background: var(--bg-primary);
-    border: 1px solid var(--text-muted);
-    overflow: hidden;
-}
-
-.app-icon-tile pre {
-    margin: 0;
-    font-family: "JetBrains Mono", monospace;
-    font-size: 0.26rem;
-    line-height: 0.9;
-    color: var(--logo);
-}
-
 /* The typed line and the full line share one grid cell, the full one
    invisible, so the paragraph is its final size before a key is pressed. */
 .typed {
@@ -848,17 +849,6 @@ h2 {
     background: var(--color-error);
     color: var(--bg-primary);
     font-weight: 700;
-}
-
-/* ==================
-        hints
- ==================== */
-
-.row-label-with-hint {
-    display: flex;
-    align-items: center;
-    gap: 0.35rem;
-    flex-shrink: 0;
 }
 
 .line-chart {
@@ -1265,43 +1255,210 @@ h2 {
     }
 }
 
-/* A row whose value holds a button stays one row at any width, its buttons
-   at their full width. Short of room, the label gives way first, wrapping
-   between its words; only then are the value's words cut short with an
-   ellipsis. Flex shrinks each item by its factor times its width, so the
-   value always takes a share of the overflow: the label's factor is large
-   enough that the share stays under a layout unit (1/64 px), and a value
-   that fits never shows an ellipsis. */
-.settings-row:has(> .settings-row-value > button) > .row-label-with-hint {
-    flex-shrink: 100000;
+/* ==================
+      settings
+ ==================== */
+
+/* A group is a feed section; its rows have no frames or rules, the label
+   and ? on one left edge and the control on one right edge. */
+.grp {
+    padding: 22px 8px 18px;
 }
 
-.settings-row:has(> .settings-row-value > button) .settings-row-label {
-    flex-shrink: 1;
-    min-width: min-content;
+.grp h2 {
+    padding: 0 8px;
+    margin-bottom: 8px;
 }
 
-.settings-row-value:has(> button) {
-    flex-wrap: nowrap;
+.list {
+    max-width: 44rem;
 }
 
-.settings-row-value:has(> button) > span {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
+.srow {
+    --sq: 14px;
+    padding: 8px;
+    border-radius: var(--sq);
+}
+
+@media (hover: hover) {
+    .srow:hover {
+        background: var(--fill-faint);
+    }
+}
+
+.line {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 34px;
+}
+
+.lab {
     white-space: nowrap;
 }
 
-.settings-row-value > button {
-    flex-shrink: 0;
-    white-space: nowrap;
+.ctl {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 8px;
 }
 
-/* Where the last export went, under the Data rows: a path, which breaks
-   wherever it must. */
-.export-note {
-    padding: 0 1rem 1rem;
+/* A set too long for the line drops under it, still on the right edge. */
+.under {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: 8px;
+}
+
+.chs {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 8px;
+}
+
+.chs .opt,
+.act {
+    height: 32px;
+    padding: 0 11px;
+    font-size: 0.8125rem;
+}
+
+.act.test {
+    gap: 6px;
+    padding-left: 9px;
+}
+
+.act.test svg {
+    width: 14px;
+    height: 14px;
+}
+
+.act:disabled {
+    opacity: 0.45;
+    cursor: default;
+}
+
+.val {
+    margin-right: 2px;
+}
+
+.pencil {
+    width: 32px;
+    height: 32px;
+}
+
+.pencil svg {
+    width: 16px;
+    height: 16px;
+}
+
+/* What a file action did, right under its row: a path breaks wherever it
+   must. */
+.note {
+    margin: 2px 8px 6px;
+    text-align: right;
     overflow-wrap: anywhere;
+}
+
+.note.err {
+    color: var(--ink-color-error, var(--color-error));
+}
+
+/* The proportional face for every word but the marks, which keep the
+   monospace their block letters are drawn in. */
+.font-aile,
+.font-aile :not(.logo, .app-icon-tile pre) {
+    font-family: "Iosevka Aile", sans-serif;
+}
+
+/* ==================
+    theme drawers
+ ==================== */
+
+.tlist {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+/* Group names are plain muted labels over their rows. */
+.glabel {
+    margin: 10px 4px 0;
+}
+
+.tlist > .glabel:first-child {
+    margin-top: 0;
+}
+
+/* A theme as a filled row, its name left and its thumbnail right; the
+   current one in the accent. */
+.trow {
+    width: 100%;
+    min-height: 48px;
+    padding: 0 8px 0 16px;
+    justify-content: space-between;
+    background: var(--fill-soft);
+    text-align: left;
+}
+
+.trow:has(.app-icon-tile) {
+    min-height: 60px;
+}
+
+/* The thumbnails sit in the theme's own background, no outline. */
+.sw {
+    display: flex;
+    gap: 5px;
+    padding: 7px 9px;
+    --sq: 11px;
+    border-radius: var(--sq);
+    background: var(--bg-primary);
+}
+
+.sw i {
+    width: 12px;
+    height: 12px;
+    --sq: 6px;
+    border-radius: var(--sq);
+}
+
+.app-icon-tile {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+    corner-shape: squircle;
+    background: var(--bg-primary);
+    overflow: hidden;
+}
+
+.app-icon-tile pre {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 0.26rem;
+    line-height: 0.9;
+    color: var(--logo);
+}
+
+/* Light and dark in a drawer's header, the current one lit. */
+.modes {
+    display: flex;
+    gap: 8px;
+    margin-left: 8px;
+}
+
+.mode {
+    width: 32px;
+    height: 32px;
+}
+
+.mode svg {
+    width: 17px;
+    height: 17px;
 }
 
 /* ==================
@@ -1311,17 +1468,10 @@ h2 {
 /* The kit draws these texts in a bare tone, which some themes set too
    light (or dark) to read. Each takes its tone's ink, which the theme sets
    to read at 4.5:1 on the page, the sink and a tone's tint. */
-.settings-list-title,
-.pref-section-label {
-    color: var(--ink-accent-primary, var(--accent-primary));
-}
-
 :where(.label) {
     color: var(--ink-accent-tertiary, var(--accent-tertiary));
 }
 
-.pref-row,
-.pref-note,
 .info-button,
 .input-clear-btn {
     color: var(--ink-text-muted, var(--text-muted));
@@ -1341,19 +1491,18 @@ h2 {
     }
 }
 
-/* A row's label, the sheet's × and a dialog's text read at 4.5:1 or better
+/* The sheet's × and a dialog's text read at 4.5:1 or better
    in every theme: the text color a fifth of the way to the panel on a dark
    theme, barely eased on a light one, where the theme's own text sits near
-   that bar. The kit fades a row's label, the sheet's × and a dialog's text with
-   opacity; each eases its color instead. */
-.settings-row-label,
+   that bar. The kit fades the sheet's × and a dialog's text with opacity;
+   each eases its color instead. */
 .sheet-close,
 .alert-dialog-description {
     opacity: 1;
     color: color-mix(in srgb, var(--text-primary) 80%, var(--bg-primary));
 }
 
-[class*="theme-"][class*="-light"] :is(.settings-row-label, .sheet-close, .alert-dialog-description) {
+[class*="theme-"][class*="-light"] :is(.sheet-close, .alert-dialog-description) {
     color: color-mix(in srgb, var(--text-primary) 95%, var(--bg-primary));
 }
 

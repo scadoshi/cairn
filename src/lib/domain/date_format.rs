@@ -42,15 +42,6 @@ impl DateFormat {
         }
     }
 
-    /// The other one, for a toggle.
-    #[must_use]
-    pub fn next(self) -> Self {
-        match self {
-            Self::MonthDayYear => Self::DayMonthYear,
-            Self::DayMonthYear => Self::MonthDayYear,
-        }
-    }
-
     /// Full date: 09/20/26 or 20/09/26.
     pub fn date(self, d: NaiveDate) -> String {
         match self {
@@ -83,6 +74,5 @@ mod tests {
             DateFormat::DayMonthYear
         );
         assert_eq!(DateFormat::from_key("garbage"), DateFormat::MonthDayYear);
-        assert_eq!(DateFormat::MonthDayYear.next(), DateFormat::DayMonthYear);
     }
 }

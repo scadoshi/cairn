@@ -1,29 +1,17 @@
-//! Settings: the preference buttons, the hint topics, and the Data rows'
-//! backup, import and CSV export with what each says.
+//! Settings: the hint topics, and the Data rows' backup, import and CSV
+//! export with the line each leaves under its row.
 //!
-//! Preferences live in the app's signal, which the app persists; a button
-//! here asks for the next value. The files are the client's to write and
-//! read: an export or a backup is an effect, answered with what happened.
+//! The pickers write the app's preference signal directly, which the app
+//! persists. The files are the client's to write and read: an export or a
+//! backup is an effect, answered with what happened, and what happened is
+//! said once, in a note under the row that did it.
 
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 
-use chrono::Weekday;
-
 use crate::domain::counter::CounterName;
 use crate::domain::counter::backup::{Backup, OnConflict, Restored};
-use crate::domain::preferences::Preferences;
-use crate::screens::text::sentence_case;
-use crate::screens::toast::Toast;
 
-/// A Backup Export that worked.
-pub const BACKUP_SAVED: &str = "Backup saved";
-/// A Backup Export that failed.
-pub const BACKUP_FAILED: &str = "Backup failed";
-/// A CSV export that failed.
-pub const EXPORT_FAILED: &str = "Export failed";
-/// A Backup Import that failed.
-pub const IMPORT_FAILED: &str = "Import failed";
 /// What Replace and Keep mine do, under the conflict dialog's names.
 pub const CONFLICT_BODY: &str = "Replace swaps yours, and their history, for the backup's. Keep mine leaves yours and imports the rest.";
 
@@ -34,6 +22,7 @@ pub enum Topic {
     Theme,
     AppIcon,
     Mark,
+    Font,
     Celebration,
     Dates,
     DayStarts,
@@ -45,47 +34,42 @@ pub enum Topic {
     Export,
 }
 
-/// A preference button that steps to its next value.
+/// The Data row a note sits under.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Step {
-    /// Day starts: midnight, then each later rollover hour, round again.
-    DayStarts,
-    /// Week starts: Monday or Sunday.
-    WeekStarts,
-    /// Sort counters: the next order.
-    SortCounters,
-    /// Confirm minus: on or off.
-    ConfirmMinus,
+pub enum DataRow {
+    /// Backup's Export and Import.
+    Backup,
+    /// The CSV export.
+    Export,
 }
 
-/// `prefs` with `step`'s preference moved to its next value.
-pub fn stepped(prefs: Preferences, step: Step) -> Preferences {
-    let mut next = prefs;
-    match step {
-        Step::DayStarts => {
-            let hours = Preferences::ROLLOVER_HOURS;
-            let at = hours
-                .iter()
-                .position(|h| *h == prefs.rollover_hour)
-                .unwrap_or(0);
-            next.rollover_hour = at
-                .saturating_add(1)
-                .checked_rem(hours.len())
-                .and_then(|i| hours.get(i))
-                .copied()
-                .unwrap_or(0);
+/// What the last file action did, said under its row.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Notice {
+    /// The row it sits under.
+    pub row: DataRow,
+    /// What happened: where a file went, what was imported, or what failed.
+    pub text: String,
+    /// Whether it failed, which draws it in the error color.
+    pub failed: bool,
+}
+
+impl Notice {
+    fn done(row: DataRow, text: String) -> Self {
+        Self {
+            row,
+            text,
+            failed: false,
         }
-        Step::WeekStarts => {
-            next.week_start = if prefs.week_start == Weekday::Mon {
-                Weekday::Sun
-            } else {
-                Weekday::Mon
-            };
-        }
-        Step::SortCounters => next.counter_order = prefs.counter_order.next(),
-        Step::ConfirmMinus => next.confirm_minus = !prefs.confirm_minus,
     }
-    next
+
+    fn failed(row: DataRow, text: String) -> Self {
+        Self {
+            row,
+            text,
+            failed: true,
+        }
+    }
 }
 
 /// "Midnight", "2am", "4am", "6am".
@@ -96,21 +80,19 @@ pub fn rollover_label(hour: u32) -> String {
     }
 }
 
-/// The Rest days row's value: how many weekdays rest, or None.
-pub fn rest_label(mask: u8) -> String {
-    match (0..7).filter(|i| mask & (1 << i) != 0).count() {
-        0 => "None".to_owned(),
-        n => n.to_string(),
-    }
+/// A path as a note names it: its last part, the file or the folder, since
+/// the row's hint says where that is.
+fn short(path: &Path) -> String {
+    path.file_name().map_or_else(
+        || path.display().to_string(),
+        |name| name.to_string_lossy().into_owned(),
+    )
 }
 
-/// "Exported 1 file", "Exported 3 files".
-pub fn exported_line(n: usize) -> String {
-    if n == 1 {
-        "Exported 1 file".to_owned()
-    } else {
-        format!("Exported {n} files")
-    }
+/// "1 file written to {folder}", "3 files written to {folder}".
+fn exported_line(n: usize, dir: &Path) -> String {
+    let files = if n == 1 { "file" } else { "files" };
+    format!("{n} {files} written to {}", short(dir))
 }
 
 /// "1 counter is already here", "3 counters are already here".
@@ -131,8 +113,8 @@ pub fn conflict_names(names: &[CounterName]) -> String {
         .join(", ")
 }
 
-/// What an import did, as its toast says it.
-pub fn restored_line(done: Restored) -> String {
+/// What an import did and the file it read.
+fn restored_line(done: Restored, file: &Path) -> String {
     let imported = done.added.saturating_add(done.replaced);
     let mut line = match imported {
         1 => "Imported 1 counter".to_owned(),
@@ -144,12 +126,8 @@ pub fn restored_line(done: Restored) -> String {
     if done.kept > 0 {
         let _ = write!(line, ", kept {} of yours", done.kept);
     }
+    let _ = write!(line, ". Read from {}", short(file));
     line
-}
-
-/// "Written to {path}", for a file or the folder files went into.
-fn written_to(path: &Path) -> String {
-    format!("Written to {}", path.display())
 }
 
 /// A backup read and checked, with the names it shares with the store.
@@ -166,9 +144,9 @@ pub struct PendingImport {
 /// Settings' model.
 #[derive(Debug, Default)]
 pub struct State {
-    notice: Option<String>,
+    notice: Option<Notice>,
     pending: Option<PendingImport>,
-    /// The file a restore under way came from, for the notice after it.
+    /// The file a restore under way came from, for the note after it.
     restoring: Option<PathBuf>,
     topic: Option<Topic>,
 }
@@ -176,9 +154,7 @@ pub struct State {
 /// What happened on Settings.
 #[derive(Debug, Clone)]
 pub enum Action {
-    /// A preference button, with the preferences as they are.
-    Step(Step, Preferences),
-    /// A row's ? or the button that opens its sheet.
+    /// A row's ?.
     Topic(Topic),
     /// The CSV button.
     ExportCsv,
@@ -202,8 +178,6 @@ pub enum Action {
 /// What Settings asks the client to do.
 #[derive(Debug, Clone)]
 pub enum Effect {
-    /// Set the app's preferences.
-    SetPrefs(Preferences),
     /// Write one CSV per counter, answering [`Action::Exported`].
     ExportCsv,
     /// Write the backup file, answering [`Action::BackupSaved`].
@@ -214,8 +188,6 @@ pub enum Effect {
     AskConflict,
     /// Import the backup, answering [`Action::Restored`].
     Restore(Backup, OnConflict),
-    /// Raise a toast.
-    Toast(Toast),
     /// Tell the rest of the app the store changed.
     StoreChanged,
 }
@@ -224,23 +196,30 @@ impl State {
     /// Applies `action` and returns what the client should do, in order.
     pub fn update(&mut self, action: Action) -> Vec<Effect> {
         match action {
-            Action::Step(step, prefs) => vec![Effect::SetPrefs(stepped(prefs, step))],
             Action::Topic(topic) => {
                 self.topic = Some(topic);
                 Vec::new()
             }
             Action::ExportCsv => vec![Effect::ExportCsv],
-            Action::Exported(Ok((n, dir))) => {
-                self.notice = Some(written_to(&dir));
-                vec![Effect::Toast(Toast::success(exported_line(n)))]
+            Action::Exported(result) => {
+                self.notice = Some(match result {
+                    Ok((n, dir)) => Notice::done(DataRow::Export, exported_line(n, &dir)),
+                    Err(e) => Notice::failed(DataRow::Export, format!("Couldn't export CSV: {e}")),
+                });
+                Vec::new()
             }
-            Action::Exported(Err(e)) => self.failed(EXPORT_FAILED, e),
             Action::SaveBackup => vec![Effect::SaveBackup],
-            Action::BackupSaved(Ok(file)) => {
-                self.notice = Some(written_to(&file));
-                vec![Effect::Toast(Toast::success(BACKUP_SAVED))]
+            Action::BackupSaved(result) => {
+                self.notice = Some(match result {
+                    Ok(file) => {
+                        Notice::done(DataRow::Backup, format!("Written to {}", short(&file)))
+                    }
+                    Err(e) => {
+                        Notice::failed(DataRow::Backup, format!("Couldn't save the backup: {e}"))
+                    }
+                });
+                Vec::new()
             }
-            Action::BackupSaved(Err(e)) => self.failed(BACKUP_FAILED, e),
             Action::Import => vec![Effect::ReadBackup],
             // With no name in common it imports at once; otherwise it asks.
             Action::BackupRead(Ok(found)) => {
@@ -252,16 +231,16 @@ impl State {
                     self.restore(OnConflict::Keep)
                 }
             }
-            Action::BackupRead(Err(e)) => self.failed(IMPORT_FAILED, e),
+            Action::BackupRead(Err(e)) => {
+                self.notice = Some(Notice::failed(
+                    DataRow::Backup,
+                    format!("Couldn't import: {e}"),
+                ));
+                Vec::new()
+            }
             Action::Restore(on_conflict) => self.restore(on_conflict),
             Action::Restored(result) => self.restored(result),
         }
-    }
-
-    /// The error toast `toast`, with `why` under the Data rows.
-    fn failed(&mut self, toast: &str, why: String) -> Vec<Effect> {
-        self.notice = Some(why);
-        vec![Effect::Toast(Toast::error(toast))]
     }
 
     /// Takes the pending import into a restore; nothing when none waits.
@@ -279,22 +258,22 @@ impl State {
         };
         match result {
             Ok(done) => {
-                self.notice = Some(format!("Imported from {}", file.display()));
-                vec![
-                    Effect::StoreChanged,
-                    Effect::Toast(Toast::success(restored_line(done))),
-                ]
+                self.notice = Some(Notice::done(DataRow::Backup, restored_line(done, &file)));
+                vec![Effect::StoreChanged]
             }
-            Err(e) => self.failed(
-                IMPORT_FAILED,
-                format!("{}. Nothing was changed", sentence_case(&e)),
-            ),
+            Err(e) => {
+                self.notice = Some(Notice::failed(
+                    DataRow::Backup,
+                    format!("Couldn't import: {e}. Nothing was changed"),
+                ));
+                Vec::new()
+            }
         }
     }
 
-    /// The line under the Data rows: where a file went, or what failed.
-    pub fn notice(&self) -> Option<&str> {
-        self.notice.as_deref()
+    /// The note under `row`, when the last file action was that row's.
+    pub fn notice(&self, row: DataRow) -> Option<&Notice> {
+        self.notice.as_ref().filter(|n| n.row == row)
     }
 
     /// The import waiting on the conflict dialog.
@@ -312,8 +291,6 @@ impl State {
 mod tests {
     use super::*;
     use crate::domain::counter::backup;
-    use crate::domain::preferences::CounterOrder;
-    use crate::screens::toast::ToastKind;
 
     fn name(n: &str) -> CounterName {
         CounterName::new(n).unwrap()
@@ -328,26 +305,12 @@ mod tests {
         }
     }
 
-    fn toast(effects: &[Effect]) -> Option<&Toast> {
-        effects.iter().find_map(|e| match e {
-            Effect::Toast(t) => Some(t),
-            _ => None,
-        })
+    fn note(state: &State, row: DataRow) -> Option<(&str, bool)> {
+        state.notice(row).map(|n| (n.text.as_str(), n.failed))
     }
 
     #[test]
-    fn the_copy_matches_the_app() {
-        assert_eq!(BACKUP_SAVED, "Backup saved");
-        assert_eq!(BACKUP_FAILED, "Backup failed");
-        assert_eq!(EXPORT_FAILED, "Export failed");
-        assert_eq!(IMPORT_FAILED, "Import failed");
-        assert_eq!(
-            CONFLICT_BODY,
-            "Replace swaps yours, and their history, for the backup's. Keep mine leaves yours and imports the rest."
-        );
-        assert_eq!(exported_line(0), "Exported 0 files");
-        assert_eq!(exported_line(1), "Exported 1 file");
-        assert_eq!(exported_line(3), "Exported 3 files");
+    fn the_labels_read_as_the_app_says_them() {
         assert_eq!(conflict_title(1), "1 counter is already here");
         assert_eq!(conflict_title(2), "2 counters are already here");
         assert_eq!(
@@ -356,120 +319,100 @@ mod tests {
         );
         assert_eq!(rollover_label(0), "Midnight");
         assert_eq!(rollover_label(4), "4am");
-        assert_eq!(rest_label(0), "None");
-        assert_eq!(rest_label(0b0110_0000), "2");
+        assert_eq!(
+            short(Path::new("/a/Cairn")),
+            "Cairn",
+            "the folder's own name"
+        );
+        assert_eq!(
+            short(Path::new("/")),
+            "/",
+            "a path with no last part stays whole"
+        );
     }
 
     #[test]
-    fn an_import_toast_counts_what_it_did() {
+    fn an_import_note_counts_what_it_did_and_names_the_file() {
+        let file = PathBuf::from("/x/b.json");
         let done = |added, replaced, kept| Restored {
             added,
             replaced,
             kept,
         };
-        assert_eq!(restored_line(done(1, 0, 0)), "Imported 1 counter");
         assert_eq!(
-            restored_line(done(2, 1, 0)),
-            "Imported 3 counters, 1 replaced"
+            restored_line(done(1, 0, 0), &file),
+            "Imported 1 counter. Read from b.json"
         );
         assert_eq!(
-            restored_line(done(2, 0, 4)),
-            "Imported 2 counters, kept 4 of yours"
+            restored_line(done(2, 1, 0), &file),
+            "Imported 3 counters, 1 replaced. Read from b.json"
+        );
+        assert_eq!(
+            restored_line(done(2, 0, 4), &file),
+            "Imported 2 counters, kept 4 of yours. Read from b.json"
         );
     }
 
     #[test]
-    fn each_button_steps_its_preference() {
-        let prefs = Preferences::default();
-        let hours = Preferences::ROLLOVER_HOURS;
-        let last = *hours.last().unwrap();
-        let wrapped = stepped(
-            Preferences {
-                rollover_hour: last,
-                ..prefs
-            },
-            Step::DayStarts,
-        );
-        assert_eq!(
-            wrapped.rollover_hour, hours[0],
-            "round again after the last hour"
-        );
-        assert_eq!(stepped(prefs, Step::DayStarts).rollover_hour, hours[1]);
-        let week = stepped(prefs, Step::WeekStarts).week_start;
-        assert_ne!(week, prefs.week_start);
-        assert_eq!(
-            stepped(
-                Preferences {
-                    week_start: week,
-                    ..prefs
-                },
-                Step::WeekStarts
-            )
-            .week_start,
-            prefs.week_start
-        );
-        assert!(matches!(week, Weekday::Mon | Weekday::Sun));
-        assert_eq!(
-            stepped(prefs, Step::SortCounters).counter_order,
-            prefs.counter_order.next()
-        );
-        assert_eq!(
-            stepped(prefs, Step::ConfirmMinus).confirm_minus,
-            !prefs.confirm_minus
-        );
-        let odd = Preferences {
-            rollover_hour: 3,
-            ..prefs
-        };
-        assert_eq!(
-            stepped(odd, Step::DayStarts).rollover_hour,
-            hours[1],
-            "an hour not on the list steps from the first"
-        );
-        let _ = CounterOrder::default();
-    }
-
-    #[test]
-    fn a_step_sets_the_preferences_and_a_topic_is_held() {
+    fn a_topic_is_held() {
         let mut state = State::default();
-        let prefs = Preferences::default();
-        let effects = state.update(Action::Step(Step::ConfirmMinus, prefs));
-        assert!(
-            matches!(&effects[..], [Effect::SetPrefs(p)] if p.confirm_minus != prefs.confirm_minus),
-            "{effects:?}"
-        );
-        assert!(state.update(Action::Topic(Topic::Backup)).is_empty());
-        assert_eq!(state.topic(), Some(Topic::Backup));
+        assert!(state.update(Action::Topic(Topic::Font)).is_empty());
+        assert_eq!(state.topic(), Some(Topic::Font));
     }
 
     #[test]
-    fn a_csv_export_says_how_many_and_where() {
+    fn a_csv_export_says_how_many_and_where_under_its_own_row() {
         let mut state = State::default();
         assert!(matches!(
             state.update(Action::ExportCsv)[..],
             [Effect::ExportCsv]
         ));
-        let effects = state.update(Action::Exported(Ok((2, PathBuf::from("/exports")))));
-        assert_eq!(toast(&effects), Some(&Toast::success("Exported 2 files")));
-        assert_eq!(state.notice(), Some("Written to /exports"));
-        let effects = state.update(Action::Exported(Err("disk full".to_owned())));
-        assert_eq!(toast(&effects), Some(&Toast::error("Export failed")));
-        assert_eq!(state.notice(), Some("disk full"));
+        assert!(
+            state
+                .update(Action::Exported(Ok((2, PathBuf::from("/exports")))))
+                .is_empty(),
+            "no toast: the note says it"
+        );
+        assert_eq!(
+            note(&state, DataRow::Export),
+            Some(("2 files written to exports", false))
+        );
+        assert_eq!(note(&state, DataRow::Backup), None, "only under its row");
+        state.update(Action::Exported(Ok((1, PathBuf::from("/e")))));
+        assert_eq!(
+            note(&state, DataRow::Export),
+            Some(("1 file written to e", false))
+        );
+        state.update(Action::Exported(Err("the folder is read-only".to_owned())));
+        assert_eq!(
+            note(&state, DataRow::Export),
+            Some(("Couldn't export CSV: the folder is read-only", true))
+        );
     }
 
     #[test]
-    fn a_backup_says_where_it_went() {
+    fn a_backup_says_where_it_went_and_moves_the_note_to_its_row() {
         let mut state = State::default();
+        state.update(Action::Exported(Ok((1, PathBuf::from("/e")))));
         assert!(matches!(
             state.update(Action::SaveBackup)[..],
             [Effect::SaveBackup]
         ));
-        let effects = state.update(Action::BackupSaved(Ok(PathBuf::from("/exports/b.json"))));
-        assert_eq!(toast(&effects), Some(&Toast::success("Backup saved")));
-        assert_eq!(state.notice(), Some("Written to /exports/b.json"));
-        let effects = state.update(Action::BackupSaved(Err("no folder".to_owned())));
-        assert_eq!(toast(&effects), Some(&Toast::error("Backup failed")));
-        assert_eq!(state.notice(), Some("no folder"));
+        assert!(
+            state
+                .update(Action::BackupSaved(Ok(PathBuf::from("/exports/b.json"))))
+                .is_empty()
+        );
+        assert_eq!(
+            note(&state, DataRow::Backup),
+            Some(("Written to b.json", false))
+        );
+        assert_eq!(note(&state, DataRow::Export), None, "one note at a time");
+        state.update(Action::BackupSaved(Err("no folder".to_owned())));
+        assert_eq!(
+            note(&state, DataRow::Backup),
+            Some(("Couldn't save the backup: no folder", true))
+        );
     }
 
     #[test]
@@ -505,7 +448,7 @@ mod tests {
     }
 
     #[test]
-    fn a_restore_tells_the_app_toasts_and_names_the_file() {
+    fn a_restore_tells_the_app_and_says_what_it_imported() {
         let mut state = State::default();
         state.update(Action::BackupRead(Ok(pending(&[]))));
         let done = Restored {
@@ -515,12 +458,12 @@ mod tests {
         };
         let effects = state.update(Action::Restored(Ok(done)));
         assert!(
-            matches!(&effects[..], [Effect::StoreChanged, Effect::Toast(t)] if *t == Toast::success("Imported 2 counters")),
+            matches!(&effects[..], [Effect::StoreChanged]),
             "{effects:?}"
         );
         assert_eq!(
-            state.notice(),
-            Some("Imported from /exports/cairn-backup.json")
+            note(&state, DataRow::Backup),
+            Some(("Imported 2 counters. Read from cairn-backup.json", false))
         );
     }
 
@@ -528,14 +471,19 @@ mod tests {
     fn a_failed_restore_or_read_says_nothing_changed() {
         let mut state = State::default();
         state.update(Action::BackupRead(Ok(pending(&[]))));
-        let effects = state.update(Action::Restored(Err("bad counter".to_owned())));
         assert!(
-            matches!(&effects[..], [Effect::Toast(t)] if t.kind() == ToastKind::Error && t.text() == "Import failed"),
-            "{effects:?}"
+            state
+                .update(Action::Restored(Err("bad counter".to_owned())))
+                .is_empty()
         );
-        assert_eq!(state.notice(), Some("Bad counter. Nothing was changed"));
-        let effects = state.update(Action::BackupRead(Err("No backup in /exports".to_owned())));
-        assert_eq!(toast(&effects), Some(&Toast::error("Import failed")));
-        assert_eq!(state.notice(), Some("No backup in /exports"));
+        assert_eq!(
+            note(&state, DataRow::Backup),
+            Some(("Couldn't import: bad counter. Nothing was changed", true))
+        );
+        state.update(Action::BackupRead(Err("No backup in /exports".to_owned())));
+        assert_eq!(
+            note(&state, DataRow::Backup),
+            Some(("Couldn't import: No backup in /exports", true))
+        );
     }
 }

@@ -19,7 +19,7 @@ pub enum CounterOrder {
 }
 
 impl CounterOrder {
-    /// Every option, for cycling.
+    /// Every option, in the order Settings shows them.
     pub const ALL: [Self; 4] = [Self::Created, Self::Name, Self::MostActive, Self::Lifetime];
 
     /// Short label.
@@ -30,20 +30,6 @@ impl CounterOrder {
             Self::MostActive => "Most active",
             Self::Lifetime => "Lifetime",
         }
-    }
-
-    /// The next option round.
-    #[must_use]
-    pub fn next(self) -> Self {
-        let i = Self::ALL.iter().position(|o| *o == self).unwrap_or(0);
-        Self::ALL
-            .get(
-                i.saturating_add(1)
-                    .checked_rem(Self::ALL.len())
-                    .unwrap_or(0),
-            )
-            .copied()
-            .unwrap_or_default()
     }
 }
 
@@ -69,7 +55,7 @@ pub enum Logo {
 }
 
 impl Logo {
-    /// Every option, for cycling.
+    /// Every option, in the order Settings shows them.
     pub const ALL: [Self; 2] = [Self::Cairn, Self::Scadoshi];
 
     /// The letter itself, which is all the option is.
@@ -83,19 +69,29 @@ impl Logo {
             Self::Scadoshi => "S",
         }
     }
+}
 
-    /// The next option round.
-    #[must_use]
-    pub fn next(self) -> Self {
-        let i = Self::ALL.iter().position(|o| *o == self).unwrap_or(0);
-        Self::ALL
-            .get(
-                i.saturating_add(1)
-                    .checked_rem(Self::ALL.len())
-                    .unwrap_or(0),
-            )
-            .copied()
-            .unwrap_or_default()
+/// The typeface the app's words are set in. The marks keep the monospace
+/// either way, since they are drawn from its block characters.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub enum Font {
+    /// Monospaced, the default.
+    #[default]
+    JetBrainsMono,
+    /// Proportional, so more words fit on a line.
+    IosevkaAile,
+}
+
+impl Font {
+    /// Every option, in the order Settings shows them.
+    pub const ALL: [Self; 2] = [Self::JetBrainsMono, Self::IosevkaAile];
+
+    /// The typeface's name, which is what the option shows.
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::JetBrainsMono => "JetBrains Mono",
+            Self::IosevkaAile => "Iosevka Aile",
+        }
     }
 }
 
@@ -118,7 +114,7 @@ pub enum Celebration {
 }
 
 impl Celebration {
-    /// Every option, for cycling.
+    /// Every option, in the order Settings shows them.
     pub const ALL: [Self; 6] = [
         Self::LevelUp,
         Self::Confetti,
@@ -182,20 +178,6 @@ impl Celebration {
     /// column written by a newer build falls back rather than failing.
     pub fn from_key(key: &str) -> Option<Self> {
         Self::ALL.into_iter().find(|c| c.key() == key)
-    }
-
-    /// The next option round.
-    #[must_use]
-    pub fn next(self) -> Self {
-        let i = Self::ALL.iter().position(|o| *o == self).unwrap_or(0);
-        Self::ALL
-            .get(
-                i.saturating_add(1)
-                    .checked_rem(Self::ALL.len())
-                    .unwrap_or(0),
-            )
-            .copied()
-            .unwrap_or_default()
     }
 }
 
@@ -362,6 +344,8 @@ pub struct Preferences {
     pub celebration: Celebration,
     /// What colors the home-screen icon.
     pub app_icon: AppIcon,
+    /// The typeface the app's words are set in.
+    pub font: Font,
 }
 
 /// Reads the stored celebration, falling back to the default for anything
@@ -405,6 +389,7 @@ impl Default for Preferences {
             logo: Logo::Cairn,
             celebration: Celebration::LevelUp,
             app_icon: AppIcon::Picked,
+            font: Font::JetBrainsMono,
         }
     }
 }
@@ -500,6 +485,7 @@ mod tests {
         assert_eq!(p.counter_order, CounterOrder::Lifetime);
         assert!(p.confirm_minus);
         assert_eq!(p.logo, Logo::Cairn, "a missing field takes its default");
+        assert_eq!(p.font, Font::JetBrainsMono, "and so does the font");
         assert_eq!(p.app_icon, AppIcon::Picked);
     }
 
@@ -601,38 +587,6 @@ mod tests {
     }
 
     #[test]
-    fn the_celebration_option_cycles_through_every_choice() {
-        let mut seen = Vec::new();
-        let mut c = Celebration::default();
-        for _ in 0..Celebration::ALL.len() {
-            seen.push(c);
-            c = c.next();
-        }
-        assert_eq!(c, Celebration::default());
-        for option in Celebration::ALL {
-            assert!(seen.contains(&option), "{option:?} is never reachable");
-        }
-    }
-
-    #[test]
-    fn the_logo_option_cycles_through_every_choice() {
-        let mut seen = Vec::new();
-        let mut l = Logo::default();
-        for _ in 0..Logo::ALL.len() {
-            seen.push(l);
-            l = l.next();
-        }
-        assert_eq!(
-            l,
-            Logo::default(),
-            "cycling must return to where it started"
-        );
-        for option in Logo::ALL {
-            assert!(seen.contains(&option), "{option:?} is never reachable");
-        }
-    }
-
-    #[test]
     fn rollover_moves_early_taps_to_the_day_before() {
         let p = Preferences {
             rollover_hour: 4,
@@ -689,12 +643,6 @@ mod tests {
         assert!(p.is_rest(d(2026, 9, 20)));
         assert!(!p.is_rest(d(2026, 9, 21)));
         assert!(!p.toggle_rest(Weekday::Sun).is_rest(d(2026, 9, 20)));
-    }
-
-    #[test]
-    fn order_cycles() {
-        assert_eq!(CounterOrder::Lifetime.next(), CounterOrder::Created);
-        assert_eq!(CounterOrder::Created.next(), CounterOrder::Name);
     }
 
     #[test]

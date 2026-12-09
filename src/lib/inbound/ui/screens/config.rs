@@ -1,50 +1,83 @@
-//! Config: everything the person can set, grouped, laid out like zwiper's
-//! profile screen with its preferences sheet.
+//! Settings: every preference as a row in four groups, its label and `?` on
+//! the left and its control on the right. Short pickers sit in the row as
+//! separate buttons, the current one lit; a set too long for the line drops
+//! under the label. Theme and App icon open their drawers. The Data rows'
+//! results are a note under the row that made them.
 
 use std::collections::VecDeque;
 use std::path::PathBuf;
 
 use chrono::{Local, Weekday};
 use dioxus::prelude::*;
-use dioxus_primitives::toast::{ToastOptions, Toasts, use_toast};
+use dioxus_primitives::toast::{ToastOptions, use_toast};
 use orangui::icons::{self, DockIcon, EditIcon};
 use orangui::{
-    ActionDock, AlertDialog, BottomSheet, Button, ButtonVariant, Chip, DarkModeButton,
-    DialogAction, DockAction, DockPlace, HintBullet, HintBullets, HintDialog, HintKey, HintLine,
-    IconButton, InfoButton, ModeIcon, ThemeConfig, use_screen_hint,
+    AlertDialog, DialogAction, HintBullet, HintBullets, HintDialog, HintKey, HintLine, ThemeConfig,
+    use_screen_hint,
 };
 
 use crate::domain::counter::backup::{self, Backup, OnConflict};
 use crate::domain::counter::{CounterStore, csv};
-use crate::domain::preferences::{self, AppIcon, Celebration, Logo, Preferences};
+use crate::domain::date_format::DateFormat;
+use crate::domain::preferences::{
+    self, AppIcon, Celebration, CounterOrder, Font, Logo, Preferences,
+};
 use crate::inbound::ui::components::celebration::{self, CelebrationHost};
-use crate::inbound::ui::components::icon_sheet::IconSheet;
-use crate::inbound::ui::components::theme_sheet::{self, AppThemeSheet};
+use crate::inbound::ui::components::choice::Opt;
+use crate::inbound::ui::components::help::Help;
+use crate::inbound::ui::components::icon_drawer::{IconDrawer, IconHint};
+use crate::inbound::ui::components::theme_drawer::{ThemeHint, ThemeSheetOpen};
 use crate::inbound::ui::{
-    self, SharedStore, TOAST_NORMAL, TOAST_QUICK, bump_store_version, sentence_case,
-    use_date_format, use_prefs, use_store,
+    SharedStore, TOAST_NORMAL, bump_store_version, use_date_format, use_prefs, use_store,
 };
 use crate::outbound::{app_icon, paths};
 use crate::screens::config::{
-    Action, CONFLICT_BODY, Effect, PendingImport, State, Step, Topic, conflict_names,
-    conflict_title, rest_label, rollover_label,
+    Action, CONFLICT_BODY, DataRow, Effect, Notice, PendingImport, State, Topic, conflict_names,
+    conflict_title, rollover_label,
 };
-use crate::screens::draft::Draft;
+
+/// The weekdays in the order the Rest days row lists them.
+const WEEK: [Weekday; 7] = [
+    Weekday::Mon,
+    Weekday::Tue,
+    Weekday::Wed,
+    Weekday::Thu,
+    Weekday::Fri,
+    Weekday::Sat,
+    Weekday::Sun,
+];
+
+/// The CSS family a typeface option draws its own name in.
+fn family(font: Font) -> &'static str {
+    match font {
+        Font::JetBrainsMono => "\"JetBrains Mono\", monospace",
+        Font::IosevkaAile => "\"Iosevka Aile\", sans-serif",
+    }
+}
+
+/// A weekday's full English name.
+fn weekday_name(day: Weekday) -> &'static str {
+    match day {
+        Weekday::Mon => "Monday",
+        Weekday::Tue => "Tuesday",
+        Weekday::Wed => "Wednesday",
+        Weekday::Thu => "Thursday",
+        Weekday::Fri => "Friday",
+        Weekday::Sat => "Saturday",
+        Weekday::Sun => "Sunday",
+    }
+}
 
 /// The config screen.
 #[component]
 pub fn Config() -> Element {
     let theme = use_context::<Signal<ThemeConfig>>();
     let store = use_store();
-    let mut preferences_open = use_signal(|| false);
-    let toast = use_toast();
+    let mut theme_open = use_context::<ThemeSheetOpen>().0;
     let mut date_format = use_date_format();
-    let prefs = use_prefs();
-    let mut rest_open = use_signal(|| false);
-    let mut celebration_open = use_signal(|| false);
-    let mut mark_open = use_signal(|| false);
+    let mut prefs = use_prefs();
     let mut icon_open = use_signal(|| false);
-    let mut icon = use_signal(app_icon::current);
+    let icon = use_signal(app_icon::current);
     let mut hint_open = use_signal(|| false);
     let screen_hint_open = use_signal(|| false);
     use_screen_hint(screen_hint_open);
@@ -52,270 +85,103 @@ pub fn Config() -> Element {
     let driver = Driver {
         state: use_signal(State::default),
         store: use_hook(|| CopyValue::new(store)),
-        toasts: toast,
-        prefs,
         conflict_open,
     };
-    let step = move |which: Step| step_pref(driver, which);
-    let (notice, topic, conflicts) = {
+    let help = EventHandler::new(move |topic: Topic| {
+        driver.dispatch(Action::Topic(topic));
+        hint_open.set(true);
+    });
+    let (topic, conflicts, backup_note, export_note) = {
         let model = driver.state.read();
         (
-            model.notice().map(str::to_owned),
             model.topic(),
             model.pending().map_or_default(|p| p.conflicts.clone()),
+            model.notice(DataRow::Backup).cloned(),
+            model.notice(DataRow::Export).cloned(),
         )
     };
-
-    // Dark mode flips live; the App-level effect persists it. A row whose
-    // button names its new value says nothing more; the home-screen icon,
-    // out of view, says what it became.
-
-    let flip_dark =
-        theme_sheet::use_toggle_dark(Some(EventHandler::new(move |kept| icon.set(kept))));
-    let toggle_dark = move |_| flip_dark.call(());
-
-    // The home-screen icon's own mode, apart from the app's.
-    let toggle_icon_dark = move |_| {
-        let prev = icon.read().clone();
-        let next = ThemeConfig {
-            name: prev.name,
-            is_dark: !prev.is_dark,
-        };
-        match app_icon::set(&next) {
-            Ok(()) => {
-                toast.info(
-                    format!("App icon {}", app_icon::mode(next.is_dark)),
-                    ToastOptions::default().duration(TOAST_QUICK),
-                );
-                icon.set(next);
-            }
-            Err(e) => toast.error(e, ToastOptions::default()),
-        }
+    let p = prefs();
+    let icon_name = if p.app_icon == AppIcon::MatchesTheme {
+        "Match theme".to_owned()
+    } else {
+        orangui::display_theme_name(&icon().name)
     };
 
     rsx! {
         div { class: "screen-content",
-        div { class: "settings-sections content-enter",
-            div { class: "settings-list",
-                div { class: "settings-list-header",
-                    span { class: "settings-list-title", "Appearance" }
-                }
-                div { class: "settings-row",
-                    span { class: "row-label-with-hint",
-                        span { class: "settings-row-label", "Theme" }
-                        InfoButton { onclick: move |_| { driver.dispatch(Action::Topic(Topic::Theme)); hint_open.set(true); } }
+            div { class: "feed content-enter",
+                Group { title: "Appearance",
+                    Row { label: "Theme", topic: Topic::Theme, help,
+                        control: rsx! { Value { text: orangui::display_theme_name(&theme().name), label: "Change theme", onclick: move |()| theme_open.set(true) } },
                     }
-                    div { class: "settings-row-value",
-                        span { {orangui::display_theme_name(&theme.read().name)} }
-                        DarkModeButton { is_dark: theme.read().is_dark, onclick: toggle_dark }
-                        IconButton {
-                            label: "Change theme",
-                            path: icons::PENCIL,
-                            onclick: move |_| {
-                                driver.dispatch(Action::Topic(Topic::Theme));
-                                preferences_open.set(true);
-                            },
-                        }
+                    Row { label: "App icon", topic: Topic::AppIcon, help,
+                        control: rsx! { Value { text: icon_name, label: "Change app icon", onclick: move |()| icon_open.set(true) } },
                     }
-                }
-                div { class: "settings-row",
-                    span { class: "row-label-with-hint",
-                        span { class: "settings-row-label", "App icon" }
-                        InfoButton { onclick: move |_| { driver.dispatch(Action::Topic(Topic::AppIcon)); hint_open.set(true); } }
+                    Row { label: "Mark", topic: Topic::Mark, help,
+                        control: choices(Logo::ALL, p.logo, |l| l.label().to_owned(), move |l| prefs.write().logo = l),
                     }
-                    div { class: "settings-row-value",
-                        if prefs().app_icon == AppIcon::MatchesTheme {
-                            span { "Matches theme" }
-                        } else {
-                            span { {orangui::display_theme_name(&icon().name)} }
-                            DarkModeButton { is_dark: icon().is_dark, onclick: toggle_icon_dark }
-                        }
-                        IconButton {
-                            label: "Change app icon",
-                            path: icons::PENCIL,
-                            onclick: move |_| {
-                                driver.dispatch(Action::Topic(Topic::AppIcon));
-                                icon_open.set(true);
-                            },
-                        }
+                    Row { label: "Font", topic: Topic::Font, help,
+                        under: rsx! {
+                            span { class: "chs",
+                                for f in Font::ALL {
+                                    Opt { label: f.label(), on: p.font == f, font: family(f), onclick: move |()| prefs.write().font = f }
+                                }
+                            }
+                        },
+                    }
+                    Row { label: "Dates", topic: Topic::Dates, help,
+                        control: choices(DateFormat::ALL, date_format(), |d| d.label().to_owned(), move |d| date_format.set(d)),
                     }
                 }
-                div { class: "settings-row",
-                    span { class: "row-label-with-hint",
-                        span { class: "settings-row-label", "Mark" }
-                        InfoButton { onclick: move |_| { driver.dispatch(Action::Topic(Topic::Mark)); hint_open.set(true); } }
+                Group { title: "When to count",
+                    Row { label: "Day starts", topic: Topic::DayStarts, help,
+                        under: choices(Preferences::ROLLOVER_HOURS, p.rollover_hour, rollover_label, move |h| prefs.write().rollover_hour = h),
                     }
-                    div { class: "settings-row-value",
-                        span { {prefs().logo.label()} }
-                        IconButton {
-                            label: "Change mark",
-                            path: icons::PENCIL,
-                            onclick: move |_| {
-                                driver.dispatch(Action::Topic(Topic::Mark));
-                                mark_open.set(true);
-                            },
-                        }
+                    Row { label: "Week starts", topic: Topic::WeekStarts, help,
+                        control: choices([Weekday::Mon, Weekday::Sun], p.week_start, |d| weekday_name(d).to_owned(), move |d| prefs.write().week_start = d),
                     }
-                }
-                div { class: "settings-row",
-                    span { class: "row-label-with-hint",
-                        span { class: "settings-row-label", "Dates" }
-                        InfoButton { onclick: move |_| { driver.dispatch(Action::Topic(Topic::Dates)); hint_open.set(true); } }
-                    }
-                    div { class: "settings-row-value",
-                        Button {
-                            variant: ButtonVariant::Action,
-                            onclick: move |_| {
-                                let next = date_format().next();
-                                date_format.set(next);
-                            },
-                            "{date_format().label()}"
-                        }
+                    Row { label: "Rest days", topic: Topic::RestDays, help,
+                        under: rsx! {
+                            span { class: "chs",
+                                for day in WEEK {
+                                    Opt {
+                                        label: weekday_name(day).get(..3).unwrap_or_default(),
+                                        on: preferences::rest_mask_has(p.rest_days, day),
+                                        onclick: move |()| prefs.with_mut(|q| q.rest_days = preferences::rest_mask_toggled(q.rest_days, day)),
+                                    }
+                                }
+                            }
+                        },
                     }
                 }
-            }
-            div { class: "settings-list",
-                div { class: "settings-list-header",
-                    span { class: "settings-list-title", "When to count" }
-                }
-                div { class: "settings-row",
-                    span { class: "row-label-with-hint",
-                        span { class: "settings-row-label", "Day starts" }
-                        InfoButton { onclick: move |_| { driver.dispatch(Action::Topic(Topic::DayStarts)); hint_open.set(true); } }
+                Group { title: "Counter behavior",
+                    Row { label: "Sort counters", topic: Topic::SortCounters, help,
+                        under: choices(CounterOrder::ALL, p.counter_order, |o| o.label().to_owned(), move |o| prefs.write().counter_order = o),
                     }
-                    div { class: "settings-row-value",
-                        Button {
-                            variant: ButtonVariant::Action,
-                            onclick: move |_| {
-                                step(Step::DayStarts);
-                            },
-                            {rollover_label(prefs().rollover_hour)}
-                        }
+                    Row { label: "Goal animation", topic: Topic::Celebration, help,
+                        control: rsx! { TestButton { picked: p.celebration } },
+                        under: choices(Celebration::ALL, p.celebration, |c| c.label().to_owned(), move |c| prefs.write().celebration = c),
+                    }
+                    Row { label: "Confirm minus", topic: Topic::ConfirmMinus, help,
+                        control: choices([false, true], p.confirm_minus, |on| if on { "On" } else { "Off" }.to_owned(), move |on| prefs.write().confirm_minus = on),
                     }
                 }
-                div { class: "settings-row",
-                    span { class: "row-label-with-hint",
-                        span { class: "settings-row-label", "Week starts" }
-                        InfoButton { onclick: move |_| { driver.dispatch(Action::Topic(Topic::WeekStarts)); hint_open.set(true); } }
+                Group { title: "Data",
+                    Row { label: "Backup", topic: Topic::Backup, help, note: backup_note,
+                        control: rsx! {
+                            button { class: "act fill sq", r#type: "button", onclick: move |_| driver.dispatch(Action::SaveBackup), "Export" }
+                            button { class: "act fill sq", r#type: "button", onclick: move |_| driver.dispatch(Action::Import), "Import" }
+                        },
                     }
-                    div { class: "settings-row-value",
-                        Button {
-                            variant: ButtonVariant::Action,
-                            onclick: move |_| {
-                                step(Step::WeekStarts);
-                            },
-                            if prefs().week_start == Weekday::Mon { "Monday" } else { "Sunday" }
-                        }
+                    Row { label: "Export", topic: Topic::Export, help, note: export_note,
+                        control: rsx! {
+                            button { class: "act fill sq", r#type: "button", onclick: move |_| driver.dispatch(Action::ExportCsv), "CSV" }
+                        },
                     }
-                }
-                div { class: "settings-row",
-                    span { class: "row-label-with-hint",
-                        span { class: "settings-row-label", "Rest days" }
-                        InfoButton { onclick: move |_| { driver.dispatch(Action::Topic(Topic::RestDays)); hint_open.set(true); } }
-                    }
-                    div { class: "settings-row-value",
-                        span { {rest_label(prefs().rest_days)} }
-                        IconButton {
-                            label: "Change rest days",
-                            path: icons::PENCIL,
-                            onclick: move |_| {
-                                driver.dispatch(Action::Topic(Topic::RestDays));
-                                rest_open.set(true);
-                            },
-                        }
-                    }
-                }
-            }
-            div { class: "settings-list",
-                div { class: "settings-list-header",
-                    span { class: "settings-list-title", "Counter behavior" }
-                }
-                div { class: "settings-row",
-                    span { class: "row-label-with-hint",
-                        span { class: "settings-row-label", "Sort counters" }
-                        InfoButton { onclick: move |_| { driver.dispatch(Action::Topic(Topic::SortCounters)); hint_open.set(true); } }
-                    }
-                    div { class: "settings-row-value",
-                        Button {
-                            variant: ButtonVariant::Action,
-                            onclick: move |_| {
-                                step(Step::SortCounters);
-                            },
-                            "{prefs().counter_order.label()}"
-                        }
-                    }
-                }
-                div { class: "settings-row",
-                    span { class: "row-label-with-hint",
-                        span { class: "settings-row-label", "Goal animation" }
-                        InfoButton { onclick: move |_| { driver.dispatch(Action::Topic(Topic::Celebration)); hint_open.set(true); } }
-                    }
-                    div { class: "settings-row-value",
-                        span { {prefs().celebration.label()} }
-                        IconButton {
-                            label: "Change goal animation",
-                            path: icons::PENCIL,
-                            onclick: move |_| {
-                                driver.dispatch(Action::Topic(Topic::Celebration));
-                                celebration_open.set(true);
-                            },
-                        }
-                    }
-                }
-                div { class: "settings-row",
-                    span { class: "row-label-with-hint",
-                        span { class: "settings-row-label", "Confirm minus" }
-                        InfoButton { onclick: move |_| { driver.dispatch(Action::Topic(Topic::ConfirmMinus)); hint_open.set(true); } }
-                    }
-                    div { class: "settings-row-value",
-                        Button {
-                            variant: ButtonVariant::Action,
-                            onclick: move |_| {
-                                step(Step::ConfirmMinus);
-                            },
-                            if prefs().confirm_minus { "On" } else { "Off" }
-                        }
-                    }
-                }
-            }
-            div { class: "settings-list",
-                div { class: "settings-list-header",
-                    span { class: "settings-list-title", "Data" }
-            }
-                div { class: "settings-row",
-                    span { class: "row-label-with-hint",
-                        span { class: "settings-row-label", "Backup" }
-                        InfoButton { onclick: move |_| { driver.dispatch(Action::Topic(Topic::Backup)); hint_open.set(true); } }
-                    }
-                    div { class: "settings-row-value",
-                        Button { variant: ButtonVariant::Action, onclick: move |_| driver.dispatch(Action::SaveBackup), "Export" }
-                        Button { variant: ButtonVariant::Action, onclick: move |_| driver.dispatch(Action::Import), "Import" }
-                    }
-                }
-                div { class: "settings-row",
-                    span { class: "row-label-with-hint",
-                        span { class: "settings-row-label", "Export" }
-                        InfoButton { onclick: move |_| { driver.dispatch(Action::Topic(Topic::Export)); hint_open.set(true); } }
-                    }
-                    div { class: "settings-row-value",
-                        Button { variant: ButtonVariant::Action, onclick: move |_| driver.dispatch(Action::ExportCsv), "CSV" }
-                    }
-                }
-                if let Some(n) = notice {
-                    p { class: "pref-note export-note", "{n}" }
                 }
             }
         }
-        }
-        AppThemeSheet {
-            open: preferences_open,
-            hint: Some(hint_open),
-            on_kept: move |kept: ThemeConfig| icon.set(kept),
-        }
-        RestDaysSheet { open: rest_open, hint: hint_open }
-        CelebrationSheet { open: celebration_open, hint: hint_open }
-        MarkSheet { open: mark_open, hint: hint_open }
-        IconSheet { open: icon_open, icon, hint: hint_open }
+        IconDrawer { open: icon_open, icon }
         ConfigHintDialog { open: hint_open, which: topic }
         AlertDialog {
             open: conflict_open,
@@ -343,14 +209,114 @@ pub fn Config() -> Element {
     }
 }
 
-/// Performs what Settings' model asks: the preferences, the files, the
-/// store's restore, the conflict dialog and the toasts.
+/// One option button per value in `all`, `current` lit, each calling `set`
+/// with its value.
+fn choices<T: Copy + PartialEq + 'static>(
+    all: impl IntoIterator<Item = T>,
+    current: T,
+    label: impl Fn(T) -> String,
+    set: impl FnMut(T) + Clone + 'static,
+) -> Element {
+    rsx! {
+        span { class: "chs",
+            for v in all {
+                Opt {
+                    label: label(v),
+                    on: v == current,
+                    onclick: {
+                        let mut set = set.clone();
+                        move |()| set(v)
+                    },
+                }
+            }
+        }
+    }
+}
+
+/// A group of rows under its bold heading.
+#[component]
+fn Group(title: &'static str, children: Element) -> Element {
+    rsx! {
+        section { class: "item grp",
+            h2 { "{title}" }
+            div { class: "list", {children} }
+        }
+    }
+}
+
+/// One setting: its label and `?` on the left, `control` on the right,
+/// `under` on a line of its own below, and `note` under that.
+#[component]
+fn Row(
+    label: &'static str,
+    topic: Topic,
+    help: EventHandler<Topic>,
+    control: Option<Element>,
+    under: Option<Element>,
+    note: Option<Notice>,
+) -> Element {
+    rsx! {
+        div { class: "srow",
+            div { class: "line",
+                span { class: "lab", "{label}" }
+                Help { about: label, onclick: move |()| help.call(topic) }
+                if let Some(control) = control {
+                    span { class: "ctl", {control} }
+                }
+            }
+            if let Some(under) = under {
+                div { class: "under", {under} }
+            }
+            if let Some(note) = note {
+                p { class: if note.failed { "note small err" } else { "note small muted" }, "{note.text}" }
+            }
+        }
+    }
+}
+
+/// A value and the pencil that opens its drawer.
+#[component]
+fn Value(text: String, label: &'static str, onclick: EventHandler<()>) -> Element {
+    rsx! {
+        span { class: "val", "{text}" }
+        button {
+            class: "pencil fill sq",
+            r#type: "button",
+            aria_label: label,
+            onclick: move |_| onclick.call(()),
+            EditIcon {}
+        }
+    }
+}
+
+/// Plays `picked` as a goal would, saying and all, so a pick can be seen
+/// before a goal is met. Random steps through its rotation on each tap.
+#[component]
+fn TestButton(picked: Celebration) -> Element {
+    let toast = use_toast();
+    let host = use_context::<CelebrationHost>();
+    rsx! {
+        button {
+            class: "act test fill sq",
+            r#type: "button",
+            disabled: picked == Celebration::Off,
+            onclick: move |_| {
+                if let Some(line) = celebration::celebrate(host, picked) {
+                    toast.success(line, ToastOptions::default().duration(TOAST_NORMAL));
+                }
+            },
+            DockIcon { path: icons::PLAY }
+            span { "Test" }
+        }
+    }
+}
+
+/// Performs what Settings' model asks: the files, the store's restore and
+/// the conflict dialog.
 #[derive(Clone, Copy)]
 struct Driver {
     state: Signal<State>,
     store: CopyValue<SharedStore>,
-    toasts: Toasts,
-    prefs: Signal<Preferences>,
     conflict_open: Signal<bool>,
 }
 
@@ -371,16 +337,8 @@ impl Driver {
 
     /// Performs one effect, returning the answer when it has one.
     fn perform(self, effect: Effect) -> Option<Action> {
-        let Self {
-            mut prefs,
-            mut conflict_open,
-            ..
-        } = self;
+        let mut conflict_open = self.conflict_open;
         match effect {
-            Effect::SetPrefs(next) => {
-                prefs.set(next);
-                None
-            }
             Effect::ExportCsv => Some(Action::Exported(export_csv(&**self.store.read()))),
             Effect::SaveBackup => Some(Action::BackupSaved(write_backup(&**self.store.read()))),
             Effect::ReadBackup => Some(Action::BackupRead(read_backup(&**self.store.read()))),
@@ -394,26 +352,12 @@ impl Driver {
                     .restore(&backup, on_conflict)
                     .map_err(|e| e.to_string()),
             )),
-            Effect::Toast(toast) => {
-                ui::raise(self.toasts, &toast);
-                None
-            }
             Effect::StoreChanged => {
                 bump_store_version();
                 None
             }
         }
     }
-}
-
-/// A preference button: `which` steps to its next value.
-///
-/// The prefs are copied out in a statement of their own: a `peek()` inside
-/// the dispatch call keeps its read guard alive to the end of that call,
-/// across the driver's write to the same signal.
-fn step_pref(driver: Driver, which: Step) {
-    let current = *driver.prefs.peek();
-    driver.dispatch(Action::Step(which, current));
 }
 
 /// Writes one CSV per counter, day and count, into the export folder, and
@@ -432,135 +376,35 @@ fn export_csv(store: &(impl CounterStore + ?Sized)) -> Result<(usize, PathBuf), 
     Ok((written, dir))
 }
 
-/// The letters to pick a mark from, one selected, kept until Save.
-#[component]
-fn MarkSheet(mut open: Signal<bool>, hint: Signal<bool>) -> Element {
-    let mut prefs = use_prefs();
-    let mut model = use_signal(|| Draft::new(prefs.peek().logo));
-
-    use_effect(move || {
-        if open() {
-            model.write().open(prefs.peek().logo);
-        }
-    });
-
-    let discard = use_callback(move |()| {
-        open.set(false);
-    });
-
-    rsx! {
-        BottomSheet {
-            open,
-            title: "Mark",
-            hint,
-            on_dismiss: move |()| discard.call(()),
-            closable: true,
-            div { class: "chip-row chip-row-center", style: "flex-wrap: wrap;",
-                for l in Logo::ALL {
-                    Chip {
-                        selected: *model.read().shown() == l,
-                        onclick: move |_| model.write().pick(l),
-                        "{l.label()}"
-                    }
-                }
-            }
-            // Save as the action dock's checkmark, pinned bottom right.
-            ActionDock { place: DockPlace::Sheet,
-                DockAction {
-                    label: "Save",
-                    icon: icons::CHECK,
-                    disabled: !model.read().can_save(),
-                    onclick: move |()| {
-                        let picked = model.peek().save();
-                        if let Some(picked) = picked {
-                            prefs.with_mut(|q| q.logo = picked);
-                            model.write().open(picked);
-                        }
-                        open.set(false);
-                    },
-                }
-            }
-        }
-    }
+/// Writes the full backup into the export folder and returns its path, or
+/// says what failed.
+fn write_backup(store: &(impl CounterStore + ?Sized)) -> Result<PathBuf, String> {
+    let text = Backup::from_store(store)
+        .map_err(|e| e.to_string())?
+        .to_json()
+        .map_err(|e| e.to_string())?;
+    let dir = paths::exports().map_err(|e| format!("export folder: {e}"))?;
+    let path = paths::backup_file(&dir, Local::now().date_naive());
+    std::fs::write(&path, text).map_err(|e| format!("{}: {e}", path.display()))?;
+    Ok(path)
 }
 
-/// Every goal animation as chips, one selected, kept until Save.
-///
-/// A sheet rather than a button that cycles: nine values behind one button
-/// meant eight taps to see the one you wanted, and no way to see what the
-/// choices were without tapping through them.
-///
-/// The pick is held locally and only written on Save, the way the theme
-/// sheet works, so tapping through the options to read them does not change
-/// the setting.
-#[component]
-fn CelebrationSheet(mut open: Signal<bool>, hint: Signal<bool>) -> Element {
-    let mut prefs = use_prefs();
-    let toast = use_toast();
-    let host = use_context::<CelebrationHost>();
-    let mut model = use_signal(|| Draft::new(prefs.peek().celebration));
-
-    // Every open starts from what is actually set, including one that
-    // follows a Back.
-    use_effect(move || {
-        if open() {
-            model.write().open(prefs.peek().celebration);
-        }
-    });
-
-    let discard = use_callback(move |()| {
-        open.set(false);
-    });
-
-    rsx! {
-        BottomSheet {
-            open,
-            title: "Goal animation",
-            hint,
-            on_dismiss: move |()| discard.call(()),
-            closable: true,
-            div { class: "chip-row chip-row-center", style: "flex-wrap: wrap;",
-                for c in Celebration::ALL {
-                    Chip {
-                        selected: *model.read().shown() == c,
-                        onclick: move |_| model.write().pick(c),
-                        "{c.label()}"
-                    }
-                }
-            }
-            // Test and Save in the action dock, pinned bottom right.
-            ActionDock { place: DockPlace::Sheet,
-                // Plays the pick as a goal would, toast and all, before
-                // it is saved. Random steps through its rotation on
-                // each tap.
-                DockAction {
-                    label: "Test",
-                    icon: icons::PLAY,
-                    disabled: *model.read().shown() == Celebration::Off,
-                    onclick: move |()| {
-                        let picked = *model.peek().shown();
-                        if let Some(line) = celebration::celebrate(host, picked) {
-                            toast.success(line, ToastOptions::default().duration(TOAST_NORMAL));
-                        }
-                    },
-                }
-                span { class: "action-dock-divider" }
-                DockAction {
-                    label: "Save",
-                    icon: icons::CHECK,
-                    disabled: !model.read().can_save(),
-                    onclick: move |()| {
-                        let picked = model.peek().save();
-                        if let Some(picked) = picked {
-                            prefs.with_mut(|q| q.celebration = picked);
-                            model.write().open(picked);
-                        }
-                        open.set(false);
-                    },
-                }
-            }
-        }
-    }
+/// Finds the newest backup in the export folder, reads and checks it, and
+/// lists the names it shares with the store. Writes nothing.
+fn read_backup(store: &(impl CounterStore + ?Sized)) -> Result<PendingImport, String> {
+    let dir = paths::exports().map_err(|e| format!("export folder: {e}"))?;
+    let file = paths::latest_backup(&dir)
+        .map_err(|e| format!("{}: {e}", dir.display()))?
+        .ok_or_else(|| format!("no backup in {}", dir.display()))?;
+    let text = std::fs::read_to_string(&file).map_err(|e| format!("{}: {e}", file.display()))?;
+    let backup = backup::parse(&text).map_err(|e| e.to_string())?;
+    let existing = store.list_counters().map_err(|e| e.to_string())?;
+    let conflicts = backup.conflicts(&existing);
+    Ok(PendingImport {
+        backup,
+        conflicts,
+        file,
+    })
 }
 
 /// One dialog for the whole screen, its content picked by `which`.
@@ -570,30 +414,25 @@ fn ConfigHintDialog(open: Signal<bool>, which: Option<Topic>) -> Element {
         return rsx! {};
     };
     match which {
-        Topic::Theme => rsx! {
-            HintDialog { open, title: "Theme",
-                HintLine { "The app's palette. It previews as you tap" }
-                HintLine { "The last four are color blind modes" }
-                HintLine { HintKey { ModeIcon { dark: false } } " " HintKey { ModeIcon { dark: true } } " switches between the theme's two palettes" }
-            }
-        },
-        Topic::AppIcon => rsx! {
-            HintDialog { open, title: "App icon",
-                HintLine { "The icon on your home screen, in any theme's colors" }
-                HintLine { HintKey { "Match theme" } " keeps it in your theme as you change it" }
-            }
-        },
+        Topic::Theme => rsx! { ThemeHint { open } },
+        Topic::AppIcon => rsx! { IconHint { open } },
         Topic::Mark => rsx! {
             HintDialog { open, title: "Mark",
                 HintLine { "Which letter sits at the top of the home screen" }
                 HintLine { "It changes nothing but the drawing" }
             }
         },
+        Topic::Font => rsx! {
+            HintDialog { open, title: "Font",
+                HintLine { "The typeface every word is set in" }
+                HintLine { "The mark keeps its own, since it is drawn from that font's blocks" }
+            }
+        },
         Topic::Celebration => rsx! {
             HintDialog { open, title: "Goal animation",
                 HintLine { "What plays when a counter finishes its day, clears the whole day, or passes another tenth of its year" }
-                HintLine { "A counter can pick its own from its " HintKey { EditIcon {} } " sheet" }
-                HintLine { HintKey { DockIcon { path: icons::PLAY } } " plays the one picked before " HintKey { DockIcon { path: icons::CHECK } } " saves it" }
+                HintLine { "A counter can pick its own from its " HintKey { EditIcon {} } " drawer" }
+                HintLine { HintKey { DockIcon { path: icons::PLAY } } " plays the one picked" }
             }
         },
         Topic::Dates => rsx! {
@@ -666,155 +505,57 @@ fn ConfigHintDialog(open: Signal<bool>, which: Option<Topic>) -> Element {
     }
 }
 
-/// Writes the full backup into the export folder and returns its path, or
-/// says what failed.
-fn write_backup(store: &(impl CounterStore + ?Sized)) -> Result<PathBuf, String> {
-    let text = Backup::from_store(store)
-        .map_err(|e| e.to_string())?
-        .to_json()
-        .map_err(|e| e.to_string())?;
-    let dir = paths::exports().map_err(|e| format!("export folder: {e}"))?;
-    let path = paths::backup_file(&dir, Local::now().date_naive());
-    std::fs::write(&path, text).map_err(|e| format!("{}: {e}", path.display()))?;
-    Ok(path)
-}
-
-/// Finds the newest backup in the export folder, reads and checks it, and
-/// lists the names it shares with the store. Writes nothing.
-fn read_backup(store: &(impl CounterStore + ?Sized)) -> Result<PendingImport, String> {
-    let dir = paths::exports().map_err(|e| format!("export folder: {e}"))?;
-    let file = paths::latest_backup(&dir)
-        .map_err(|e| format!("{}: {e}", dir.display()))?
-        .ok_or_else(|| format!("No backup in {}", dir.display()))?;
-    let text = std::fs::read_to_string(&file).map_err(|e| format!("{}: {e}", file.display()))?;
-    let backup = backup::parse(&text).map_err(|e| sentence_case(&e.to_string()))?;
-    let existing = store.list_counters().map_err(|e| e.to_string())?;
-    let conflicts = backup.conflicts(&existing);
-    Ok(PendingImport {
-        backup,
-        conflicts,
-        file,
-    })
-}
-
-/// Pick the weekdays that don't count. Applies as you tap.
-#[component]
-fn RestDaysSheet(mut open: Signal<bool>, hint: Signal<bool>) -> Element {
-    const DAYS: [(Weekday, &str); 7] = [
-        (Weekday::Mon, "Monday"),
-        (Weekday::Tue, "Tuesday"),
-        (Weekday::Wed, "Wednesday"),
-        (Weekday::Thu, "Thursday"),
-        (Weekday::Fri, "Friday"),
-        (Weekday::Sat, "Saturday"),
-        (Weekday::Sun, "Sunday"),
-    ];
-    let mut prefs = use_prefs();
-    // Held until Save, so toggling a day to see what it does costs nothing.
-    // Rest days re-sort consistency and streaks across the whole history,
-    // which is too much to happen under a finger that is still deciding.
-    let mut model = use_signal(|| Draft::new(prefs.peek().rest_days));
-
-    use_effect(move || {
-        if open() {
-            model.write().open(prefs.peek().rest_days);
-        }
-    });
-
-    let discard = use_callback(move |()| {
-        open.set(false);
-    });
-
-    rsx! {
-        BottomSheet {
-            open,
-            title: "Rest days",
-            hint,
-            on_dismiss: move |()| discard.call(()),
-            closable: true,
-            div { class: "chip-row chip-row-center", style: "flex-wrap: wrap;",
-                for (day, name) in DAYS {
-                    Chip {
-                        selected: preferences::rest_mask_has(*model.read().shown(), day),
-                        onclick: move |_| {
-                            let toggled = preferences::rest_mask_toggled(*model.peek().shown(), day);
-                            model.write().pick(toggled);
-                        },
-                        "{name}"
-                    }
-                }
-            }
-            // Save as the action dock's checkmark, pinned bottom right.
-            ActionDock { place: DockPlace::Sheet,
-                DockAction {
-                    label: "Save",
-                    icon: icons::CHECK,
-                    disabled: !model.read().can_save(),
-                    onclick: move |()| {
-                        let picked = model.peek().save();
-                        if let Some(picked) = picked {
-                            prefs.with_mut(|q| q.rest_days = picked);
-                            model.write().open(picked);
-                        }
-                        open.set(false);
-                    },
-                }
-            }
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests {
-    use std::cell::Cell;
-    use std::sync::Arc;
-
-    use orangui::ToastStack;
-
     use super::*;
-    use crate::outbound::sqlite::SqliteStore;
 
-    thread_local! {
-        /// The driver the probe built, for the test to press its buttons.
-        static DRIVER: Cell<Option<Driver>> = const { Cell::new(None) };
-    }
-
-    /// A Settings driver over an in-memory store, inside the toast stack its
-    /// toasts need.
-    #[component]
-    fn Probe() -> Element {
-        let store: SharedStore = Arc::new(SqliteStore::in_memory().unwrap());
-        let driver = Driver {
-            state: use_signal(State::default),
-            store: use_hook(|| CopyValue::new(store)),
-            toasts: use_toast(),
-            prefs: use_signal(Preferences::default),
-            conflict_open: use_signal(|| false),
-        };
-        DRIVER.with(|d| d.set(Some(driver)));
-        rsx! {}
+    fn render(app: fn() -> Element) -> String {
+        let mut dom = VirtualDom::new(app);
+        dom.rebuild_in_place();
+        dioxus_ssr::render(&dom)
     }
 
     #[test]
-    fn every_preference_button_steps_without_a_borrow_panic() {
-        let mut dom = VirtualDom::new(|| rsx! { ToastStack { Probe {} } });
-        dom.rebuild_in_place();
-        let driver = DRIVER.with(Cell::get).unwrap();
-        dom.in_scope(ScopeId::APP, || {
-            let before = *driver.prefs.peek();
-            for which in [
-                Step::DayStarts,
-                Step::WeekStarts,
-                Step::SortCounters,
-                Step::ConfirmMinus,
-            ] {
-                step_pref(driver, which);
+    fn a_short_picker_sits_on_the_row_and_lights_the_current_value() {
+        let html = render(|| {
+            rsx! {
+                Row { label: "Mark", topic: Topic::Mark, help: |_| {},
+                    control: choices(Logo::ALL, Logo::Scadoshi, |l| l.label().to_owned(), |_| {}),
+                }
             }
-            let after = *driver.prefs.peek();
-            assert_ne!(after.rollover_hour, before.rollover_hour);
-            assert_ne!(after.week_start, before.week_start);
-            assert_ne!(after.counter_order, before.counter_order);
-            assert_ne!(after.confirm_minus, before.confirm_minus);
         });
+        let line = html.find(r#"class="line""#).unwrap();
+        let ctl = html.find(r#"class="ctl""#).unwrap();
+        assert!(line < ctl && !html.contains("under"), "{html}");
+        assert_eq!(html.matches("opt fill sq").count(), 2, "{html}");
+        assert!(html.contains(r#"aria-pressed="true">S<"#), "{html}");
+        assert!(html.contains(r#"aria-label="About Mark""#), "{html}");
+    }
+
+    #[test]
+    fn a_long_picker_drops_under_and_a_note_says_what_failed() {
+        let html = render(|| {
+            rsx! {
+                Row { label: "Export", topic: Topic::Export, help: |_| {},
+                    under: choices([1u8, 2, 3], 2, |n| n.to_string(), |_| {}),
+                    note: Notice { row: DataRow::Export, text: "Couldn't export CSV: read-only".to_owned(), failed: true },
+                }
+            }
+        });
+        let under = html.find(r#"class="under""#).unwrap();
+        let note = html.find(r#"class="note small err""#).unwrap();
+        assert!(under < note && !html.contains(r#"class="ctl""#), "{html}");
+        assert!(html.contains("export CSV: read-only"), "{html}");
+    }
+
+    #[test]
+    fn each_typeface_option_names_a_family_and_rest_days_read_as_three_letters() {
+        assert!(family(Font::JetBrainsMono).starts_with("\"JetBrains Mono\""));
+        assert!(family(Font::IosevkaAile).starts_with("\"Iosevka Aile\""));
+        let short: Vec<&str> = WEEK
+            .iter()
+            .map(|d| weekday_name(*d).get(..3).unwrap())
+            .collect();
+        assert_eq!(short, ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]);
     }
 }

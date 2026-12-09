@@ -1,7 +1,6 @@
 //! One radius: every surface you act on is the 14px squircle, `var(--sq)`. Small things redefine
-//! `--sq` to half their height so the corner never passes the middle, and only the squircle mask
-//! fallback may drop the radius to 0. The icon tile, chart swatches and celebration bits keep
-//! their own shapes.
+//! `--sq` to half their height so the corner never passes the middle. The icon tile and the
+//! celebration bits keep their own shapes.
 
 mod common;
 
@@ -22,12 +21,7 @@ fn no_rule_sets_a_radius_of_its_own() {
         .into_iter()
         .filter_map(|r| {
             let radius = value(&r.body, "border-radius")?;
-            let fallback = r
-                .within
-                .as_deref()
-                .is_some_and(|w| w.starts_with("@supports not (corner-shape"));
-            let allowed = radius == "var(--sq)" || (radius == "0" && fallback);
-            (!allowed && !OUT_OF_SCOPE.contains(&r.selector.as_str()))
+            (radius != "var(--sq)" && !OUT_OF_SCOPE.contains(&r.selector.as_str()))
                 .then(|| format!("{} {{ border-radius: {radius} }}", r.selector))
         })
         .collect();

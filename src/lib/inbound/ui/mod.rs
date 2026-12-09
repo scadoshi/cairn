@@ -19,7 +19,7 @@ use router::Route;
 
 use crate::domain::counter::{self, Counter, CounterId, DayCount, Goal, Store};
 use crate::domain::date_format::DateFormat;
-use crate::domain::preferences::{CounterOrder, Preferences};
+use crate::domain::preferences::{CounterOrder, Font, Preferences};
 use crate::screens::home;
 use crate::screens::toast::{Toast, ToastKind};
 
@@ -33,6 +33,8 @@ const ENTRANCE_JS: Asset = asset!("/assets/entrance.js");
 const HEADER_FLOAT_JS: &str = include_str!("../../../../assets/header_float.js");
 const FONT_JBM_400: Asset = asset!("/assets/fonts/jetbrains-mono-400.woff2");
 const FONT_JBM_700: Asset = asset!("/assets/fonts/jetbrains-mono-700.woff2");
+const FONT_AILE_400: Asset = asset!("/assets/fonts/iosevka-aile-400.woff2");
+const FONT_AILE_700: Asset = asset!("/assets/fonts/iosevka-aile-700.woff2");
 
 /// The store as the UI holds it: one shared handle behind both ports.
 pub type SharedStore = Arc<dyn Store + Send + Sync>;
@@ -223,7 +225,7 @@ pub fn App() -> Element {
     use_context_provider(|| components::navigation::menu::MenuOpen(Signal::new(false)));
     use_context_provider(|| StoreVersion(Signal::new(0)));
     // Made once, above the router, so the menu and Settings share it.
-    let theme_sheet_open = components::theme_sheet::use_theme_sheet_open();
+    let theme_sheet_open = components::theme_drawer::use_theme_sheet_open();
     // The kit's page keys on a keyboard: `t` opens the theme sheet on its search field, `g` `g`
     // and Shift+G go to the top and bottom of the screen.
     let no_steps = use_signal(|| false);
@@ -303,7 +305,9 @@ pub fn App() -> Element {
         // built here where the hashed URLs are known (same trick as zwiper).
         document::Style {
             "@font-face{{font-family:'JetBrains Mono';font-style:normal;font-weight:400;font-display:swap;src:url({FONT_JBM_400}) format('woff2');}}\
-             @font-face{{font-family:'JetBrains Mono';font-style:normal;font-weight:700;font-display:swap;src:url({FONT_JBM_700}) format('woff2');}}"
+             @font-face{{font-family:'JetBrains Mono';font-style:normal;font-weight:700;font-display:swap;src:url({FONT_JBM_700}) format('woff2');}}\
+             @font-face{{font-family:'Iosevka Aile';font-style:normal;font-weight:400;font-display:swap;src:url({FONT_AILE_400}) format('woff2');}}\
+             @font-face{{font-family:'Iosevka Aile';font-style:normal;font-weight:700;font-display:swap;src:url({FONT_AILE_700}) format('woff2');}}"
         }
         // Order matters: themes -> components -> the shared app sheet ->
         // cairn's, so later rules override earlier ones at equal specificity.
@@ -330,9 +334,9 @@ pub fn App() -> Element {
                 // Dialogs draw here, beside the router, so no screen's scroll
                 // container can trap their fixed overlay.
                 DialogHostView {}
-                // The menu's theme sheet, beside the dialogs for the same
-                // reason: the folded menu would clip it.
-                components::theme_sheet::AppThemeSheet { open: theme_sheet_open }
+                // The Themes drawer, beside the dialogs for the same reason:
+                // the folded menu would clip it.
+                components::theme_drawer::ThemeDrawer { open: theme_sheet_open }
                 // Same reason as the dialogs: a fixed overlay inside a
                 // screen is clipped by the card or the scroll column.
                 components::celebration::CelebrationHostView {}
@@ -350,8 +354,17 @@ pub fn App() -> Element {
 fn ThemeRoot(children: Element) -> Element {
     let follow = use_context::<orangui::ThemeFollow>();
     let class = follow.shown.read().css_class();
+    let font = font_class(use_prefs()().font);
     rsx! {
-        div { class: "theme-root {class}", {children} }
+        div { class: "theme-root {class} {font}", {children} }
+    }
+}
+
+/// The class that sets the app's words in `font`; the default needs none.
+const fn font_class(font: Font) -> &'static str {
+    match font {
+        Font::JetBrainsMono => "",
+        Font::IosevkaAile => "font-aile",
     }
 }
 
@@ -410,6 +423,12 @@ pub fn Shell() -> Element {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_the_proportional_font_needs_a_class() {
+        assert_eq!(font_class(Font::JetBrainsMono), "");
+        assert_eq!(font_class(Font::IosevkaAile), "font-aile");
+    }
 
     #[test]
     fn sentence_case_uppercases_only_the_first_letter() {

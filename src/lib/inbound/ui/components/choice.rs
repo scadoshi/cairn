@@ -1,15 +1,22 @@
 //! A choice as separate squircle buttons, the current one lit: the trend and
-//! best pickers on the counter screen.
+//! best pickers on the counter screen and every short picker on Settings.
 
 use dioxus::prelude::*;
 
-/// One option: lit when `on`, calling `onclick` when pressed.
+/// One option: lit when `on`, calling `onclick` when pressed. `font`, a CSS
+/// font family, draws the label in it, for an option that is a typeface.
 #[component]
-pub fn Opt(label: String, on: bool, onclick: EventHandler<()>) -> Element {
+pub fn Opt(
+    label: String,
+    on: bool,
+    onclick: EventHandler<()>,
+    #[props(default)] font: Option<&'static str>,
+) -> Element {
     rsx! {
         button {
             class: if on { "opt fill sq on" } else { "opt fill sq" },
             r#type: "button",
+            style: font.map(|f| format!("font-family: {f}")),
             "aria-pressed": if on { "true" } else { "false" },
             onclick: move |_| onclick.call(()),
             "{label}"
@@ -39,5 +46,18 @@ mod tests {
             !off.contains(" on\"") && off.contains(r#"aria-pressed="false""#),
             "{off}"
         );
+    }
+
+    #[test]
+    fn a_typeface_option_draws_in_its_own_font() {
+        let html = render(|| {
+            rsx! { Opt { label: "Iosevka Aile", on: false, font: "\"Iosevka Aile\"", onclick: |()| {} } }
+        });
+        assert!(
+            html.contains(r#"style="font-family: &#34;Iosevka Aile&#34;""#),
+            "{html}"
+        );
+        let plain = render(|| rsx! { Opt { label: "Day", on: false, onclick: |()| {} } });
+        assert!(!plain.contains("style="), "{plain}");
     }
 }

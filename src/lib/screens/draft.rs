@@ -1,12 +1,11 @@
-//! A pick held in a sheet until Save: Settings' Mark, Goal animation and
-//! Rest days, and the App icon sheet.
+//! A pick held in a drawer until Save: the App icon drawer's theme and mode.
 //!
 //! Each open snapshots what is set. Picking changes only the draft, so
 //! tapping through the options to see them costs nothing; Save is off while
 //! the draft matches the snapshot; Back, or a tap outside, throws the pick
 //! away without a word, since the setting on screen already shows it unchanged.
 
-/// A setting's value as set, and the pick a sheet holds over it.
+/// A setting's value as set, and the pick a drawer holds over it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Draft<T> {
     saved: T,
@@ -22,7 +21,7 @@ impl<T: Clone + PartialEq> Draft<T> {
         }
     }
 
-    /// The sheet opened: start from what is set now.
+    /// The drawer opened: start from what is set now.
     pub fn open(&mut self, saved: T) {
         self.shown = saved.clone();
         self.saved = saved;
@@ -33,7 +32,7 @@ impl<T: Clone + PartialEq> Draft<T> {
         self.shown = value;
     }
 
-    /// The pick the sheet shows.
+    /// The pick the drawer shows.
     pub fn shown(&self) -> &T {
         &self.shown
     }
