@@ -605,12 +605,13 @@ impl SettingsStore for SqliteStore {
                 |r| r.get(0),
             )
             .optional()?;
-        // A retired theme reads back as its replacement. One that does not
-        // parse (an old shape, say) or names no theme is ignored; the
-        // default takes over and the next pick overwrites it.
+        // A retired theme reads back as its replacement, and one that names
+        // no theme as Gruvbox in the same mode. One that does not parse (an
+        // old shape, say) is ignored; the default takes over and the next
+        // pick overwrites it.
         Ok(raw
             .and_then(|s| serde_json::from_str::<ThemeConfig>(&s).ok())
-            .and_then(ThemeConfig::resolve))
+            .map(ThemeConfig::resolve))
     }
 
     fn set_theme(&self, theme: &ThemeConfig) -> Result<(), StoreError> {
@@ -814,14 +815,18 @@ mod tests {
     }
 
     #[test]
-    fn a_theme_no_build_lists_reads_back_as_none() {
+    fn a_theme_no_build_lists_reads_back_as_gruvbox_in_its_mode() {
         let s = store();
-        s.set_theme(&ThemeConfig {
-            name: "a-theme-from-a-newer-build".to_string(),
-            is_dark: true,
-        })
-        .unwrap();
-        assert!(s.theme().unwrap().is_none());
+        for (name, is_dark) in [("a-theme-from-a-newer-build", true), ("flexoki", false)] {
+            s.set_theme(&ThemeConfig {
+                name: name.to_string(),
+                is_dark,
+            })
+            .unwrap();
+            let got = s.theme().unwrap().unwrap();
+            assert_eq!(got.name, "gruvbox", "{name}");
+            assert_eq!(got.is_dark, is_dark, "{name} keeps its mode");
+        }
     }
 
     #[test]
