@@ -1,18 +1,15 @@
-//! The Themes drawer and the pieces it shares with the App icon drawer: a
-//! theme row with its thumbnail, the theme groups as rows, and the light and
-//! dark pair in the drawer's header. Settings' Theme row and the menu's
-//! palette square both raise the Themes drawer, which applies each pick and
-//! each mode at once; the icon follows the theme when it matches it.
+//! The Themes drawer, the kit's theme sheet as a right drawer, and the light
+//! and dark pair it shares with the App icon drawer. Settings' Theme row and
+//! the menu's palette square both raise it, and it applies each pick and each
+//! mode at once; the icon follows the theme when it matches it.
 
 use dioxus::prelude::*;
 use dioxus_primitives::toast::{ToastOptions, use_toast};
 use orangui::{
-    BottomSheet, HintDialog, HintKey, HintLine, ModeIcon, SheetFrame, SheetWide, THEME_GROUPS,
-    ThemeConfig, display_theme_name,
+    HintDialog, HintKey, HintLine, ModeIcon, SheetFrame, SheetWide, ThemeConfig, ThemeSheet,
 };
 
 use crate::domain::preferences::{AppIcon, Preferences};
-use crate::inbound::ui::screens::home::LOGO_CAIRN;
 use crate::inbound::ui::use_prefs;
 use crate::outbound::app_icon;
 
@@ -40,74 +37,6 @@ pub fn follow_icon(prefs: &Preferences, kept: &ThemeConfig) -> Result<Option<The
         return Ok(None);
     }
     app_icon::show(kept).map(|()| Some(kept.clone()))
-}
-
-/// What a theme row shows at its right edge.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Thumb {
-    /// The theme's palette as dots on its own background.
-    Swatches,
-    /// The app icon drawn in the theme.
-    Icon,
-}
-
-/// One theme as a row: its name left, `thumb` drawn in `tile` right, lit
-/// when `on`.
-#[component]
-pub fn ThemeRow(
-    label: String,
-    tile: ThemeConfig,
-    thumb: Thumb,
-    on: bool,
-    onclick: EventHandler<()>,
-) -> Element {
-    let class = tile.css_class();
-    rsx! {
-        button {
-            class: if on { "trow fill sq on" } else { "trow fill sq" },
-            r#type: "button",
-            "aria-pressed": if on { "true" } else { "false" },
-            onclick: move |_| onclick.call(()),
-            span { "{label}" }
-            match thumb {
-                Thumb::Swatches => rsx! {
-                    span { class: "sw {class}",
-                        for n in 1..=6 {
-                            i { style: "background: var(--palette-{n})" }
-                        }
-                    }
-                },
-                Thumb::Icon => rsx! {
-                    span { class: "app-icon-tile {class}", pre { "{LOGO_CAIRN.trim_end()}" } }
-                },
-            }
-        }
-    }
-}
-
-/// Every theme group: its name, then a [`ThemeRow`] per theme in `dark` or
-/// light, the one named `current` lit. `on_pick` hears the theme's name.
-#[component]
-pub fn ThemeGroups(
-    current: Option<String>,
-    dark: bool,
-    thumb: Thumb,
-    on_pick: EventHandler<String>,
-) -> Element {
-    rsx! {
-        for group in THEME_GROUPS {
-            p { class: "glabel small muted", "{group.label}" }
-            for t in group.themes.iter().copied() {
-                ThemeRow {
-                    label: display_theme_name(t),
-                    tile: ThemeConfig { name: t.to_owned(), is_dark: dark },
-                    thumb,
-                    on: current.as_deref() == Some(t),
-                    onclick: move |()| on_pick.call(t.to_owned()),
-                }
-            }
-        }
-    }
 }
 
 /// Light and dark as two squares in a drawer's header, the one `dark` names
@@ -150,35 +79,30 @@ pub fn ThemeDrawer(open: Signal<bool>) -> Element {
     let mut theme = use_context::<Signal<ThemeConfig>>();
     let prefs = use_prefs();
     let toast = use_toast();
-    let mut apply = move |next: ThemeConfig| {
-        theme.set(next.clone());
-        if let Err(e) = follow_icon(&prefs.peek(), &next) {
+    let follow = move |next: &ThemeConfig| {
+        if let Err(e) = follow_icon(&prefs.peek(), next) {
             toast.error(e, ToastOptions::default());
         }
     };
     let shown = theme();
-    let name = shown.name.clone();
     rsx! {
         SheetFrame { wide: SheetWide::Drawer,
-            BottomSheet {
+            ThemeSheet {
                 open,
-                title: "Themes",
+                theme,
+                on_save: move |next: ThemeConfig| follow(&next),
                 hint: Some(hint),
-                closable: true,
+                search: false,
                 trailing: rsx! {
                     Modes {
                         dark: shown.is_dark,
-                        on_pick: move |is_dark| apply(ThemeConfig { name: name.clone(), is_dark }),
+                        on_pick: move |is_dark| {
+                            let next = ThemeConfig { name: shown.name.clone(), is_dark };
+                            theme.set(next.clone());
+                            follow(&next);
+                        },
                     }
                 },
-                div { class: "tlist",
-                    ThemeGroups {
-                        current: Some(shown.name.clone()),
-                        dark: shown.is_dark,
-                        thumb: Thumb::Swatches,
-                        on_pick: move |name| apply(ThemeConfig { name, is_dark: shown.is_dark }),
-                    }
-                }
             }
         }
         ThemeHint { open: hint }
@@ -190,6 +114,7 @@ mod tests {
     use std::cell::RefCell;
 
     use dioxus::core::NoOpMutations;
+    use orangui::THEME_GROUPS;
 
     use super::*;
 
@@ -231,6 +156,8 @@ mod tests {
             })
         });
         use_context_provider(|| Signal::new(Preferences::default()));
+        let host = orangui::use_dialog_host();
+        use_context_provider(|| host);
         let open = use_signal(|| true);
         rsx! {
             ThemeDrawer { open }
@@ -243,11 +170,11 @@ mod tests {
         dom.rebuild_in_place();
         let html = dioxus_ssr::render(&dom);
         let themes: usize = THEME_GROUPS.iter().map(|g| g.themes.len()).sum();
-        assert_eq!(html.matches("trow fill sq").count(), themes, "{html}");
-        assert_eq!(html.matches("trow fill sq on").count(), 1, "{html}");
+        assert_eq!(html.matches("pref-row-inner").count(), themes, "{html}");
+        assert_eq!(html.matches("pref-row selected").count(), 1, "{html}");
         assert!(
             html.contains(
-                r#"class="trow fill sq on" type="button" aria-pressed="true"><span>Nord</span>"#
+                r#"class="pref-row selected"><div class="pref-row-inner"><span>Nord</span>"#
             ),
             "{html}"
         );
@@ -255,8 +182,12 @@ mod tests {
             html.contains(r#"class="mode fill sq on" type="button" aria-label="Dark""#),
             "{html}"
         );
-        assert_eq!(html.matches("glabel").count(), THEME_GROUPS.len(), "{html}");
-        assert!(html.contains("sw theme-nord-dark"), "{html}");
+        assert_eq!(
+            html.matches("theme-group-label").count(),
+            THEME_GROUPS.len(),
+            "{html}"
+        );
+        assert!(html.contains("theme-swatches theme-nord-dark"), "{html}");
     }
 
     #[test]

@@ -5,12 +5,13 @@
 use dioxus::prelude::*;
 use dioxus_primitives::toast::{ToastOptions, use_toast};
 use orangui::{
-    ActionDock, BottomSheet, DockAction, DockPlace, HintDialog, HintKey, HintLine, SheetFrame,
-    SheetWide, ThemeConfig, icons,
+    ActionDock, DockAction, DockPlace, HintDialog, HintKey, HintLine, SheetFrame, SheetWide,
+    ThemeConfig, ThemeSheet, icons,
 };
 
 use crate::domain::preferences::AppIcon;
-use crate::inbound::ui::components::theme_drawer::{Modes, ThemeGroups, ThemeRow, Thumb};
+use crate::inbound::ui::components::theme_drawer::Modes;
+use crate::inbound::ui::screens::home::LOGO_CAIRN;
 use crate::inbound::ui::use_prefs;
 use crate::outbound::app_icon;
 use crate::screens::draft::Draft;
@@ -88,19 +89,28 @@ pub fn IconDrawer(mut open: Signal<bool>, mut icon: Signal<ThemeConfig>) -> Elem
 
     let (name, dark) = model.read().shown().clone();
     let matching = name.is_none();
+    // The pick as the sheet lights it: Match theme is a name no row has.
+    let lit = |(name, is_dark): Pick| ThemeConfig {
+        name: name.unwrap_or_default(),
+        is_dark,
+    };
+    let mut held = use_signal(|| lit(model.peek().shown().clone()));
+    use_effect(move || held.set(lit(model.read().shown().clone())));
+    let shown = theme();
     rsx! {
         SheetFrame { wide: SheetWide::Drawer,
-            BottomSheet {
+            ThemeSheet {
                 open,
-                title: "App icon",
+                theme: held,
+                on_save: move |t: ThemeConfig| model.write().pick((Some(t.name), t.is_dark)),
                 hint: Some(hint),
-                on_dismiss: move |()| open.set(false),
-                closable: true,
+                search: false,
+                title: "App icon",
                 trailing: rsx! {
                     // Match theme draws in the theme's own mode, so the pair
                     // shows the theme's and leaves it alone.
                     Modes {
-                        dark: if matching { theme().is_dark } else { dark },
+                        dark: if matching { shown.is_dark } else { dark },
                         on_pick: move |is_dark| {
                             let next = mode_pick(model.peek().shown(), is_dark);
                             if let Some(next) = next {
@@ -109,21 +119,18 @@ pub fn IconDrawer(mut open: Signal<bool>, mut icon: Signal<ThemeConfig>) -> Elem
                         },
                     }
                 },
-                div { class: "tlist",
-                    ThemeRow {
-                        label: "Match theme",
-                        tile: theme(),
-                        thumb: Thumb::Icon,
-                        on: matching,
-                        onclick: move |()| model.write().pick((None, dark)),
+                thumb: |_: ThemeConfig| rsx! { IconTile {} },
+                leading: rsx! {
+                    button {
+                        r#type: "button",
+                        class: if matching { "pref-row selected" } else { "pref-row" },
+                        onclick: move |_| model.write().pick((None, dark)),
+                        div { class: "pref-row-inner",
+                            span { "Match theme" }
+                            div { class: "theme-thumb {shown.css_class()}", IconTile {} }
+                        }
                     }
-                    ThemeGroups {
-                        current: name,
-                        dark,
-                        thumb: Thumb::Icon,
-                        on_pick: move |picked| model.write().pick((Some(picked), dark)),
-                    }
-                }
+                },
                 ActionDock { place: DockPlace::Sheet,
                     DockAction {
                         label: "Save",
@@ -135,6 +142,14 @@ pub fn IconDrawer(mut open: Signal<bool>, mut icon: Signal<ThemeConfig>) -> Elem
             }
         }
         IconHint { open: hint }
+    }
+}
+
+/// The app icon in the theme its row's class names.
+#[component]
+fn IconTile() -> Element {
+    rsx! {
+        span { class: "app-icon-tile", pre { "{LOGO_CAIRN.trim_end()}" } }
     }
 }
 
@@ -152,6 +167,8 @@ mod tests {
                 ..Preferences::default()
             })
         });
+        let host = orangui::use_dialog_host();
+        use_context_provider(|| host);
         let open = use_signal(|| true);
         let icon = use_signal(ThemeConfig::default);
         rsx! {
@@ -179,14 +196,14 @@ mod tests {
         dom.rebuild_in_place();
         let html = dioxus_ssr::render(&dom);
         let first = html
-            .split_once("trow fill sq")
+            .split_once(r#"class="pref-row"#)
             .map(|(_, rest)| rest)
             .unwrap();
         assert!(
-            first.starts_with(r#" on" type="button" aria-pressed="true"><span>Match theme</span>"#),
+            first.starts_with(r#" selected"><div class="pref-row-inner"><span>Match theme</span>"#),
             "{html}"
         );
-        assert_eq!(html.matches("trow fill sq on").count(), 1, "{html}");
+        assert_eq!(html.matches("pref-row selected").count(), 1, "{html}");
         assert!(html.contains("app-icon-tile"), "{html}");
         assert!(html.contains(r#"aria-label="Save""#), "{html}");
     }

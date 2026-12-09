@@ -1377,47 +1377,52 @@ h2 {
     theme drawers
  ==================== */
 
-.tlist {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-}
-
-/* Group names are plain muted labels over their rows. */
-.glabel {
-    margin: 10px 4px 0;
-}
-
-.tlist > .glabel:first-child {
-    margin-top: 0;
-}
-
-/* A theme as a filled row, its name left and its thumbnail right; the
-   current one in the accent. */
-.trow {
-    width: 100%;
+/* The kit's theme rows as filled rows, the name left and the thumbnail
+   right; the current one lit like every other pick. */
+.sheet-form-drawer .pref-row {
     min-height: 48px;
     padding: 0 8px 0 16px;
-    justify-content: space-between;
+    border: 0;
+    border-radius: var(--sq);
+    corner-shape: squircle;
     background: var(--fill-soft);
-    text-align: left;
+    color: var(--text-primary);
+    font: inherit;
 }
 
-.trow:has(.app-icon-tile) {
+.sheet-form-drawer .pref-row.selected {
+    background: var(--ink-palette-5, var(--palette-5));
+    color: var(--bg-primary);
+    font-weight: 700;
+}
+
+.sheet-form-drawer .pref-row:has(.app-icon-tile) {
     min-height: 60px;
 }
 
-/* The thumbnails sit in the theme's own background, no outline. */
-.sw {
-    display: flex;
-    gap: 5px;
-    padding: 7px 9px;
-    --sq: 11px;
-    border-radius: var(--sq);
-    background: var(--bg-primary);
+/* Group names are plain muted labels over their rows. */
+.sheet-form-drawer .theme-group-label {
+    justify-content: flex-start;
+    margin: 10px 4px 0;
 }
 
-.sw i {
+.sheet-form-drawer .theme-group-label > .stat-chip {
+    padding: 0;
+    background: none;
+    color: var(--ink-text-muted, var(--text-muted));
+    font-size: 0.75rem;
+}
+
+/* The swatches sit in the theme's own background, no outline. */
+.sheet-form-drawer .theme-swatches {
+    gap: 5px;
+    padding: 7px 9px;
+    border: 0;
+    --sq: 11px;
+    border-radius: var(--sq);
+}
+
+.sheet-form-drawer .theme-dot {
     width: 12px;
     height: 12px;
     --sq: 6px;
