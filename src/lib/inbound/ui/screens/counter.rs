@@ -18,9 +18,9 @@ use crate::domain::counter::stats::{Pace, Summary};
 use crate::domain::counter::{
     self, CounterId, DayCount, Event, Goal, Step, StoreError, format, series,
 };
-use crate::inbound::ui::components::alert_dialog::ConfirmDialog;
 use crate::inbound::ui::components::celebration::{self, CelebrationHost};
 use crate::inbound::ui::components::choice::Opt;
+use crate::inbound::ui::components::confirm_dialog::ConfirmDialog;
 use crate::inbound::ui::components::counter_form::EditSheet;
 use crate::inbound::ui::components::counter_hints::{CounterHint, CounterHintDialog, SectionHints};
 use crate::inbound::ui::components::goal_chips::GoalChips;
