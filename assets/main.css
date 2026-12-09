@@ -1049,9 +1049,9 @@ h2 {
 /* The quiet one: the screen edge lights up and lets go. */
 .celebrate-pulse {
     position: fixed;
-    /* Held far enough off the edge that its 14px corner sits inside the
-       phone's own rounded corner instead of being sliced by it. */
-    inset: 1rem;
+    /* In the page's gutter, so the rings pass outside every line of text
+       rather than over it, which reads as the page jumping. */
+    inset: 0.5rem;
     z-index: 202;
     pointer-events: none;
 }
