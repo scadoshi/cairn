@@ -4,7 +4,6 @@
 //! mode at once; the icon follows the theme when it matches it.
 
 use dioxus::prelude::*;
-use dioxus_primitives::toast::{ToastOptions, use_toast};
 use orangui::{
     HintDialog, HintKey, HintLine, ModeIcon, SheetFrame, SheetWide, ThemeConfig, ThemeSheet,
 };
@@ -59,6 +58,18 @@ pub fn Modes(dark: bool, on_pick: EventHandler<bool>) -> Element {
     }
 }
 
+/// Why the last icon switch failed, as a red line at the top of a drawer's
+/// list; nothing while `error` is `None`.
+#[component]
+pub fn DrawerError(error: Option<String>) -> Element {
+    let Some(e) = error else {
+        return rsx! {};
+    };
+    rsx! {
+        p { class: "form-error drawer-error", role: "alert", "{e}" }
+    }
+}
+
 /// What the Theme row's ? and the Themes drawer's ? say.
 #[component]
 pub fn ThemeHint(open: Signal<bool>) -> Element {
@@ -72,17 +83,16 @@ pub fn ThemeHint(open: Signal<bool>) -> Element {
 }
 
 /// The Themes drawer over the app's theme: a pick or a mode applies at once
-/// and the root persists it; the icon follows when it matches the theme.
+/// and the root persists it; the icon follows when it matches the theme, and
+/// a switch that fails says why at the top of the list until one works.
 #[component]
 pub fn ThemeDrawer(open: Signal<bool>) -> Element {
     let hint = use_signal(|| false);
     let mut theme = use_context::<Signal<ThemeConfig>>();
     let prefs = use_prefs();
-    let toast = use_toast();
-    let follow = move |next: &ThemeConfig| {
-        if let Err(e) = follow_icon(&prefs.peek(), next) {
-            toast.error(e, ToastOptions::default());
-        }
+    let mut error = use_signal(|| None::<String>);
+    let mut follow = move |next: &ThemeConfig| {
+        error.set(follow_icon(&prefs.peek(), next).err());
     };
     let shown = theme();
     rsx! {
@@ -93,6 +103,7 @@ pub fn ThemeDrawer(open: Signal<bool>) -> Element {
                 on_save: move |next: ThemeConfig| follow(&next),
                 hint: Some(hint),
                 search: false,
+                leading: rsx! { DrawerError { error: error() } },
                 trailing: rsx! {
                     Modes {
                         dark: shown.is_dark,
@@ -166,7 +177,7 @@ mod tests {
 
     #[test]
     fn the_themes_drawer_lists_every_theme_and_lights_the_current_one_and_mode() {
-        let mut dom = VirtualDom::new(|| rsx! { orangui::ToastStack { OpenDrawer {} } });
+        let mut dom = VirtualDom::new(OpenDrawer);
         dom.rebuild_in_place();
         let html = dioxus_ssr::render(&dom);
         let themes: usize = THEME_GROUPS.iter().map(|g| g.themes.len()).sum();
@@ -188,6 +199,21 @@ mod tests {
             "{html}"
         );
         assert!(html.contains("theme-swatches theme-nord-dark"), "{html}");
+    }
+
+    #[test]
+    fn an_icon_failure_is_a_red_line_and_no_failure_draws_nothing() {
+        let render = |error: Option<String>| {
+            let mut dom = VirtualDom::new_with_props(DrawerError, DrawerErrorProps { error });
+            dom.rebuild_in_place();
+            dioxus_ssr::render(&dom)
+        };
+        let html = render(Some("icon switch refused".to_owned()));
+        assert!(
+            html.contains(r#"class="form-error drawer-error" role="alert">icon switch refused"#),
+            "{html}"
+        );
+        assert_eq!(render(None), "");
     }
 
     #[test]

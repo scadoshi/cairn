@@ -3,14 +3,13 @@
 //! and the mode are held until Save, which switches the icon.
 
 use dioxus::prelude::*;
-use dioxus_primitives::toast::{ToastOptions, use_toast};
 use orangui::{
     ActionDock, DockAction, DockPlace, HintDialog, HintKey, HintLine, SheetFrame, SheetWide,
     ThemeConfig, ThemeSheet, icons,
 };
 
 use crate::domain::preferences::AppIcon;
-use crate::inbound::ui::components::theme_drawer::Modes;
+use crate::inbound::ui::components::theme_drawer::{DrawerError, Modes};
 use crate::inbound::ui::screens::home::LOGO_CAIRN;
 use crate::inbound::ui::use_prefs;
 use crate::outbound::app_icon;
@@ -38,11 +37,12 @@ pub fn IconHint(open: Signal<bool>) -> Element {
 }
 
 /// The drawer, open while `open` is. `icon` is the icon on the home screen,
-/// which Save writes.
+/// which Save writes. A save that fails keeps the drawer open with why at
+/// the top of the list.
 #[component]
 pub fn IconDrawer(mut open: Signal<bool>, mut icon: Signal<ThemeConfig>) -> Element {
     let hint = use_signal(|| false);
-    let toast = use_toast();
+    let mut error = use_signal(|| None::<String>);
     let theme = use_context::<Signal<ThemeConfig>>();
     let mut prefs = use_prefs();
     let saved = move || -> Pick {
@@ -55,6 +55,7 @@ pub fn IconDrawer(mut open: Signal<bool>, mut icon: Signal<ThemeConfig>) -> Elem
     // Every open starts from the icon actually showing.
     use_effect(move || {
         if open() {
+            error.set(None);
             icon.set(app_icon::current());
             model.write().open(saved());
         }
@@ -81,10 +82,11 @@ pub fn IconDrawer(mut open: Signal<bool>, mut icon: Signal<ThemeConfig>) -> Elem
                     AppIcon::Picked
                 };
                 model.write().open((name, is_dark));
+                error.set(None);
+                open.set(false);
             }
-            Err(e) => toast.error(e, ToastOptions::default()),
+            Err(e) => error.set(Some(e)),
         }
-        open.set(false);
     };
 
     let (name, dark) = model.read().shown().clone();
@@ -121,6 +123,7 @@ pub fn IconDrawer(mut open: Signal<bool>, mut icon: Signal<ThemeConfig>) -> Elem
                 },
                 thumb: |_: ThemeConfig| rsx! { IconTile {} },
                 leading: rsx! {
+                    DrawerError { error: error() }
                     button {
                         r#type: "button",
                         class: if matching { "pref-row selected" } else { "pref-row" },
@@ -192,7 +195,7 @@ mod tests {
 
     #[test]
     fn match_theme_comes_first_and_is_lit_when_the_icon_follows_the_theme() {
-        let mut dom = VirtualDom::new(|| rsx! { orangui::ToastStack { OpenDrawer {} } });
+        let mut dom = VirtualDom::new(OpenDrawer);
         dom.rebuild_in_place();
         let html = dioxus_ssr::render(&dom);
         let first = html

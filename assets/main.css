@@ -696,6 +696,11 @@ h2 {
     font-size: 0.85rem;
 }
 
+/* Why an icon switch failed, at the top of the Themes or App icon list. */
+.drawer-error {
+    margin: 0 0 var(--space-2);
+}
+
 /* A field's own error line, sized like the form's bottom one. */
 .message-error {
     font-size: 0.85rem;
