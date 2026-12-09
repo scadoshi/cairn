@@ -3,22 +3,17 @@
 //! the habit, the years, and Delete in its Danger zone. The screen wires them
 //! to its model; each draws what it is handed.
 
-use chrono::Datelike;
 use dioxus::prelude::*;
 
 use crate::domain::counter::stats::{Pace, Summary};
-use crate::domain::counter::{self, Counter, DayCount, Event, Goal, format, series};
-use crate::inbound::ui::components::choice::Opt;
+use crate::domain::counter::{self, Counter, DayCount, Goal, format, series};
 use crate::inbound::ui::components::counter_hints::{CounterHint, SectionHints};
 use crate::inbound::ui::components::goal_chips::GoalChips;
 use crate::inbound::ui::components::help::Help;
-use crate::inbound::ui::components::line_chart::{LineChart, Point};
 use crate::inbound::ui::components::reveal::Reveal;
 use crate::inbound::ui::components::stat_rows::{self, Num, Stat, StatRows};
 use crate::inbound::ui::components::steps::Steps;
 use crate::inbound::ui::{self, use_date_format, use_prefs};
-use crate::screens::counter::{Best, Trend};
-use crate::screens::trend_series::{self, Series};
 
 /// This week against last week, in words.
 fn week_delta(this_week: u32, last_week: u32) -> String {
@@ -120,74 +115,6 @@ pub(crate) fn FeedSection(title: String, hint: CounterHint, children: Element) -
     }
 }
 
-/// The trend chart with buttons to pick the series.
-#[component]
-pub fn TrendsSection(
-    entries: Vec<DayCount>,
-    events: Vec<Event>,
-    trend: Trend,
-    on_pick: EventHandler<Trend>,
-) -> Element {
-    let now = ui::shown_day();
-    let df = use_date_format()();
-    let mut prefs = use_prefs();
-    let p = prefs();
-
-    let Series {
-        points,
-        overlay,
-        note,
-        over_time,
-        label_every,
-    } = trend_series::series(trend, &entries, &events, now, &p, df);
-    let points: Vec<Point> = points
-        .into_iter()
-        .map(|(label, value)| Point { label, value })
-        .collect();
-    let values: Vec<Option<f64>> = points.iter().map(|p| p.value).collect();
-    let shape = series::shape(&values);
-    let legend = trend_series::legend(trend, shape.as_ref(), over_time);
-
-    let views = [
-        (Trend::ThisWeek, "This week"),
-        (Trend::Daily, "60 days"),
-        (Trend::Weekly, "Weeks"),
-        (Trend::Monthly, "Months"),
-        (Trend::Weekday, "Weekday"),
-        (Trend::Hourly, "Hour"),
-    ];
-
-    rsx! {
-        FeedSection { title: "Trends", hint: CounterHint::Trends,
-            div { class: "opts",
-                for (view, label) in views {
-                    Opt { key: "{label}", label, on: trend == view, onclick: move |()| on_pick.call(view) }
-                }
-            }
-            if trend == Trend::Hourly {
-                div { class: "opts",
-                    Opt { label: "Active days", on: !p.hourly_all_days, onclick: move |()| prefs.with_mut(|q| q.hourly_all_days = false) }
-                    Opt { label: "All days", on: p.hourly_all_days, onclick: move |()| prefs.with_mut(|q| q.hourly_all_days = true) }
-                }
-            }
-            // Weeks and Months are the two that hold a period's worth of
-            // days, so they are the two where the total and the average say
-            // different things.
-            if matches!(trend, Trend::Weekly | Trend::Monthly) {
-                div { class: "opts",
-                    Opt { label: "Total", on: !p.trend_per_day, onclick: move |()| prefs.with_mut(|q| q.trend_per_day = false) }
-                    Opt { label: "Per day", on: p.trend_per_day, onclick: move |()| prefs.with_mut(|q| q.trend_per_day = true) }
-                }
-            }
-            p { class: "small muted chart-note", "{note}" }
-            LineChart { points, overlay, unit: String::new(), shape, trend: over_time, label_every }
-            if !legend.is_empty() {
-                p { class: "small muted chart-legend", "{legend}" }
-            }
-        }
-    }
-}
-
 /// This year: total, per day, and where that lands by December.
 #[component]
 pub fn YearSection(summary: Summary) -> Element {
@@ -215,9 +142,6 @@ fn remaining_row(pace: &Pace) -> (&'static str, String) {
     }
 }
 
-/// The needed per day row's value and qualifier: the rate that lands on the
-/// goal, or the goal met once the year has reached it, where a rate would
-/// be negative and mean nothing.
 /// The pace row: how far ahead of or behind the goal's line the year is, in
 /// plain numbers with the direction after them; on the line, "on pace".
 fn pace_row(pace: &Pace) -> Stat {
@@ -229,6 +153,9 @@ fn pace_row(pace: &Pace) -> Stat {
     Stat::new("pace", format::compact_i64(pace.delta.saturating_abs())).with_extra(extra.into())
 }
 
+/// The needed per day row's value and qualifier: the rate that lands on the
+/// goal, or the goal met once the year has reached it, where a rate would
+/// be negative and mean nothing.
 fn needed_row(pace: &Pace) -> (String, Option<String>) {
     if pace.is_met() {
         ("goal met".to_owned(), None)
@@ -270,86 +197,6 @@ pub fn GoalSection(summary: Summary, goal: Goal) -> Element {
                     needed,
                     pace_row(&p),
                 ],
-            }
-        }
-    }
-}
-
-/// The best day, week, or month, picked by its buttons: how much, the rate, when.
-#[component]
-pub fn BestsSection(
-    entries: Vec<DayCount>,
-    summary: Summary,
-    best: Best,
-    on_pick: EventHandler<Best>,
-) -> Element {
-    let now = ui::shown_day();
-    let df = use_date_format()();
-    // Read before the match: a hook inside one arm runs only for that pick,
-    // and a hook count that changes between renders is fatal.
-    let prefs = use_prefs()();
-    let months = [
-        "January",
-        "February",
-        "March",
-        "April",
-        "May",
-        "June",
-        "July",
-        "August",
-        "September",
-        "October",
-        "November",
-        "December",
-    ];
-    let figures = match best {
-        Best::Day => summary
-            .best_day
-            .map(|b| (format::thousands(b.count), None, df.date(b.day))),
-        Best::Week => series::weekly_totals(&entries, now.year(), &prefs)
-            .into_iter()
-            .max_by_key(|(_, t)| *t)
-            .map(|(monday, total)| {
-                (
-                    format::thousands(total),
-                    Some(stat_rows::rate(f64::from(total) / 7.0)),
-                    format!("w/c {}", df.short(monday)),
-                )
-            }),
-        Best::Month => series::monthly_totals(&entries, now.year())
-            .iter()
-            .enumerate()
-            .filter_map(|(i, v)| v.map(|(t, n)| (i, t, n)))
-            .max_by_key(|(_, t, _)| *t)
-            .map(|(i, total, active)| {
-                (
-                    format::thousands(total),
-                    Some(stat_rows::rate(f64::from(total) / f64::from(active))),
-                    months.get(i).copied().unwrap_or("").to_string(),
-                )
-            }),
-    };
-    let periods = [
-        (Best::Day, "Day"),
-        (Best::Week, "Week"),
-        (Best::Month, "Month"),
-    ];
-    rsx! {
-        FeedSection { title: "Bests", hint: CounterHint::Bests,
-            div { class: "opts",
-                for (period, label) in periods {
-                    Opt { key: "{label}", label, on: best == period, onclick: move |()| on_pick.call(period) }
-                }
-            }
-            if let Some((total, per_day, when)) = figures {
-                StatRows {
-                    rows: [Some(Stat::new("total", total)), per_day.map(|r| Stat::new("per day", r)), Some(Stat::new("when", when))]
-                        .into_iter()
-                        .flatten()
-                        .collect::<Vec<_>>(),
-                }
-            } else {
-                p { class: "muted empty-line", "Nothing logged this year yet." }
             }
         }
     }

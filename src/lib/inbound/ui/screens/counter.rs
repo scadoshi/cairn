@@ -16,11 +16,11 @@ use orangui::{
 use crate::domain::counter::{self, CounterId, Step, StoreError};
 use crate::inbound::ui::components::celebration::{self, CelebrationHost};
 use crate::inbound::ui::components::confirm_dialog::ConfirmDialog;
+use crate::inbound::ui::components::counter_charts::{BestsSection, TrendsSection};
 use crate::inbound::ui::components::counter_form::EditDrawer;
 use crate::inbound::ui::components::counter_hints::{CounterHint, CounterHintDialog, SectionHints};
 use crate::inbound::ui::components::counter_sections::{
-    BestsSection, ByYearSection, DangerZone, FeedSection, GoalSection, HabitSection, TopSection,
-    TrendsSection, YearSection,
+    ByYearSection, DangerZone, FeedSection, GoalSection, HabitSection, TopSection, YearSection,
 };
 use crate::inbound::ui::components::heatmap::Heatmap;
 use crate::inbound::ui::components::skeleton::CounterScreenSkeleton;

@@ -4,6 +4,7 @@ pub mod about;
 pub mod celebration;
 pub mod choice;
 pub mod confirm_dialog;
+pub mod counter_charts;
 pub mod counter_form;
 pub mod counter_hints;
 pub mod counter_list;
