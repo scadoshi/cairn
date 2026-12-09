@@ -119,7 +119,7 @@ pub fn Config() -> Element {
                         control: choices("chs", Logo::ALL, |l| l == p.logo, |l| l.label().to_owned(), move |l| pick(Pick::Mark(l))),
                     }
                     Row { label: "Font", topic: Topic::Font, help,
-                        under: rsx! { orangui::FontChoice { font: p.font, on_pick: move |f| pick(Pick::Font(f)), class: "opt fill sq", lit: "on" } },
+                        control: rsx! { orangui::FontChoice { font: p.font, on_pick: move |f| pick(Pick::Font(f)), class: "opt fill sq", lit: "on" } },
                     }
                     Row { label: "Dates", topic: Topic::Dates, help,
                         control: choices("chs", DateFormat::ALL, |d| d == date_format(), |d| d.label().to_owned(), move |d| date_format.set(d)),
@@ -127,18 +127,18 @@ pub fn Config() -> Element {
                 }
                 Group { title: "When to count",
                     Row { label: "Day starts", topic: Topic::DayStarts, help,
-                        under: choices("chs", Preferences::ROLLOVER_HOURS, |h| h == p.rollover_hour, rollover_label, move |h| pick(Pick::DayStarts(h))),
+                        control: choices("chs", Preferences::ROLLOVER_HOURS, |h| h == p.rollover_hour, rollover_label, move |h| pick(Pick::DayStarts(h))),
                     }
                     Row { label: "Week starts", topic: Topic::WeekStarts, help,
                         control: choices("chs", [Weekday::Mon, Weekday::Sun], |d| d == p.week_start, |d| weekday_name(d).to_owned(), move |d| pick(Pick::WeekStarts(d))),
                     }
                     Row { label: "Rest days", topic: Topic::RestDays, help,
-                        under: choices("chs", WEEK, |d| preferences::rest_mask_has(p.rest_days, d), |d| weekday_name(d).get(..3).unwrap_or_default().to_owned(), move |d| pick(Pick::RestDay(d))),
+                        control: choices("chs", WEEK, |d| preferences::rest_mask_has(p.rest_days, d), |d| weekday_name(d).get(..3).unwrap_or_default().to_owned(), move |d| pick(Pick::RestDay(d))),
                     }
                 }
                 Group { title: "Counter behavior",
                     Row { label: "Sort counters", topic: Topic::SortCounters, help,
-                        under: choices("chs", CounterOrder::ALL, |o| o == p.counter_order, |o| o.label().to_owned(), move |o| pick(Pick::Sort(o))),
+                        control: choices("chs", CounterOrder::ALL, |o| o == p.counter_order, |o| o.label().to_owned(), move |o| pick(Pick::Sort(o))),
                     }
                     Row { label: "Goal animation", topic: Topic::Celebration, help,
                         control: rsx! { TestButton { picked: p.celebration } },
@@ -213,8 +213,10 @@ fn Group(title: &'static str, children: Element) -> Element {
     }
 }
 
-/// One setting: its label and `?` on the left, `control` on the right,
-/// `under` on a line of its own below, and `note` under that.
+/// One setting: its label and `?` on the left, `control` on the right
+/// (wrapping whole to a right-aligned second line only when it does not fit
+/// beside the label), `under` on a line of its own below, and `note` under
+/// that.
 #[component]
 fn Row(
     label: &'static str,
@@ -458,7 +460,7 @@ mod tests {
     }
 
     #[test]
-    fn a_long_picker_drops_under_and_a_note_says_what_failed() {
+    fn a_second_control_sits_under_and_a_note_says_what_failed() {
         let html = render(|| {
             rsx! {
                 Row { label: "Export", topic: Topic::Export, help: |_| {},

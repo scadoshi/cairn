@@ -1109,8 +1109,12 @@ h2 {
     }
 }
 
+/* Label and control share the line whenever both fit. A control group
+   wider than what is left wraps whole onto a second line, on the right
+   edge, the same way on every row. */
 .srow > .line {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 8px;
     min-height: 34px;
@@ -1127,7 +1131,7 @@ h2 {
     gap: 8px;
 }
 
-/* A set too long for the line drops under it, still on the right edge. */
+/* A second control sits under the line, on the right edge. */
 .srow > .under {
     display: flex;
     justify-content: flex-end;
