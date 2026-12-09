@@ -24,6 +24,7 @@ use crate::domain::preferences::{
 };
 use crate::inbound::ui::components::celebration::{self, CelebrationHost};
 use crate::inbound::ui::components::choice::{choices, choices_in};
+use crate::inbound::ui::components::counter_hints::TextHint;
 use crate::inbound::ui::components::help::Help;
 use crate::inbound::ui::components::icon_drawer::{IconDrawer, IconHint};
 use crate::inbound::ui::components::theme_drawer::{ThemeDrawerOpen, ThemeHint};
@@ -393,18 +394,12 @@ fn ConfigHintDialog(open: Signal<bool>, which: Option<Topic>) -> Element {
     match which {
         Topic::Theme => rsx! { ThemeHint { open } },
         Topic::AppIcon => rsx! { IconHint { open } },
-        Topic::Mark => rsx! {
-            HintDialog { open, title: "Mark",
-                HintLine { "Which letter sits at the top of the home screen" }
-                HintLine { "It changes nothing but the drawing" }
-            }
-        },
-        Topic::Font => rsx! {
-            HintDialog { open, title: "Font",
-                HintLine { "The typeface every word is set in" }
-                HintLine { "The mark keeps its own, since it is drawn from that font's blocks" }
-            }
-        },
+        Topic::Mark => {
+            rsx! { TextHint { open, title: "Mark", lines: &["Which letter sits at the top of the home screen", "It changes nothing but the drawing"] } }
+        }
+        Topic::Font => {
+            rsx! { TextHint { open, title: "Font", lines: &["The typeface every word is set in", "The mark keeps its own, since it is drawn from that font's blocks"] } }
+        }
         Topic::Celebration => rsx! {
             HintDialog { open, title: "Goal animation",
                 HintLine { "What plays when a counter finishes its day, clears the whole day, or passes another tenth of its year" }
@@ -412,52 +407,24 @@ fn ConfigHintDialog(open: Signal<bool>, which: Option<Topic>) -> Element {
                 HintLine { HintKey { DockIcon { path: icons::PLAY } } " plays the one picked" }
             }
         },
-        Topic::Dates => rsx! {
-            HintDialog { open, title: "Dates",
-                HintLine { "How every date is written" }
-                HintBullets {
-                    HintBullet { HintKey { "MM/DD/YY" } " month first" }
-                    HintBullet { HintKey { "DD/MM/YY" } " day first" }
-                }
-            }
-        },
-        Topic::DayStarts => rsx! {
-            HintDialog { open, title: "Day starts",
-                HintLine { "When a new day begins. Taps after midnight but before this hour count for the day before" }
-                HintLine { "Changing it re-sorts past taps. Totals don't move" }
-            }
-        },
-        Topic::WeekStarts => rsx! {
-            HintDialog { open, title: "Week starts",
-                HintLine { "Which day opens the week: this week's chart, weekly totals, and the week number" }
-                HintBullets {
-                    HintBullet { HintKey { "Monday" } " is ISO" }
-                    HintBullet { HintKey { "Sunday" } " is the US calendar" }
-                }
-            }
-        },
-        Topic::RestDays => rsx! {
-            HintDialog { open, title: "Rest days",
-                HintLine { "Days you don't train. They don't count against consistency, and a streak steps over them" }
-                HintLine { "Logging on one still counts" }
-            }
-        },
-        Topic::SortCounters => rsx! {
-            HintDialog { open, title: "Sort counters",
-                HintBullets {
-                    HintBullet { HintKey { "Created" } " oldest first" }
-                    HintBullet { HintKey { "Name" } " A to Z" }
-                    HintBullet { HintKey { "Most active" } " this year's total" }
-                    HintBullet { HintKey { "Lifetime" } " all-time total" }
-                }
-            }
-        },
-        Topic::ConfirmMinus => rsx! {
-            HintDialog { open, title: "Confirm minus",
-                HintLine { "Every minus button asks first. Worth it when the step is big" }
-                HintLine { "Minus only touches today and never goes below zero" }
-            }
-        },
+        Topic::Dates => {
+            rsx! { TextHint { open, title: "Dates", lines: &["How every date is written"], keys: &[("MM/DD/YY", "month first"), ("DD/MM/YY", "day first")] } }
+        }
+        Topic::DayStarts => {
+            rsx! { TextHint { open, title: "Day starts", lines: &["When a new day begins. Taps after midnight but before this hour count for the day before", "Changing it re-sorts past taps. Totals don't move"] } }
+        }
+        Topic::WeekStarts => {
+            rsx! { TextHint { open, title: "Week starts", lines: &["Which day opens the week: this week's chart, weekly totals, and the week number"], keys: &[("Monday", "is ISO"), ("Sunday", "is the US calendar")] } }
+        }
+        Topic::RestDays => {
+            rsx! { TextHint { open, title: "Rest days", lines: &["Days you don't train. They don't count against consistency, and a streak steps over them", "Logging on one still counts"] } }
+        }
+        Topic::SortCounters => {
+            rsx! { TextHint { open, title: "Sort counters", lines: &[], keys: &[("Created", "oldest first"), ("Name", "A to Z"), ("Most active", "this year's total"), ("Lifetime", "all-time total")] } }
+        }
+        Topic::ConfirmMinus => {
+            rsx! { TextHint { open, title: "Confirm minus", lines: &["Every minus button asks first. Worth it when the step is big", "Minus only touches today and never goes below zero"] } }
+        }
         Topic::Backup => rsx! {
             HintDialog { open, title: "Backup",
                 HintLine { HintKey { "Export" } " saves every counter, its settings and every tap in one file" }
