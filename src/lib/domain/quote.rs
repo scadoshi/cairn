@@ -5,7 +5,7 @@
 //! same one, the app can be killed and reopened without resetting anything,
 //! and the countdown is just the time left on the clock.
 
-use chrono::{DateTime, Duration, TimeZone, Timelike};
+use chrono::{DateTime, TimeZone};
 
 /// One quote, with where it came from. Attribution ships with the text
 /// because these are real people and most are alive.
@@ -76,14 +76,6 @@ pub fn at_hour(hours: i64) -> Option<&'static Quote> {
     let ticks = hours.saturating_add(hours.div_euclid(24).saturating_mul(extra));
     let slot = usize::try_from(ticks.rem_euclid(i64::try_from(len).ok()?)).ok()?;
     QUOTES.get(slot.wrapping_mul(STEP).checked_rem(len)?)
-}
-
-/// How long until the quote changes.
-pub fn until_next<Tz: TimeZone>(at: &DateTime<Tz>) -> Duration {
-    let into_hour = i64::from(at.minute())
-        .saturating_mul(60)
-        .saturating_add(i64::from(at.second()));
-    Duration::seconds(3600_i64.saturating_sub(into_hour))
 }
 
 /// Every quote, each one traced to a book, newsletter, or recorded interview.
@@ -551,14 +543,6 @@ mod tests {
         let next = Utc.with_ymd_and_hms(2026, 9, 22, 15, 0, 0).unwrap();
         assert_eq!(for_time(&base), for_time(&later));
         assert_ne!(for_time(&base), for_time(&next));
-    }
-
-    #[test]
-    fn countdown_runs_to_the_top_of_the_hour() {
-        let at = Utc.with_ymd_and_hms(2026, 9, 22, 14, 15, 30).unwrap();
-        assert_eq!(until_next(&at).num_seconds(), 44 * 60 + 30);
-        let on_the_hour = Utc.with_ymd_and_hms(2026, 9, 22, 14, 0, 0).unwrap();
-        assert_eq!(until_next(&on_the_hour).num_seconds(), 3600);
     }
 
     #[test]

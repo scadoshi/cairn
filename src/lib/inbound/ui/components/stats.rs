@@ -1,0 +1,89 @@
+//! Label and count rows: a muted label, the figure in the stat color, and an
+//! optional small qualifier after it, on one grid so every figure in a block
+//! lines up. Home's hero, each counter on Home and the counter screen's
+//! sections all draw their numbers this way, biggest first.
+
+use dioxus::prelude::*;
+
+/// Re-exported so screens keep one import for the rows and their rate format.
+pub use crate::domain::counter::format::rate;
+
+/// A figure in running text, a row or a chip. The page rolls its digits into
+/// place when it first appears; a later change just shows the new number (see
+/// `assets/entrance.js`). Here it is only marked.
+#[component]
+pub fn Num(text: String) -> Element {
+    rsx! { span { class: "figure", "{text}" } }
+}
+
+/// One row: what it counts, the figure, and an optional qualifier ("of 2",
+/// "15.8/day"). The figure is preformatted by the caller.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Stat {
+    /// The muted label on the left.
+    pub label: &'static str,
+    /// The figure, formatted.
+    pub value: String,
+    /// The small muted qualifier after the figure, if any.
+    pub extra: Option<String>,
+}
+
+impl Stat {
+    /// A row with no qualifier.
+    pub fn new(label: &'static str, value: String) -> Self {
+        Self {
+            label,
+            value,
+            extra: None,
+        }
+    }
+
+    /// The same row with a qualifier after the figure.
+    #[must_use]
+    pub fn with(self, extra: String) -> Self {
+        Self {
+            extra: Some(extra),
+            ..self
+        }
+    }
+}
+
+/// The rows, in the order given.
+#[component]
+pub fn StatRows(rows: Vec<Stat>) -> Element {
+    rsx! {
+        div { class: "stats",
+            for row in rows {
+                span { class: "l", "{row.label}" }
+                b { Num { text: row.value } }
+                span { class: "x", {row.extra.unwrap_or_default()} }
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_row_draws_its_label_figure_and_qualifier_in_order() {
+        fn app() -> Element {
+            rsx! {
+                StatRows {
+                    rows: vec![
+                        Stat::new("lifetime", "6,475".into()),
+                        Stat::new("this year", "5,400".into()).with("15.8/day".into()),
+                    ],
+                }
+            }
+        }
+        let mut dom = VirtualDom::new(app);
+        dom.rebuild_in_place();
+        let html = dioxus_ssr::render(&dom);
+        let order =
+            ["lifetime", "6,475", "this year", "5,400", "15.8/day"].map(|word| html.find(word));
+        assert!(order.iter().all(Option::is_some), "{html}");
+        assert!(order.windows(2).all(|w| w[0] < w[1]), "{html}");
+    }
+}

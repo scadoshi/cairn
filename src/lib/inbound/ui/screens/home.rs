@@ -1,5 +1,5 @@
-//! The one screen you land on: the mark and today's date together at the
-//! top, a quote, then the counters.
+//! The one screen you land on, a feed: the mark, today's date and the totals
+//! across every counter at the top, a quote, then the counters.
 //!
 //! It is one screen rather than a landing page and a list. Tapping through to
 //! reach the counters would cost a tap on the thing the app exists for, and a
@@ -30,7 +30,7 @@ use crate::inbound::ui::components::counter_form::{
 use crate::inbound::ui::components::counter_list::CounterList;
 use crate::inbound::ui::components::quote_card::QuoteCard;
 use crate::inbound::ui::components::reveal::Reveal;
-use crate::inbound::ui::components::tile::{Num, Tile};
+use crate::inbound::ui::components::stats::{Num, Stat, StatRows};
 use crate::inbound::ui::router::Route;
 use crate::inbound::ui::{self, SharedStore, use_date_format, use_prefs, use_store};
 use crate::screens::counter_form::Mode;
@@ -207,12 +207,12 @@ pub fn Home() -> Element {
 
     rsx! {
         div { class: "screen-content",
-            div { class: "settings-sections content-enter",
-                Reveal { class: "home-hero",
-                    div { class: "settings-list-header home-hero-head",
+            div { class: "feed content-enter",
+                Reveal { class: "item",
+                    div { class: "hero",
                         // The mark resolves from static as the screen opens.
                         // Keyed on the mark and the tap count, so a change in
-                        // Config or a tap on it decodes anew.
+                        // Settings or a tap on it decodes anew.
                         for mark in [logo_label] {
                             pre {
                                 key: "{mark}-{logo_taps}",
@@ -222,35 +222,42 @@ pub fn Home() -> Element {
                                 Decode { text: logo }
                             }
                         }
-                        div { class: "home-hero-when",
-                            span { class: "settings-list-title", "{date}" }
-                            div { class: "chip-tags",
-                                span { class: "stat-chip stat-chip-p4", "day " Num { text: day.to_string() } }
-                                span { class: "stat-chip", "week " Num { text: week.to_string() } }
+                        div {
+                            p { class: "hero-date", "{date}" }
+                            div { class: "chips",
+                                span { class: "stat-chip stat-chip-p5", "day " Num { text: day.to_string() } }
+                                span { class: "stat-chip stat-chip-p6", "week " Num { text: week.to_string() } }
                             }
                         }
                     }
-                    if empty {
-                        p { class: "pref-note", style: "padding: 1rem;",
-                            "Create a counter with "
-                            HintKey { DockIcon { path: icons::PLUS } }
-                        }
-                    } else {
-                        div { class: "tile-grid tile-grid-2",
-                            Tile { label: "logged today", value: format::compact(across.logged_today) }
-                            Tile {
-                                label: "goals met",
-                                value: across.goals_met.to_string(),
-                                hint: if across.with_goals == 0 { "no goals set".to_string() } else { format!("of {}", across.with_goals) },
-                            }
-                            Tile { label: "lifetime", value: format::compact(across.lifetime) }
-                            Tile { label: "streak", value: format::compact(across.streak), hint: "days".to_string() }
+                    if !empty {
+                        StatRows {
+                            rows: vec![
+                                Stat::new("logged today", format::compact(across.logged_today)),
+                                if across.with_goals == 0 {
+                                    Stat::new("goals met", "0".into()).with("no goals set".into())
+                                } else {
+                                    Stat::new("goals met", across.goals_met.to_string())
+                                        .with(format!("of {}", across.with_goals))
+                                },
+                                Stat::new("lifetime", format::compact(across.lifetime)),
+                                Stat::new("streak", format::compact(across.streak)).with("days".into()),
+                            ],
                         }
                     }
                 }
                 QuoteCard {}
                 if let Some(e) = error {
-                    p { class: "form-error", "{e}" }
+                    p { class: "item form-error", "{e}" }
+                }
+                if empty {
+                    section { class: "item",
+                        h2 { "No counters yet" }
+                        p { class: "muted empty-line",
+                            "Create one with "
+                            HintKey { DockIcon { path: icons::PLUS } }
+                        }
+                    }
                 }
                 CounterList {
                     rows,

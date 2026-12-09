@@ -1,20 +1,20 @@
-//! The main menu behind the header's hamburger: the counters as rows in
-//! Home's order, the one on view lit, over a footer row with the developer's
-//! "!", the icons for Home and Settings, the one on view lit, the About
-//! "i", the theme's palette and the mode's sun or moon. With no counters
-//! the list is hidden and the menu is the footer alone.
+//! The main menu, a right drawer behind the header's menu square: Home and
+//! every counter as rows in Home's order, the one on view lit, over a row of
+//! icon squares for Settings, the developer's "!", About and the themes. The
+//! link for the screen on view is hidden (Home, Settings); a counter's own
+//! row stays, lit.
 //!
 //! The open state is app-wide ([`MenuOpen`], provided at the root), so a tap
-//! on an entry only navigates: the header then folds the panel shut over
-//! the new screen.
+//! on an entry only navigates: the header then closes the drawer over the
+//! new screen.
 
 use dioxus::prelude::*;
-use orangui::icons::{COG, DockIcon, HOUSE};
-use orangui::{ModeIcon, PaletteIcon, ThemeConfig};
+use orangui::icons::{COG, DockIcon};
+use orangui::{BottomSheet, PaletteIcon, SheetFrame, SheetWide};
 
 use crate::domain::counter::CounterId;
 use crate::inbound::ui::components::about::{AboutButton, VersionButton};
-use crate::inbound::ui::components::theme_sheet::{self, ThemeSheetOpen};
+use crate::inbound::ui::components::theme_sheet::ThemeSheetOpen;
 use crate::inbound::ui::router::Route;
 use crate::inbound::ui::{self, StoreVersion, use_prefs, use_store};
 
@@ -28,13 +28,13 @@ pub enum Section {
 }
 
 impl Section {
-    /// Every section, in the footer's order, left to right.
+    /// Every section.
     pub const ALL: [Self; 2] = [Self::Home, Self::Config];
 
-    /// The footer icon's path.
+    /// The icon's path, for a section shown as an icon square.
     pub const fn icon(self) -> &'static str {
         match self {
-            Self::Home => HOUSE,
+            Self::Home => orangui::icons::HOUSE,
             Self::Config => COG,
         }
     }
@@ -75,16 +75,41 @@ pub const fn lit_counter(route: &Route) -> Option<CounterId> {
 }
 
 /// Whether the main menu is open, shared by the header on every screen.
-/// Provided once at the app root so the panel outlives the screen it was
-/// opened on and its close transition plays over the next one.
+/// Provided once at the app root so the drawer outlives the screen it was
+/// opened on and its close slide plays over the next one.
 #[derive(Debug, Clone, Copy)]
 pub struct MenuOpen(pub Signal<bool>);
 
-/// The menu's link rows, for the nav's `links` slot: every counter in
-/// Home's order, or one error row when the store cannot list them. Each
-/// navigates and leaves the menu to the header to close.
+/// The menu drawer, open while `open` is.
 #[component]
-pub fn MenuLinks(open: Signal<bool>, route: Route) -> Element {
+pub fn Menu(open: Signal<bool>, route: Route) -> Element {
+    let current = Section::of(&route);
+    rsx! {
+        SheetFrame { wide: SheetWide::Drawer,
+            BottomSheet { open, title: "Menu", closable: true,
+                nav { class: "menu-rows",
+                    if current != Some(Section::Home) {
+                        SectionRow { section: Section::Home }
+                    }
+                    CounterRows { open, route }
+                }
+                div { class: "menu-icons",
+                    if current != Some(Section::Config) {
+                        SectionIcon { section: Section::Config }
+                    }
+                    AboutButton {}
+                    VersionButton {}
+                    ThemeButton { open }
+                }
+            }
+        }
+    }
+}
+
+/// Every counter as a row in Home's order, or one error line when the store
+/// cannot list them.
+#[component]
+fn CounterRows(open: Signal<bool>, route: Route) -> Element {
     let store = use_store();
     let prefs = use_prefs();
     // Read so a new, renamed or deleted counter re-renders the rows.
@@ -93,15 +118,19 @@ pub fn MenuLinks(open: Signal<bool>, route: Route) -> Element {
         Ok(counters) => ui::ordered(&counters, &store, prefs().counter_order, ui::shown_day()),
         Err(e) => {
             return rsx! {
-                li { class: "message-error", "{e}" }
+                p { class: "message-error", "{e}" }
             };
         }
     };
-    let open_id = lit_counter(&route);
+    let lit = lit_counter(&route);
     rsx! {
         for counter in counters {
-            li { key: "counter-{counter.id}",
-                CounterRow { id: counter.id, name: counter.name.to_string(), lit: open_id == Some(counter.id), open }
+            CounterRow {
+                key: "counter-{counter.id}",
+                id: counter.id,
+                name: counter.name.to_string(),
+                lit: lit == Some(counter.id),
+                open,
             }
         }
     }
@@ -115,7 +144,7 @@ fn CounterRow(id: CounterId, name: String, lit: bool, mut open: Signal<bool>) ->
     let nav = use_navigator();
     rsx! {
         button {
-            class: if lit { "nav-link app-nav-counter active" } else { "nav-link app-nav-counter" },
+            class: if lit { "menu-row fill sq on" } else { "menu-row fill sq" },
             r#type: "button",
             onclick: move |_| {
                 let target = Route::CounterScreen { id: id.0 };
@@ -125,66 +154,45 @@ fn CounterRow(id: CounterId, name: String, lit: bool, mut open: Signal<bool>) ->
                     nav.push(target);
                 }
             },
-            span { class: "app-nav-counter-name", "{name}" }
+            span { "{name}" }
         }
     }
 }
 
-/// One section's footer icon, lit when it is `current`. A tap pushes the
-/// section's route; on the screen it opens, it closes the menu instead.
+/// A section as a row, for Home.
 #[component]
-fn SectionButton(section: Section, current: Option<Section>, mut open: Signal<bool>) -> Element {
-    let route: Route = use_route();
+fn SectionRow(section: Section) -> Element {
     let nav = use_navigator();
     rsx! {
         button {
-            class: if current == Some(section) { "btn-action nav-icon nav-link active" } else { "btn-action nav-icon nav-link" },
+            class: "menu-row fill sq",
+            r#type: "button",
+            onclick: move |_| {
+                nav.push(section.route());
+            },
+            span { "{section.label()}" }
+        }
+    }
+}
+
+/// A section as an icon square, for Settings.
+#[component]
+fn SectionIcon(section: Section) -> Element {
+    let nav = use_navigator();
+    rsx! {
+        button {
+            class: "nav-sq fill sq",
             r#type: "button",
             aria_label: section.label(),
             onclick: move |_| {
-                if section.route() == route {
-                    open.set(false);
-                } else {
-                    nav.push(section.route());
-                }
+                nav.push(section.route());
             },
             DockIcon { path: section.icon() }
         }
     }
 }
 
-/// The menu's footer, for the nav's `trailing` slot: the "!" on the left,
-/// the Home and Settings icons, the About "i", then the palette, which
-/// folds the menu and raises the theme sheet, and the sun or moon naming
-/// the mode in use, which flips Dark/Light and saves at once.
-#[component]
-pub fn MenuFooter(open: Signal<bool>, route: Route) -> Element {
-    let current = Section::of(&route);
-    let theme = use_context::<Signal<ThemeConfig>>();
-    let toggle_dark = theme_sheet::use_toggle_dark(None);
-    let is_dark = theme.read().is_dark;
-    rsx! {
-        div { class: "nav-trailing-row",
-            div { class: "nav-trailing-group",
-                AboutButton {}
-                for section in Section::ALL {
-                    SectionButton { key: "{section.label()}", section, current, open }
-                }
-                VersionButton {}
-                ThemeButton { open }
-                button {
-                    class: "btn-action nav-icon",
-                    r#type: "button",
-                    aria_label: if is_dark { "Switch to light" } else { "Switch to dark" },
-                    onclick: move |_| toggle_dark.call(()),
-                    ModeIcon { dark: is_dark }
-                }
-            }
-        }
-    }
-}
-
-/// The footer's palette: folds the menu and raises the theme sheet. `t` presses it, opening the
+/// The palette: closes the menu and opens the themes drawer. `t` presses it, opening the
 /// sheet on its search field.
 #[component]
 fn ThemeButton(open: Signal<bool>) -> Element {
@@ -192,7 +200,7 @@ fn ThemeButton(open: Signal<bool>) -> Element {
     let mut open = open;
     rsx! {
         button {
-            class: "btn-action nav-icon",
+            class: "nav-sq fill sq",
             r#type: "button",
             aria_label: "Theme",
             "data-action": orangui::THEMES_ACTION,

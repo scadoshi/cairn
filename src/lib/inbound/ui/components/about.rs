@@ -8,6 +8,7 @@ use orangui::icons::{DockIcon, INFO};
 use orangui::{AlertDialog, DialogAction, HintLine};
 
 use crate::inbound::ui::APP_VERSION;
+use crate::inbound::ui::components::icons::BANG;
 
 const SITE_URL: &str = "https://scottyfermo.com";
 
@@ -35,17 +36,17 @@ pub fn AboutButton() -> Element {
             }
         }
         button {
-            class: "btn-action app-nav-support",
+            class: "nav-sq fill sq",
             r#type: "button",
             aria_label: "From the developer",
             onclick: move |_| open.set(true),
-            "!"
+            DockIcon { path: BANG }
         }
     }
 }
 
 /// The "i" and the About dialog it opens: the version and the changelog
-/// link. Lit while the dialog is up, like a footer icon on its own screen.
+/// link.
 #[component]
 pub fn VersionButton() -> Element {
     let mut open = use_signal(|| false);
@@ -66,7 +67,7 @@ pub fn VersionButton() -> Element {
             }
         }
         button {
-            class: if open() { "btn-action nav-icon active" } else { "btn-action nav-icon" },
+            class: "nav-sq fill sq",
             r#type: "button",
             aria_label: "About",
             onclick: move |_| open.set(true),

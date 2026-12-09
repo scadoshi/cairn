@@ -31,9 +31,9 @@ pub const APP_VERSION: &str = env!("CARGO_PKG_VERSION");
 
 const MAIN_CSS: Asset = asset!("/assets/main.css");
 const ENTRANCE_JS: Asset = asset!("/assets/entrance.js");
-/// Slides the header away as the content scrolls down and back as it scrolls
-/// up. Inline, so it runs before the first scroll.
-const HEADER_HIDE_JS: &str = include_str!("../../../../assets/header_hide.js");
+/// Floats the header once content scrolls under it. Inline, so it runs
+/// before the first scroll.
+const HEADER_FLOAT_JS: &str = include_str!("../../../../assets/header_float.js");
 const FONT_JBM_400: Asset = asset!("/assets/fonts/jetbrains-mono-400.woff2");
 const FONT_JBM_700: Asset = asset!("/assets/fonts/jetbrains-mono-700.woff2");
 
@@ -264,8 +264,6 @@ pub fn App() -> Element {
     });
     // Links open in the in-app browser instead of leaving for Safari.
     orangui::use_in_app_links();
-    // Closed until the splash starts to fade; the entrances wait on it.
-    use_context_provider(|| orangui::SplashGate(Signal::new(false)));
     // The main menu's open state, above the router so it carries across
     // screens.
     use_context_provider(|| components::navigation::menu::MenuOpen(Signal::new(false)));
@@ -366,7 +364,7 @@ pub fn App() -> Element {
         // Reveals cards and rolls their figures from inside the page, where it
         // keeps running while the page scrolls.
         document::Script { src: ENTRANCE_JS, defer: true }
-        document::Script { {HEADER_HIDE_JS} }
+        document::Script { {HEADER_FLOAT_JS} }
         // Lifts the action docks over the keyboard.
         document::Script { {orangui::KEYBOARD_INSET_JS} }
         // Drives the edge fades on sideways scrollers where CSS scroll
@@ -376,13 +374,6 @@ pub fn App() -> Element {
         // hides, once every stylesheet above is in.
         orangui::BootReveal {}
         ThemeRoot {
-            // In place from the start; the splash is what rains.
-            orangui::GridCells { still: true }
-            // The opening: the field rains in under the mark, then fades to
-            // the first screen while it mounts underneath.
-            orangui::Splash {
-                pre { class: "logo", orangui::Decode { text: include_str!("../../../../assets/cairn.txt") } }
-            }
             ToastStack { timed_fade: true,
                 Router::<Route> {}
                 // Dialogs draw here, beside the router, so no screen's scroll

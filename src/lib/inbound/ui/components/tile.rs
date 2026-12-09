@@ -4,17 +4,7 @@
 
 use dioxus::prelude::*;
 
-/// Re-exported so screens keep one import for the tile and its number style.
-pub use crate::domain::counter::format::rate;
-
-/// A figure in running text or a chip. The page rolls its digits into place
-/// when it first appears, as its card comes into view or as it is added to a
-/// card already on screen; a later change just shows the new number (see
-/// `assets/entrance.js`). Here it is only marked.
-#[component]
-pub fn Num(text: String) -> Element {
-    rsx! { span { class: "figure", "{text}" } }
-}
+pub use super::stats::{Num, rate};
 
 /// One readout. `value` is preformatted by the caller so the tile stays dumb
 /// about units and precision. `hint` is an optional small line under the

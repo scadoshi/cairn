@@ -1,10 +1,10 @@
-//! The quote under the counters, titled, with the countdown to the next one.
+//! The quote on Home: the words, then who said them and where, in small muted
+//! text.
 //!
 //! Which quote shows is a pure function of the hour (`domain::quote`), so
-//! this holds no state beyond a clock that ticks once a second to move the
-//! countdown along. When the countdown reaches zero the hour has turned and
-//! the same tick picks up the new quote. At launch the words type themselves
-//! out, one letter at a steady pace.
+//! this holds no state beyond a clock that ticks once a second; when the hour
+//! turns the same tick picks up the new quote. At launch the words type
+//! themselves out, one letter at a steady pace.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
@@ -21,7 +21,7 @@ const LETTER_MS: u64 = 20;
 /// Set once the launch's quote has started typing.
 static TYPED: AtomicBool = AtomicBool::new(false);
 
-/// A quote, its attribution, and how long until it changes.
+/// A quote and its attribution.
 #[component]
 pub fn QuoteCard() -> Element {
     // Whether the line is out in full. Only the launch's first card starts it
@@ -62,38 +62,24 @@ pub fn QuoteCard() -> Element {
     else {
         return rsx! {};
     };
-    let left = quote::until_next(&at);
-    let countdown = format!("{}:{:02}", left.num_minutes(), left.num_seconds() % 60);
-
-    // The tags hold their place while the line types, then follow it in.
-    let tags = match (typed(), arriving()) {
-        (false, _) => "quote-tags quote-tags-pending",
-        (true, true) => "quote-tags quote-tags-in",
-        (true, false) => "quote-tags",
+    // The attribution holds its place while the line types, then follows it in.
+    let cite = match (typed(), arriving()) {
+        (false, _) => "cite small muted cite-pending",
+        (true, true) => "cite small muted cite-in",
+        (true, false) => "cite small muted",
     };
 
     rsx! {
-        // A reveal like the panels around it, so it eases in with them rather
-        // than appearing, and the typing starts as it lands.
-        div { class: "settings-list quote-card reveal",
-            div { class: "settings-list-header card-header-flow",
-                span { class: "settings-list-title", "Featured quote" }
-                span { class: "stat-chip", title: "Next quote", aria_label: "Next quote",
-                    span { class: "quote-tick-value", "{countdown}" }
-                }
+        // A reveal like the sections around it, so it eases in with them and
+        // the typing starts as it lands.
+        section { class: "item quote reveal",
+            // A key only counts among list siblings, so the line sits in a
+            // list of one; a new quote then mounts a fresh line that types
+            // from empty instead of keeping the old one's letters.
+            for text in [text] {
+                TypedText { key: "{text}", text, typed }
             }
-            div { class: "quote-body",
-                // A key only counts among list siblings, so the line sits in a
-                // list of one; a new quote then mounts a fresh line that types
-                // from empty instead of keeping the old one's letters.
-                for text in [text] {
-                    TypedText { key: "{text}", text, typed }
-                }
-                div { class: tags,
-                    span { class: "stat-chip stat-chip-p4", "{author}" }
-                    span { class: "stat-chip stat-chip-muted", "{source}" }
-                }
-            }
+            p { class: cite, "{author}, {source}" }
         }
     }
 }

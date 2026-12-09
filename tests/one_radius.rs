@@ -1,7 +1,6 @@
-//! One radius, the kit's rule in Cairn: the home card is a container at the panel radius with the
-//! panel padding inside, the tiles and the odometer sit that padding in from its edge and round at
-//! the chip radius so their corners nest in the card's, and every button takes the chip radius. No
-//! rule sets a radius of its own, except the shapes that are no container, chip or button.
+//! One radius: every surface you act on is the 14px squircle, `var(--sq)`, or drops its radius for
+//! the squircle mask where `corner-shape` is missing. No rule sets a radius of its own, except the
+//! shapes that are no surface: the icon tile, chart keys and celebration bits.
 
 #![expect(
     clippy::string_slice,
@@ -12,8 +11,8 @@
 /// Cairn's own sheet.
 const CSS: &str = include_str!("../assets/main.css");
 
-/// The radii a rule may set: the kit's panel and chip radii.
-const ALLOWED: [&str; 2] = ["var(--panel-radius)", "var(--chip-radius)"];
+/// The radii a rule may set: the squircle, or none under the mask fallback.
+const ALLOWED: [&str; 2] = ["var(--sq)", "0"];
 
 /// Rules whose shape is no container, chip or button, each keeping its own radius.
 const OUT_OF_SCOPE: [&str; 7] = [
@@ -84,14 +83,6 @@ fn value(body: &str, property: &str) -> Option<String> {
     })
 }
 
-/// The declarations of the first rule whose selector is exactly `selector`.
-fn rule(selector: &str) -> String {
-    rules(CSS)
-        .into_iter()
-        .find(|(head, _)| head == selector)
-        .map_or_else(|| panic!("a rule for {selector}"), |(_, body)| body)
-}
-
 #[test]
 fn no_rule_sets_a_radius_of_its_own() {
     let own: Vec<String> = rules(CSS)
@@ -107,29 +98,6 @@ fn no_rule_sets_a_radius_of_its_own() {
         "radii outside the rule:\n{}",
         own.join("\n")
     );
-}
-
-#[test]
-fn the_home_card_is_a_panel_and_its_tiles_nest_at_its_padding() {
-    assert_eq!(
-        value(&rule(".home-hero"), "border-radius").as_deref(),
-        Some("var(--panel-radius)")
-    );
-    assert_eq!(
-        value(&rule(".tile-grid"), "padding").as_deref(),
-        Some("var(--panel-pad)")
-    );
-    assert_eq!(
-        value(&rule(".odometer"), "margin").as_deref(),
-        Some("var(--panel-pad) var(--panel-pad) 0")
-    );
-    for selector in [".tile", ".odometer"] {
-        assert_eq!(
-            value(&rule(selector), "border-radius").as_deref(),
-            Some("var(--chip-radius)"),
-            "{selector}"
-        );
-    }
 }
 
 #[test]

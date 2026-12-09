@@ -1,5 +1,5 @@
-//! Cairn's surfaces take orangui's shadow levels by what they are: a card that sits on the page, the
-//! home hero included, casts the small one; the medium one is for what floats over the page.
+//! Feed plus floating chrome: content sits flat on the page, and only what floats over it (the
+//! header once content runs under it, the dock's buttons, the drawers) casts the three-layer shadow.
 
 /// The body of the top-level rule for `selector` in Cairn's own stylesheet.
 fn rule(selector: &str) -> &'static str {
@@ -10,12 +10,17 @@ fn rule(selector: &str) -> &'static str {
 }
 
 #[test]
-fn every_card_on_the_page_casts_the_small_shadow() {
-    for card in [".home-hero", ".tile", ".odometer"] {
-        let body = rule(card);
+fn every_floating_surface_casts_the_float_shadow() {
+    for floating in [
+        ".float",
+        ".bar.floating",
+        ".action-dock-btn",
+        ".sheet-form-drawer > .bottom-sheet",
+    ] {
+        let body = rule(floating);
         assert!(
-            body.contains("box-shadow: var(--shadow-sm);"),
-            "{card} sits on the page: {body:?}"
+            body.contains("box-shadow: var(--float-shadow);"),
+            "{floating} floats: {body:?}"
         );
     }
 }
