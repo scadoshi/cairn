@@ -7,6 +7,7 @@ pub mod confirm_dialog;
 pub mod counter_form;
 pub mod counter_hints;
 pub mod counter_list;
+pub mod counter_sections;
 pub mod goal_chips;
 pub mod heatmap;
 pub mod help;
