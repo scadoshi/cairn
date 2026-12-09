@@ -84,12 +84,16 @@ input {
     corner-shape: squircle;
 }
 
-/* What floats over the page: the raised fill and the kit's three-layer
-   shadow. */
+/* What floats over the page casts the kit's three-layer shadow. A dock
+   button keeps the kit's fill (text color 12%, 18% under a pointer); a
+   drawer takes the raised surface. */
 .action-dock-btn,
 .sheet-form-drawer > .bottom-sheet {
-    background: var(--bg-raised);
     box-shadow: var(--shadow-md);
+}
+
+.sheet-form-drawer > .bottom-sheet {
+    background: var(--bg-raised);
 }
 
 /* The one button: a neutral fill, no outline; the lit choice in accent. */
