@@ -340,13 +340,14 @@ h2 {
 }
 
 /* Save on a drawer: the drawer already floats, so the check is a filled
-   square on it with no shadow of its own. */
+   square on it with no shadow of its own, solid so the form scrolling under
+   it doesn't show through. */
 .bottom-sheet .sheet-dock {
     --dock-button-size: 44px;
 }
 
 .bottom-sheet .sheet-dock .action-dock-btn {
-    background: var(--fill);
+    background: color-mix(in srgb, var(--text-primary) 12%, var(--bg-raised));
     box-shadow: none;
 }
 

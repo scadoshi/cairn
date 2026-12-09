@@ -595,7 +595,7 @@ fn BestsSection(
                         .collect::<Vec<_>>(),
                 }
             } else {
-                p { class: "muted", "Nothing logged this year yet." }
+                p { class: "muted empty-line", "Nothing logged this year yet." }
             }
         }
     }
