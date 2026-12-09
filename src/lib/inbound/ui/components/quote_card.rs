@@ -30,35 +30,28 @@ pub fn QuoteCard() -> Element {
     let mut typed = use_signal(|| TYPED.swap(true, Ordering::Relaxed));
     // Whether the tags animate in once the line is out.
     let mut arriving = use_signal(|| !*typed.peek());
-    let mut tick = use_signal(ui::now);
+    // Checked once a second, set only when the hour turns, so the card
+    // redraws once an hour rather than every tick.
+    let mut quote = use_signal(|| quote_at(&ui::now()));
     use_future(move || async move {
-        let mut current = quote_at(&ui::now());
         loop {
             tokio::time::sleep(Duration::from_secs(1)).await;
-            let at = ui::now();
-            let next = quote_at(&at);
-            if next != current {
-                current = next;
+            let next = quote_at(&ui::now());
+            if next != *quote.peek() {
+                quote.set(next);
                 typed.set(false);
                 arriving.set(true);
             }
-            tick.set(at);
         }
     });
 
-    // The rotation works in absolute time, so the naive local clock has to be
-    // given its offset back before it means anything.
-    let at = Local.from_local_datetime(&tick()).single();
-    let Some(at) = at else {
-        // Ambiguous or skipped local time, an hour either side of a daylight
-        // saving change. Rather than guess an offset, sit the hour out.
-        return rsx! {};
-    };
+    // `None` across a daylight saving gap: rather than guess an offset, the
+    // card sits the hour out.
     let Some(Quote {
         text,
         author,
         source,
-    }) = quote::for_time(&at)
+    }) = quote()
     else {
         return rsx! {};
     };
@@ -84,7 +77,8 @@ pub fn QuoteCard() -> Element {
     }
 }
 
-/// The quote for a naive local time, `None` across a daylight saving gap.
+/// The quote for a naive local time, `None` across a daylight saving gap. The
+/// rotation works in absolute time, so the clock gets its offset back first.
 fn quote_at(at: &NaiveDateTime) -> Option<&'static Quote> {
     quote::for_time(&Local.from_local_datetime(at).single()?)
 }
@@ -107,15 +101,11 @@ fn TypedText(text: &'static str, typed: Signal<bool>) -> Element {
         }
     });
     let mut typing = use_signal(|| fresh);
-    // Types once the splash starts to leave, so the typing is seen from its
-    // first letter; without a gate it types on mount.
-    let gate = try_consume_context::<orangui::SplashGate>();
-    let mut started = use_signal(|| false);
+    // Types on mount.
     use_effect(move || {
-        if !fresh || *started.peek() || !gate.is_none_or(|gate| gate.0()) {
+        if !fresh {
             return;
         }
-        started.set(true);
         spawn(async move {
             for c in text.chars() {
                 tokio::time::sleep(Duration::from_millis(LETTER_MS)).await;
@@ -127,7 +117,7 @@ fn TypedText(text: &'static str, typed: Signal<bool>) -> Element {
     });
 
     rsx! {
-        p { class: "quote-text typed", aria_label: text,
+        p { class: "typed", aria_label: text,
             span { class: "typed-full", aria_hidden: "true", "{text}" }
             span { class: "typed-live", aria_hidden: "true",
                 "{shown}"

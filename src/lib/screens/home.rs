@@ -1,8 +1,8 @@
-//! Home: every counter as a card, the four tiles across them, and the taps
-//! on the cards' step buttons.
+//! Home: every counter as a section, the four totals across them, and the taps
+//! on its step buttons.
 //!
 //! The counters and their entries load once per [`Effect::LoadCounters`];
-//! the tiles, the order and a tap's outcome all compute from what the model
+//! the totals, the order and a tap's outcome all compute from what the model
 //! holds, so a render reads nothing from the store.
 
 use std::cmp::Reverse;
@@ -74,6 +74,9 @@ struct Pending {
 /// Home's model.
 #[derive(Debug, Default)]
 pub struct State {
+    /// Whether the first read has answered; until then Home draws its
+    /// skeleton rather than claiming there are no counters.
+    loaded: bool,
     rows: Vec<Row>,
     error: Option<String>,
     pending: Option<Pending>,
@@ -87,7 +90,7 @@ pub enum Action {
     /// The store's answer to [`Effect::LoadCounters`]: every counter with
     /// its entries, or why the list could not be read.
     Loaded(Result<Vec<Row>, String>),
-    /// A step button on a card: `delta` on counter `id`, counting on `day`.
+    /// A step button on a counter's section: `delta` on counter `id`, counting on `day`.
     Tap {
         /// The counter tapped.
         id: CounterId,
@@ -100,9 +103,9 @@ pub enum Action {
     },
     /// The store's answer to [`Effect::Adjust`].
     Adjusted(Result<(), String>),
-    /// A card's name or numbers.
+    /// A counter's name or numbers.
     Open(CounterId),
-    /// A card's pencil.
+    /// A counter's pencil.
     Edit(CounterId),
     /// The dock's plus.
     Create,
@@ -145,11 +148,13 @@ impl State {
         match action {
             Action::Load => vec![Effect::LoadCounters],
             Action::Loaded(Ok(rows)) => {
+                self.loaded = true;
                 self.rows = rows;
                 Vec::new()
             }
             // The last list stays up under the message.
             Action::Loaded(Err(e)) => {
+                self.loaded = true;
                 self.error = Some(e);
                 Vec::new()
             }
@@ -235,9 +240,14 @@ impl State {
         effects
     }
 
-    /// Whether there are no counters yet.
+    /// Whether there are no counters yet, known only once the list is read.
     pub fn is_empty(&self) -> bool {
-        self.rows.is_empty()
+        self.loaded && self.rows.is_empty()
+    }
+
+    /// Whether the first read is still out.
+    pub fn is_loading(&self) -> bool {
+        !self.loaded
     }
 
     /// Why the list last failed to load, if it did.
@@ -245,7 +255,7 @@ impl State {
         self.error.as_deref()
     }
 
-    /// The four tiles: logged today, goals met, lifetime and streak.
+    /// The four totals: logged today, goals met, lifetime and streak.
     pub fn across(&self, day: NaiveDate, prefs: &Preferences) -> Across {
         across(&self.rows, day, prefs)
     }
@@ -368,6 +378,14 @@ mod tests {
     }
 
     #[test]
+    fn home_is_not_empty_until_the_list_is_read() {
+        let mut state = State::default();
+        assert!(state.is_loading() && !state.is_empty());
+        state.update(Action::Loaded(Ok(Vec::new())));
+        assert!(!state.is_loading() && state.is_empty());
+    }
+
+    #[test]
     fn load_holds_the_rows_and_a_failure_keeps_them() {
         let mut state = loaded(vec![row(1, "Pushups", None, &[(11, 8, 3)])]);
         assert!(!state.is_empty());
@@ -379,11 +397,14 @@ mod tests {
         );
         assert_eq!(state.error(), Some("disk"));
         assert!(!state.is_empty(), "the last list stays on screen");
-        assert!(State::default().is_empty());
+        assert!(
+            !State::default().is_empty(),
+            "nothing is known before the read"
+        );
     }
 
     #[test]
-    fn the_tiles_are_the_domains_sum_of_the_held_rows() {
+    fn the_totals_are_the_domains_sum_of_the_held_rows() {
         let rows = vec![
             row(
                 1,

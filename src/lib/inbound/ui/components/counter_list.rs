@@ -12,13 +12,14 @@ use dioxus::prelude::*;
 use orangui::icons::EditIcon;
 
 use crate::domain::counter::{self, CounterId, format};
+use crate::inbound::ui::components::goal_chips::GoalChips;
 use crate::inbound::ui::components::reveal::Reveal;
-use crate::inbound::ui::components::stats::{self, Num, Stat, StatRows};
+use crate::inbound::ui::components::stat_rows::{self, Num, Stat, StatRows};
 use crate::inbound::ui::components::steps::Steps;
 use crate::inbound::ui::{self, use_prefs};
 use crate::screens::home::Row;
 
-/// Every row as a card, in the order given.
+/// Every row as a section, in the order given.
 #[component]
 pub fn CounterList(
     rows: Vec<Row>,
@@ -28,7 +29,7 @@ pub fn CounterList(
 ) -> Element {
     rsx! {
         for row in rows {
-            CounterCard {
+            CounterSection {
                 key: "{row.counter().id.0}",
                 on_tap: {
                     let id = row.counter().id;
@@ -48,7 +49,7 @@ pub fn CounterList(
 /// One counter on the home list: name, pencil and goal chips up top, the
 /// figures, and the step buttons that adjust today's count.
 #[component]
-fn CounterCard(
+fn CounterSection(
     row: Row,
     on_tap: EventHandler<i64>,
     on_open: EventHandler<i64>,
@@ -82,8 +83,8 @@ fn CounterCard(
 
     rsx! {
         Reveal { class: "item counter",
-            div { class: "card-tap", role: "button", onclick: move |_| on_open.call(id.0),
-                div { class: "head",
+            div { class: "opens", role: "button", onclick: move |_| on_open.call(id.0),
+                div { class: "h",
                     h2 { "{counter.name}" }
                     button {
                         class: "btn-icon fill sq",
@@ -96,11 +97,8 @@ fn CounterCard(
                         EditIcon {}
                     }
                 }
-                if let Some(g) = counter.goal {
-                    div { class: "chips",
-                        for part in g.parts(days) {
-                            span { class: "stat-chip stat-chip-p4", "{part}" }
-                        }
+                if let Some(goal) = counter.goal {
+                    GoalChips { goal, days,
                         // Red until the day's share is logged, green after.
                         if let Some(left) = left_today {
                             span { class: "stat-chip stat-chip-error", Num { text: format::thousands(left) } " to go" }
@@ -116,7 +114,7 @@ fn CounterCard(
                     rows: vec![
                         Stat::new("lifetime", format::compact(summary.lifetime)),
                         Stat::new("this year", format::compact(summary.this_year.total))
-                            .with(format!("{}/day", stats::rate(summary.this_year.per_day))),
+                            .with_extra(format!("{}/day", stat_rows::rate(summary.this_year.per_day))),
                         Stat::new("today", format::compact(summary.today)),
                     ],
                 }

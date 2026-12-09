@@ -7,6 +7,7 @@ use dioxus::prelude::*;
 use orangui::icons::DockIcon;
 
 use super::menu::{Menu, MenuOpen};
+use crate::inbound::ui::components::help::Help;
 use crate::inbound::ui::components::icons::{BACK, MENU};
 use crate::inbound::ui::router::Route;
 
@@ -43,13 +44,7 @@ pub fn ScreenHeader(
             }
             h1 { "{title}" }
             if let Some(hint) = hint {
-                button {
-                    class: "help fill sq",
-                    r#type: "button",
-                    aria_label: "About this screen",
-                    onclick: move |_| hint.call(()),
-                    "?"
-                }
+                Help { about: "this screen", onclick: move |()| hint.call(()) }
             }
             button {
                 class: "nav-sq fill sq end",

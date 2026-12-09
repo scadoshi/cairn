@@ -5,8 +5,8 @@
 //! reach the counters would cost a tap on the thing the app exists for, and a
 //! landing page has nothing on it you can act on.
 //!
-//! Both sheets hang off the screen rather than off a card, because a fixed
-//! overlay inside a card is clipped by the card's rounded corners.
+//! Both drawers hang off the screen rather than off a section, so no scroll
+//! container clips their fixed overlay.
 
 use std::collections::VecDeque;
 use std::time::Duration;
@@ -30,7 +30,8 @@ use crate::inbound::ui::components::counter_form::{
 use crate::inbound::ui::components::counter_list::CounterList;
 use crate::inbound::ui::components::quote_card::QuoteCard;
 use crate::inbound::ui::components::reveal::Reveal;
-use crate::inbound::ui::components::stats::{Num, Stat, StatRows};
+use crate::inbound::ui::components::skeleton::{CounterSkeleton, SkeletonRows};
+use crate::inbound::ui::components::stat_rows::{Num, Stat, StatRows};
 use crate::inbound::ui::router::Route;
 use crate::inbound::ui::{self, SharedStore, use_date_format, use_prefs, use_store};
 use crate::screens::counter_form::Mode;
@@ -182,7 +183,7 @@ pub fn Home() -> Element {
     let now = ui::shown_day();
 
     // Read once, the guard dropped before drawing.
-    let (across, empty, error, rows) = {
+    let (loading, across, empty, error, rows) = {
         let model = driver.state.read();
         let rows: Vec<Row> = model
             .rows(prefs().counter_order, now)
@@ -190,6 +191,7 @@ pub fn Home() -> Element {
             .cloned()
             .collect();
         (
+            model.is_loading(),
             model.across(now, &prefs()),
             model.is_empty(),
             model.error().map(str::to_owned),
@@ -226,18 +228,20 @@ pub fn Home() -> Element {
                             }
                         }
                     }
-                    if !empty {
+                    if loading {
+                        SkeletonRows { labels: vec!["logged today", "goals met", "lifetime", "streak"] }
+                    } else if !empty {
                         StatRows {
                             rows: vec![
                                 Stat::new("logged today", format::compact(across.logged_today)),
                                 if across.with_goals == 0 {
-                                    Stat::new("goals met", "0".into()).with("no goals set".into())
+                                    Stat::new("goals met", "0".into()).with_extra("no goals set".into())
                                 } else {
                                     Stat::new("goals met", across.goals_met.to_string())
-                                        .with(format!("of {}", across.with_goals))
+                                        .with_extra(format!("of {}", across.with_goals))
                                 },
                                 Stat::new("lifetime", format::compact(across.lifetime)),
-                                Stat::new("streak", format::compact(across.streak)).with("days".into()),
+                                Stat::new("streak", format::compact(across.streak)).with_extra("days".into()),
                             ],
                         }
                     }
@@ -254,6 +258,10 @@ pub fn Home() -> Element {
                             HintKey { DockIcon { path: icons::PLUS } }
                         }
                     }
+                }
+                if loading {
+                    CounterSkeleton {}
+                    CounterSkeleton {}
                 }
                 CounterList {
                     rows,
@@ -278,7 +286,7 @@ pub fn Home() -> Element {
                     " is what today still owes, and turns into "
                     HintChip { class: "stat-chip-success", "goal met" }
                 }
-                HintBullet { HintKey { EditIcon {} } " on a card edits that counter" }
+                HintBullet { HintKey { EditIcon {} } " after a name edits that counter" }
                 HintBullet { "Up top is every counter added together" }
                 HintBullet { HintKey { DockIcon { path: icons::PLUS } } " at the bottom right starts a counter" }
             }

@@ -221,7 +221,7 @@ pub fn CounterForm(state: CounterFormState) -> Element {
                 Chip { selected: unit() == GoalUnit::Year, onclick: move |_| unit.set(GoalUnit::Year), "Per year" }
             }
             if let Some(parts) = preview {
-                div { class: "chip-tags chip-tags-center",
+                div { class: "chips",
                     for (text, entered) in parts {
                         span {
                             class: if entered { "stat-chip stat-chip-p4" } else { "stat-chip stat-chip-muted" },

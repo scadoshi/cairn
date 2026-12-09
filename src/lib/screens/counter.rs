@@ -2,7 +2,7 @@
 //! buttons and Delete.
 //!
 //! The counter, its entries and its events load once per
-//! [`Effect::LoadCounter`]; the cards draw from what the model holds, and a
+//! [`Effect::LoadCounter`]; the sections draw from what the model holds, and a
 //! tap is judged on it through [`crate::screens::tap`].
 
 use chrono::NaiveDate;
@@ -13,7 +13,7 @@ use crate::screens::saying::Saying;
 use crate::screens::tap::{Outcome, Plan, Tap};
 use crate::screens::toast::Toast;
 
-/// Which series the Trends card draws.
+/// Which series the Trends section draws.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Trend {
     /// Monday to today.
@@ -31,7 +31,7 @@ pub enum Trend {
     Hourly,
 }
 
-/// Which best the Bests card shows.
+/// Which best the Bests section shows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Best {
     /// The biggest day.
@@ -70,6 +70,9 @@ struct Pending {
 /// The counter screen's model.
 #[derive(Debug, Default)]
 pub struct State {
+    /// Whether the first read has answered; until then the screen draws its
+    /// skeleton, since a missing counter and one not read yet look alike.
+    loaded: bool,
     counter: Option<Counter>,
     entries: Vec<DayCount>,
     events: Vec<Event>,
@@ -196,6 +199,7 @@ impl State {
     /// Takes each read that worked; a failed one keeps what was there and
     /// leaves its message, the last failure winning.
     fn loaded(&mut self, loaded: Loaded) {
+        self.loaded = true;
         match loaded.counter {
             Ok(counter) => self.counter = counter,
             Err(e) => self.notice = Some(e),
@@ -273,6 +277,11 @@ impl State {
         }
         effects.push(Effect::LoadCounter);
         effects
+    }
+
+    /// Whether the first read is still out.
+    pub fn is_loading(&self) -> bool {
+        !self.loaded
     }
 
     /// The counter, once loaded; `None` when no counter has the id.
@@ -364,6 +373,21 @@ mod tests {
             day: day(11, 8),
             prefs: prefs(),
         })
+    }
+
+    #[test]
+    fn it_loads_until_the_first_read_answers() {
+        let mut state = State::default();
+        assert!(state.is_loading());
+        state.update(Action::Open);
+        assert!(state.is_loading(), "opening starts a fresh read");
+        state.update(Action::Loaded(Loaded {
+            counter: Ok(None),
+            entries: Ok(Vec::new()),
+            events: Ok(Vec::new()),
+        }));
+        assert!(!state.is_loading(), "a missing counter is an answer");
+        assert!(state.counter().is_none());
     }
 
     #[test]

@@ -20,7 +20,15 @@
         { capture: true, passive: true },
     );
 
-    new MutationObserver(() => {
-        for (const area of document.querySelectorAll(".screen-content")) mark(area);
+    // A new screen's scroll area starts flat; other DOM changes (a typed
+    // letter, a figure rolling) are not looked at.
+    new MutationObserver((records) => {
+        for (const record of records) {
+            for (const node of record.addedNodes) {
+                if (!(node instanceof Element)) continue;
+                const area = node.matches(".screen-content") ? node : node.querySelector(".screen-content");
+                if (area) mark(area);
+            }
+        }
     }).observe(document.documentElement, { childList: true, subtree: true });
 })();

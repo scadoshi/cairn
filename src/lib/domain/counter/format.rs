@@ -16,7 +16,7 @@ pub fn thousands(n: u32) -> String {
 
 /// Short form for confined spaces: full digits with commas below ten
 /// thousand, then "12.3k", "123k", "1.23M", "12.3M", "123M", "1.2B". Three
-/// significant figures at most, so a tile never grows past seven characters.
+/// significant figures at most, so a figure never grows past seven characters.
 pub fn compact(n: u32) -> String {
     if n < 10_000 {
         return thousands(n);

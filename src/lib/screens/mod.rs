@@ -15,6 +15,7 @@ pub mod saying;
 pub mod tap;
 pub mod text;
 pub mod toast;
+pub mod trend_series;
 
 #[cfg(test)]
 mod tests {

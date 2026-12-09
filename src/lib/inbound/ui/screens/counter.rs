@@ -5,7 +5,7 @@
 
 use std::collections::VecDeque;
 
-use chrono::{Datelike, Duration as ChronoDuration};
+use chrono::Datelike;
 use dioxus::prelude::*;
 use dioxus::router::Navigator;
 use dioxus_primitives::toast::{Toasts, use_toast};
@@ -14,7 +14,6 @@ use orangui::{
     ActionDock, HintBullet, HintBullets, HintDialog, HintKey, HintLine, use_screen_hint,
 };
 
-use crate::domain::counter::series::HourlyBasis;
 use crate::domain::counter::stats::{Pace, Summary};
 use crate::domain::counter::{
     self, CounterId, DayCount, Event, Goal, Step, StoreError, format, series,
@@ -23,119 +22,41 @@ use crate::inbound::ui::components::alert_dialog::ConfirmDialog;
 use crate::inbound::ui::components::celebration::{self, CelebrationHost};
 use crate::inbound::ui::components::choice::Opt;
 use crate::inbound::ui::components::counter_form::EditSheet;
+use crate::inbound::ui::components::counter_hints::{CounterHint, CounterHintDialog, SectionHints};
+use crate::inbound::ui::components::goal_chips::GoalChips;
 use crate::inbound::ui::components::heatmap::Heatmap;
+use crate::inbound::ui::components::help::Help;
 use crate::inbound::ui::components::line_chart::{LineChart, Point};
 use crate::inbound::ui::components::reveal::Reveal;
-use crate::inbound::ui::components::stats::{self, Num, Stat, StatRows};
+use crate::inbound::ui::components::skeleton::CounterScreenSkeleton;
+use crate::inbound::ui::components::stat_rows::{self, Num, Stat, StatRows};
 use crate::inbound::ui::components::steps::Steps;
 use crate::inbound::ui::router::Route;
 use crate::inbound::ui::{self, SharedStore, use_date_format, use_prefs, use_store};
 use crate::screens::counter::{Action, Best, Effect, Loaded, State, Trend};
 use crate::screens::tap::Outcome;
-
-/// Which card's hint is showing, and whether a hint is open at all.
-///
-/// Provided by the screen and read by the "?" in each card header, so a card
-/// does not have to take two signals as props just to offer one.
-#[derive(Clone, Copy)]
-struct CardHints {
-    which: Signal<Option<CounterHint>>,
-    open: Signal<bool>,
-}
-
-/// Which card's hint.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum CounterHint {
-    Days,
-    Year,
-    Goal,
-    Trends,
-    Bests,
-    Habit,
-    ByYear,
-}
+use crate::screens::trend_series::{self, Series};
 
 /// A section of the feed: its heading with the `?` for `hint` after it, then
 /// what it shows.
 #[component]
-fn Card(title: String, hint: CounterHint, children: Element) -> Element {
-    let slot = use_context::<CardHints>();
+fn FeedSection(title: String, hint: CounterHint, children: Element) -> Element {
+    let slot = use_context::<SectionHints>();
     rsx! {
         Reveal { class: "item",
             div { class: "h",
                 h2 { "{title}" }
-                button {
-                    class: "help fill sq",
-                    r#type: "button",
-                    aria_label: "About {title}",
-                    onclick: move |_| {
+                Help {
+                    about: title,
+                    onclick: move |()| {
                         let mut hints = slot;
                         hints.which.set(Some(hint));
                         hints.open.set(true);
                     },
-                    "?"
                 }
             }
             {children}
         }
-    }
-}
-
-/// One dialog for the screen, its content picked by `which`.
-#[component]
-fn CounterHintDialog(open: Signal<bool>, which: Option<CounterHint>) -> Element {
-    let Some(which) = which else {
-        return rsx! {};
-    };
-    match which {
-        CounterHint::Days => rsx! {
-            HintDialog { open, title: "Every day",
-                HintLine { "The last year, a column per week, each day shaded by how it ranks against your other logged days" }
-                HintLine { "Tap a day for its count. The grid scrolls; it opens on the newest weeks" }
-            }
-        },
-        CounterHint::Year => rsx! {
-            HintDialog { open, title: "This year",
-                HintLine { "Totals for the calendar year, and where the current pace lands by December" }
-            }
-        },
-        CounterHint::Goal => rsx! {
-            HintDialog { open, title: "Goal",
-                HintLine { "Where you stand against the target" }
-                HintBullets {
-                    HintBullet { HintKey { "day goal" } " is what the goal asks of every day" }
-                    HintBullet { HintKey { "today to pace" } " is what today asks given how far ahead or behind you are" }
-                }
-            }
-        },
-        CounterHint::Trends => rsx! {
-            HintDialog { open, title: "Trends",
-                HintLine { "The chips pick what the line counts" }
-                HintBullets {
-                    HintBullet { HintKey { "Total" } " and " HintKey { "Per day" } " on Weeks and Months: the period's sum, or its average active day" }
-                    HintBullet { "The dashed line is the direction over the whole series" }
-                    HintBullet { "The band is one standard deviation either side of the average, so a narrow band is a steady habit" }
-                    HintBullet { "Weekday and Hour have no direction, only a shape" }
-                }
-            }
-        },
-        CounterHint::Bests => rsx! {
-            HintDialog { open, title: "Bests",
-                HintLine { "The biggest day, week and month you have logged, all time" }
-            }
-        },
-        CounterHint::Habit => rsx! {
-            HintDialog { open, title: "Habit",
-                HintLine { "How often you show up rather than how much" }
-                HintLine { "Rest days set in Settings are stepped over, not counted against you" }
-            }
-        },
-        CounterHint::ByYear => rsx! {
-            HintDialog { open, title: "By year",
-                HintLine { "Every year since the first tap" }
-                HintLine { HintKey { "Active" } " is days logged out of days elapsed" }
-            }
-        },
     }
 }
 
@@ -216,7 +137,7 @@ impl Driver {
 pub fn CounterScreen(id: i64) -> Element {
     let store = use_store();
     let id = CounterId(id);
-    let hints = use_context_provider(|| CardHints {
+    let hints = use_context_provider(|| SectionHints {
         which: Signal::new(None),
         open: Signal::new(false),
     });
@@ -250,9 +171,10 @@ pub fn CounterScreen(id: i64) -> Element {
     });
 
     // Read once, the guard dropped before drawing.
-    let (counter, entries, events, notice, trend, best) = {
+    let (loading, counter, entries, events, notice, trend, best) = {
         let model = driver.state.read();
         (
+            model.is_loading(),
             model.counter().cloned(),
             model.entries().to_vec(),
             model.events().to_vec(),
@@ -264,6 +186,11 @@ pub fn CounterScreen(id: i64) -> Element {
     #[cfg(test)]
     tests::SHOWN.with(|shown| shown.set(counter.as_ref().map(|c| c.id)));
 
+    if loading {
+        return rsx! {
+            div { class: "screen-content", CounterScreenSkeleton {} }
+        };
+    }
     let Some(c) = counter else {
         return rsx! {
             div { class: "screen-content",
@@ -274,7 +201,7 @@ pub fn CounterScreen(id: i64) -> Element {
     let step = i64::from(c.step.get());
     let big = c.big_step.map(|b| i64::from(b.get()));
     let now = ui::shown_day();
-    let prefs = use_prefs()();
+    let prefs = tap_prefs();
     let summary = counter::stats::summarize_with(&entries, c.goal, now, &prefs);
     let week_total: u32 = series::this_week(&entries, now, &prefs)
         .iter()
@@ -323,7 +250,7 @@ pub fn CounterScreen(id: i64) -> Element {
                     div { class: odometer,
                         b { Num { text: format::thousands(summary.lifetime) } }
                         // A counter made today could only count since today.
-                        if c.created_on == ui::shown_day() {
+                        if c.created_on == now {
                             span { class: "small muted", "lifetime" }
                         } else {
                             span { class: "small muted", "lifetime since {date_format().date(c.created_on)}" }
@@ -332,7 +259,7 @@ pub fn CounterScreen(id: i64) -> Element {
                     StatRows {
                         rows: vec![
                             Stat::new("this month", format::compact(summary.this_month)),
-                            Stat::new("this week", format::compact(week_total)).with(week_delta),
+                            Stat::new("this week", format::compact(week_total)).with_extra(week_delta),
                             Stat::new("today", format::compact(summary.today)),
                         ],
                     }
@@ -344,27 +271,27 @@ pub fn CounterScreen(id: i64) -> Element {
                         on_tap: adjust,
                     }
                 }
-                Card { title: "Every day", hint: CounterHint::Days,
+                FeedSection { title: "Every day", hint: CounterHint::Days,
                     Heatmap { entries: entries.clone() }
                 }
-                YearCard { summary: summary.clone() }
+                YearSection { summary: summary.clone() }
                 if let Some(g) = c.goal {
-                    GoalCard { summary: summary.clone(), goal: g }
+                    GoalSection { summary: summary.clone(), goal: g }
                 }
-                TrendsCard {
+                TrendsSection {
                     entries: entries.clone(),
                     events,
                     trend,
                     on_pick: move |t: Trend| dispatch.call(Action::PickTrend(t)),
                 }
-                BestsCard {
+                BestsSection {
                     entries: entries.clone(),
                     summary: summary.clone(),
                     best,
                     on_pick: move |b: Best| dispatch.call(Action::PickBest(b)),
                 }
-                HabitCard { summary: summary.clone() }
-                Card { title: "By year", hint: CounterHint::ByYear,
+                HabitSection { summary: summary.clone() }
+                FeedSection { title: "By year", hint: CounterHint::ByYear,
                     table { class: "year-table",
                         thead { tr { th { "Year" } th { "Total" } th { "Per day" } th { "Active" } } }
                         tbody {
@@ -372,14 +299,14 @@ pub fn CounterScreen(id: i64) -> Element {
                                 tr {
                                     td { "{y.year}" }
                                     td { Num { text: format::thousands(y.total) } }
-                                    td { Num { text: stats::rate(y.per_day) } }
+                                    td { Num { text: stat_rows::rate(y.per_day) } }
                                     td { Num { text: y.active_days.to_string() } " / " Num { text: y.days_elapsed.to_string() } }
                                 }
                             }
                         }
                     }
                 }
-                section { class: "item danger",
+                Reveal { class: "item",
                     h2 { "Danger zone" }
                     div { class: "danger-row",
                         p { class: "muted", "Delete this counter and all {entries.len()} of its logged days" }
@@ -407,7 +334,7 @@ pub fn CounterScreen(id: i64) -> Element {
         HintDialog { open: hint_open, title: "One counter",
             HintLine { "The big number is everything you have ever logged here" }
             HintBullets {
-                HintBullet { "Tap a card's " HintKey { color: "--palette-6", "?" } " for what it shows" }
+                HintBullet { "Tap a section's " HintKey { color: "--palette-6", "?" } " for what it shows" }
                 HintBullet { "Subtracting stops at zero" }
                 HintBullet { HintKey { EditIcon {} } " at the bottom right edits the counter" }
                 HintBullet { HintKey { color: "--color-error", "Delete" } " at the bottom takes the whole history with it" }
@@ -436,216 +363,34 @@ pub fn CounterScreen(id: i64) -> Element {
     }
 }
 
-/// The trend chart with chips to pick the series.
+/// The trend chart with buttons to pick the series.
 #[component]
-fn TrendsCard(
+fn TrendsSection(
     entries: Vec<DayCount>,
     events: Vec<Event>,
     trend: Trend,
     on_pick: EventHandler<Trend>,
 ) -> Element {
     let now = ui::shown_day();
-    let year = now.year();
     let df = use_date_format()();
     let mut prefs = use_prefs();
     let p = prefs();
-    let labels = p.weekday_labels();
 
-    // The last field says whether x is time, which is what makes a fitted
-    // line mean anything. Across weekdays or hours it would only describe
-    // the order the buckets sit in.
-    let (points, overlay, unit, note, over_time, label_every): (
-        Vec<Point>,
-        Vec<Option<f64>>,
-        String,
-        &str,
-        bool,
-        usize,
-    ) = match trend {
-        Trend::ThisWeek => {
-            let week = series::this_week(&entries, now, &p);
-            let points = week
-                .iter()
-                .zip(labels)
-                .map(|(v, n)| Point {
-                    label: n.to_string(),
-                    value: v.map(f64::from),
-                })
-                .collect();
-            (
-                points,
-                Vec::new(),
-                String::new(),
-                "this week, Monday to today",
-                true,
-                1,
-            )
-        }
-        Trend::Weekday => {
-            let avg = series::weekday_average(&entries);
-            let start = usize::try_from(p.week_start.num_days_from_monday()).unwrap_or(0);
-            let mut rotated = [None; 7];
-            for (i, slot) in rotated.iter_mut().enumerate() {
-                *slot = avg.get(start.saturating_add(i) % 7).copied().flatten();
-            }
-            let points = rotated
-                .iter()
-                .zip(labels)
-                .map(|(v, n)| Point {
-                    label: n.to_string(),
-                    value: *v,
-                })
-                .collect();
-            (
-                points,
-                Vec::new(),
-                String::new(),
-                "average per active day, by weekday, all time",
-                false,
-                1,
-            )
-        }
-        Trend::Daily => {
-            let from = now
-                .checked_sub_signed(ChronoDuration::days(59))
-                .unwrap_or(now);
-            let daily = series::daily(&entries, from, now);
-            let smooth = series::rolling_average(&daily, 7);
-            let points = daily
-                .iter()
-                .map(|(d, c)| Point {
-                    label: df.short(*d),
-                    value: Some(f64::from(*c)),
-                })
-                .collect();
-            let overlay = smooth.iter().map(|(_, v)| Some(*v)).collect();
-            (
-                points,
-                overlay,
-                String::new(),
-                "last 60 days, with the 7-day average",
-                true,
-                0,
-            )
-        }
-        Trend::Weekly => {
-            let points = if p.trend_per_day {
-                series::weekly_average(&entries, year, &p)
-                    .iter()
-                    .map(|(d, v)| Point {
-                        label: df.short(*d),
-                        value: Some(*v),
-                    })
-                    .collect()
-            } else {
-                series::weekly_totals(&entries, year, &p)
-                    .iter()
-                    .map(|(d, c)| Point {
-                        label: df.short(*d),
-                        value: Some(f64::from(*c)),
-                    })
-                    .collect()
-            };
-            (
-                points,
-                Vec::new(),
-                String::new(),
-                if p.trend_per_day {
-                    "average per active day, by week"
-                } else {
-                    "total per week this year"
-                },
-                true,
-                // A year is about 52 points, so every fifth keeps eight or
-                // nine dates along the bottom: enough to place a rise
-                // without crowding them into each other.
-                5,
-            )
-        }
-        Trend::Monthly => {
-            let names = [
-                "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
-            ];
-            let points = if p.trend_per_day {
-                series::monthly_average(&entries, year)
-                    .iter()
-                    .zip(names)
-                    .map(|(v, n)| Point {
-                        label: n.to_string(),
-                        value: *v,
-                    })
-                    .collect()
-            } else {
-                series::monthly_totals(&entries, year)
-                    .iter()
-                    .zip(names)
-                    .map(|(m, n)| Point {
-                        label: n.to_string(),
-                        value: m.map(|(total, _)| f64::from(total)),
-                    })
-                    .collect()
-            };
-            (
-                points,
-                Vec::new(),
-                String::new(),
-                if p.trend_per_day {
-                    "average per active day, by month"
-                } else {
-                    "total per month this year"
-                },
-                true,
-                1,
-            )
-        }
-        Trend::Hourly => {
-            let basis = if p.hourly_all_days {
-                let first = events.first().map_or(now, |e| e.at.date());
-                let days = u32::try_from(
-                    now.signed_duration_since(first)
-                        .num_days()
-                        .saturating_add(1),
-                )
-                .unwrap_or(1);
-                HourlyBasis::AllDays { days }
-            } else {
-                HourlyBasis::ActiveDays
-            };
-            let hours = series::hourly_average(&events, basis);
-            let points = hours
-                .iter()
-                .enumerate()
-                .map(|(h, v)| Point {
-                    label: format!("{h:02}:00"),
-                    value: Some(*v),
-                })
-                .collect();
-            let note = if p.hourly_all_days {
-                "average reps per hour, over every day since the first tap"
-            } else {
-                "average reps per hour, over days with taps"
-            };
-            (points, Vec::new(), String::new(), note, false, 3)
-        }
-    };
-
+    let Series {
+        points,
+        overlay,
+        note,
+        over_time,
+        label_every,
+    } = trend_series::series(trend, &entries, &events, now, &p, df);
+    let points: Vec<Point> = points
+        .into_iter()
+        .map(|(label, value)| Point { label, value })
+        .collect();
     let values: Vec<Option<f64>> = points.iter().map(|p| p.value).collect();
     let shape = series::shape(&values);
+    let legend = trend_series::legend(trend, shape.as_ref(), over_time);
 
-    // What the lines are, as one plain line under the chart.
-    let mut legend: Vec<String> = Vec::new();
-    if trend == Trend::Daily {
-        legend.push("thin line: each day".into());
-        legend.push("bold line: 7-day average".into());
-    }
-    if let Some(f) = shape {
-        if over_time {
-            legend.push("dashed line: trend".into());
-        }
-        legend.push("band: 1 sd".into());
-        legend.push(format!("avg {:.0}, sd {:.0}", f.mean, f.sd));
-    }
-    let legend = legend.join("; ");
     let views = [
         (Trend::ThisWeek, "This week"),
         (Trend::Daily, "60 days"),
@@ -656,7 +401,7 @@ fn TrendsCard(
     ];
 
     rsx! {
-        Card { title: "Trends", hint: CounterHint::Trends,
+        FeedSection { title: "Trends", hint: CounterHint::Trends,
             div { class: "opts",
                 for (view, label) in views {
                     Opt { key: "{label}", label, on: trend == view, onclick: move |()| on_pick.call(view) }
@@ -678,7 +423,7 @@ fn TrendsCard(
                 }
             }
             p { class: "small muted chart-note", "{note}" }
-            LineChart { points, overlay, unit, shape, trend: over_time, label_every }
+            LineChart { points, overlay, unit: String::new(), shape, trend: over_time, label_every }
             if !legend.is_empty() {
                 p { class: "small muted chart-legend", "{legend}" }
             }
@@ -688,16 +433,16 @@ fn TrendsCard(
 
 /// This year: total, per day, and where that lands by December.
 #[component]
-fn YearCard(summary: Summary) -> Element {
+fn YearSection(summary: Summary) -> Element {
     let y = &summary.this_year;
     rsx! {
-        Card { title: "{y.year}, day {y.days_elapsed}", hint: CounterHint::Year,
+        FeedSection { title: "{y.year}, day {y.days_elapsed}", hint: CounterHint::Year,
             StatRows {
                 rows: vec![
                     Stat::new("total", format::compact(y.total)),
-                    Stat::new("per day", stats::rate(y.per_day)),
+                    Stat::new("per day", stat_rows::rate(y.per_day)),
                     Stat::new("projected", format::compact(summary.projected_year_end))
-                        .with("by year end at this pace".into()),
+                        .with_extra("by year end at this pace".into()),
                 ],
             }
         }
@@ -716,12 +461,23 @@ fn remaining_row(pace: &Pace) -> (&'static str, String) {
 /// The needed per day row's value and qualifier: the rate that lands on the
 /// goal, or the goal met once the year has reached it, where a rate would
 /// be negative and mean nothing.
+/// The pace row: how far ahead of or behind the goal's line the year is, in
+/// plain numbers with the direction after them; on the line, "on pace".
+fn pace_row(pace: &Pace) -> Stat {
+    let extra = match pace.delta.cmp(&0) {
+        std::cmp::Ordering::Greater => "ahead",
+        std::cmp::Ordering::Less => "behind",
+        std::cmp::Ordering::Equal => "on pace",
+    };
+    Stat::new("pace", format::compact_i64(pace.delta.saturating_abs())).with_extra(extra.into())
+}
+
 fn needed_row(pace: &Pace) -> (String, Option<String>) {
     if pace.is_met() {
         ("goal met".to_owned(), None)
     } else {
         (
-            stats::rate(pace.needed_per_day),
+            stat_rows::rate(pace.needed_per_day),
             Some("to land on it".to_owned()),
         )
     }
@@ -730,38 +486,32 @@ fn needed_row(pace: &Pace) -> (String, Option<String>) {
 /// Standing against the goal. Past it, the remaining row counts how far
 /// past, and the needed per day row says the goal is met.
 #[component]
-fn GoalCard(summary: Summary, goal: Goal) -> Element {
+fn GoalSection(summary: Summary, goal: Goal) -> Element {
     let Some(p) = summary.this_year.pace else {
         return rsx! {};
     };
     let year_len = summary.this_year.days_in_year;
     let (remaining_label, remaining_value) = remaining_row(&p);
     let (needed_value, needed_hint) = needed_row(&p);
-    let pace_value = format::compact_i64(p.delta.saturating_abs());
-    let pace_hint = if p.delta >= 0 { "ahead" } else { "behind" };
     let mut needed = Stat::new("needed per day", needed_value);
     if let Some(h) = needed_hint {
-        needed = needed.with(h);
+        needed = needed.with_extra(h);
     }
     rsx! {
-        Card { title: "Goal", hint: CounterHint::Goal,
-            div { class: "chips goal-chips",
-                for part in goal.parts(year_len) {
-                    span { class: "stat-chip stat-chip-p4", "{part}" }
-                }
-            }
+        FeedSection { title: "Goal", hint: CounterHint::Goal,
+            GoalChips { goal, days: year_len }
             StatRows {
                 rows: vec![
                     Stat::new(remaining_label, remaining_value),
                     Stat::new("day goal", format::compact(goal.daily_target(year_len)))
-                        .with("every day".into()),
+                        .with_extra("every day".into()),
                     Stat::new(
                         "today to pace",
                         format::compact(counter::stats::pace_remaining_today(&p, summary.today)),
                     )
-                    .with("given where you are".into()),
+                    .with_extra("given where you are".into()),
                     needed,
-                    Stat::new("pace", pace_value).with(pace_hint.into()),
+                    pace_row(&p),
                 ],
             }
         }
@@ -770,7 +520,7 @@ fn GoalCard(summary: Summary, goal: Goal) -> Element {
 
 /// The best day, week, or month, picked by its buttons: how much, the rate, when.
 #[component]
-fn BestsCard(
+fn BestsSection(
     entries: Vec<DayCount>,
     summary: Summary,
     best: Best,
@@ -778,7 +528,7 @@ fn BestsCard(
 ) -> Element {
     let now = ui::shown_day();
     let df = use_date_format()();
-    // Read before the match: a hook inside one arm runs only for that chip,
+    // Read before the match: a hook inside one arm runs only for that pick,
     // and a hook count that changes between renders is fatal.
     let prefs = use_prefs()();
     let months = [
@@ -805,7 +555,7 @@ fn BestsCard(
             .map(|(monday, total)| {
                 (
                     format::thousands(total),
-                    Some(stats::rate(f64::from(total) / 7.0)),
+                    Some(stat_rows::rate(f64::from(total) / 7.0)),
                     format!("w/c {}", df.short(monday)),
                 )
             }),
@@ -817,7 +567,7 @@ fn BestsCard(
             .map(|(i, total, active)| {
                 (
                     format::thousands(total),
-                    Some(stats::rate(f64::from(total) / f64::from(active))),
+                    Some(stat_rows::rate(f64::from(total) / f64::from(active))),
                     months.get(i).copied().unwrap_or("").to_string(),
                 )
             }),
@@ -828,7 +578,7 @@ fn BestsCard(
         (Best::Month, "Month"),
     ];
     rsx! {
-        Card { title: "Bests", hint: CounterHint::Bests,
+        FeedSection { title: "Bests", hint: CounterHint::Bests,
             div { class: "opts",
                 for (period, label) in periods {
                     Opt { key: "{label}", label, on: best == period, onclick: move |()| on_pick.call(period) }
@@ -850,20 +600,21 @@ fn BestsCard(
 
 /// How regular the habit is.
 #[component]
-fn HabitCard(summary: Summary) -> Element {
+fn HabitSection(summary: Summary) -> Element {
     let last = summary.days_since_last.map(|d| match d {
         0 => "today".to_string(),
         1 => "yesterday".to_string(),
         n => format!("{n} days ago"),
     });
     let mut rows = vec![
-        Stat::new("streak", format::compact(summary.streak)).with("days".into()),
-        Stat::new("longest streak", format::compact(summary.longest_streak)).with("days".into()),
+        Stat::new("streak", format::compact(summary.streak)).with_extra("days".into()),
+        Stat::new("longest streak", format::compact(summary.longest_streak))
+            .with_extra("days".into()),
         Stat::new(
             "consistency",
             format!("{:.0}%", summary.consistency * 100.0),
         )
-        .with(format!(
+        .with_extra(format!(
             "{} of {} days this year",
             summary.this_year.active_days, summary.this_year.days_elapsed
         )),
@@ -872,7 +623,7 @@ fn HabitCard(summary: Summary) -> Element {
         rows.push(Stat::new("last logged", l));
     }
     rsx! {
-        Card { title: "Habit", hint: CounterHint::Habit,
+        FeedSection { title: "Habit", hint: CounterHint::Habit,
             StatRows { rows }
         }
     }
@@ -923,6 +674,19 @@ mod tests {
     }
 
     #[test]
+    fn the_pace_row_says_which_side_of_the_line_and_how_far() {
+        let row = |delta| {
+            let mut p = pace_at(500);
+            p.delta = delta;
+            let r = pace_row(&p);
+            (r.value, r.extra.unwrap_or_default())
+        };
+        assert_eq!(row(-3969), ("3,969".to_owned(), "behind".to_owned()));
+        assert_eq!(row(120), ("120".to_owned(), "ahead".to_owned()));
+        assert_eq!(row(0), ("0".to_owned(), "on pace".to_owned()));
+    }
+
+    #[test]
     fn once_the_goal_is_met_the_needed_row_says_so() {
         assert_eq!(needed_row(&pace_at(1494)), ("goal met".to_owned(), None));
         assert_eq!(needed_row(&pace_at(1000)), ("goal met".to_owned(), None));
@@ -930,7 +694,7 @@ mod tests {
         assert_eq!(
             needed_row(&short),
             (
-                stats::rate(short.needed_per_day),
+                stat_rows::rate(short.needed_per_day),
                 Some("to land on it".to_owned())
             )
         );

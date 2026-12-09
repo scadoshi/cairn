@@ -64,9 +64,12 @@ input {
     --fill: color-mix(in srgb, var(--text-primary) 12%, transparent);
     --fill-hover: color-mix(in srgb, var(--text-primary) 18%, transparent);
     --fill-faint: color-mix(in srgb, var(--text-primary) 6%, transparent);
+    --fill-soft: color-mix(in srgb, var(--text-primary) 8%, transparent);
+    --fill-firm: color-mix(in srgb, var(--text-primary) 14%, transparent);
     --float-fill: color-mix(in srgb, var(--text-primary) 6%, var(--bg-primary));
     --float-shadow: 0 1px 3px rgb(0 0 0 / 0.4), 0 0 18px rgb(0 0 0 / 0.42), 0 12px 30px -4px rgb(0 0 0 / 0.65);
     --rule: color-mix(in srgb, var(--text-primary) 16%, transparent);
+    --bone: color-mix(in srgb, var(--text-primary) 11%, transparent);
 }
 
 [class*="theme-"][class*="-light"] {
@@ -78,22 +81,31 @@ input {
    corner never passes half the height. A mask would clip a shadow, so
    floating things keep a plain radius there. */
 .sq,
-.stat-chip {
+.stat-chip,
+.action-dock-btn,
+.sheet-form-drawer > .bottom-sheet,
+.alert-dialog,
+.theme-root .toast-container [role="alertdialog"] {
     border-radius: var(--sq);
     corner-shape: squircle;
 }
 
+/* What floats over the page: the raised fill and the three-layer shadow. */
+.bar.floating,
+.action-dock-btn,
+.sheet-form-drawer > .bottom-sheet,
+.alert-dialog,
+.theme-root .toast-container [role="alertdialog"] {
+    background: var(--float-fill);
+    box-shadow: var(--float-shadow);
+}
+
 @supports not (corner-shape: squircle) {
-    .sq:not(.float),
+    .sq,
     .stat-chip {
         border-radius: 0;
         -webkit-mask-box-image: var(--sq-mask) 14 fill / var(--sq) stretch;
     }
-}
-
-.float {
-    background: var(--float-fill);
-    box-shadow: var(--float-shadow);
 }
 
 /* The one button: a neutral fill, no outline; the lit choice in accent. */
@@ -172,11 +184,6 @@ input {
     transition: background-color 0.2s ease, box-shadow 0.2s ease;
 }
 
-.bar.floating {
-    background: var(--float-fill);
-    box-shadow: var(--float-shadow);
-}
-
 .bar h1 {
     margin-left: 4px;
     min-width: 0;
@@ -195,7 +202,7 @@ input {
 
 @media (hover: hover) {
     .nav-sq:not(.on):hover {
-        background: color-mix(in srgb, var(--text-primary) 14%, transparent);
+        background: var(--fill-firm);
     }
 }
 
@@ -209,7 +216,8 @@ input {
 }
 
 /* Type scale: h1 21px, h2 18px bold, h3 16px bold, body 14px, small 12px. */
-h1 {
+h1,
+.hero-date {
     font-size: 1.3125rem;
     line-height: 1.25;
     font-weight: 700;
@@ -252,10 +260,6 @@ h2 {
     width: min(24rem, calc(100vw - 44px));
     max-height: none;
     border: 0;
-    border-radius: var(--sq);
-    corner-shape: squircle;
-    background: var(--float-fill);
-    box-shadow: var(--float-shadow);
     transform: translateX(calc(100% + 16px));
     transition: transform 0.18s cubic-bezier(0.2, 0.8, 0.3, 1), visibility 0s linear 0.18s;
 }
@@ -265,7 +269,7 @@ h2 {
     transition: transform 0.24s cubic-bezier(0.2, 0.8, 0.3, 1);
 }
 
-/* Backdrop B: the page color at 45% and a 6px blur. */
+/* The page behind a drawer dims to its own color at 45% under a 6px blur. */
 .sheet-backdrop.show {
     background: color-mix(in srgb, var(--bg-primary) 45%, transparent);
     -webkit-backdrop-filter: blur(6px);
@@ -360,7 +364,7 @@ h2 {
     justify-content: flex-start;
     font-size: 0.9375rem;
     font-weight: 500;
-    background: color-mix(in srgb, var(--text-primary) 8%, transparent);
+    background: var(--fill-soft);
 }
 
 .menu-row > span {
@@ -374,20 +378,20 @@ h2 {
     margin-top: auto;
     padding-top: 16px;
     display: flex;
-    gap: 2px;
+    gap: 8px;
 }
 
 .menu-icons .nav-sq {
-    background: color-mix(in srgb, var(--text-primary) 8%, transparent);
+    background: var(--fill-soft);
 }
 
 /* ==================
         dock
  ==================== */
 
-/* No dock container: each action is its own floating squircle, 2px apart. */
+/* No dock container: each action is its own floating squircle, 8px apart. */
 .action-dock {
-    gap: 2px;
+    gap: 8px;
     padding: 0;
     border: 0;
     background: transparent;
@@ -400,10 +404,6 @@ h2 {
     width: 48px;
     height: 48px;
     margin: 0;
-    border-radius: var(--sq);
-    corner-shape: squircle;
-    background: var(--float-fill);
-    box-shadow: var(--float-shadow);
 }
 
 .action-dock-btn .action-dock-icon {
@@ -443,12 +443,6 @@ h2 {
     align-self: auto;
 }
 
-.hero-date {
-    font-size: 1.3125rem;
-    line-height: 1.25;
-    font-weight: 700;
-}
-
 .hero .chips {
     margin-top: 8px;
 }
@@ -482,35 +476,18 @@ h2 {
     align-items: baseline;
 }
 
-.stats .l,
-.stats .x {
-    color: var(--ink-text-muted, var(--text-muted));
+/* Labels hold the first column, so a row without a qualifier leaves no hole. */
+.stats > span:not(.small) {
+    grid-column: 1;
 }
 
-.stats b {
+.stats b,
+.odometer b {
     font-size: 1.375rem;
     font-weight: 700;
     color: var(--ink-palette-5, var(--palette-5));
     font-variant-numeric: tabular-nums;
     text-align: right;
-}
-
-.stats .x {
-    font-size: 0.75rem;
-}
-
-.counter .head {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-}
-
-.counter .chips {
-    margin-top: 10px;
-}
-
-.counter .stats {
-    margin-top: 18px;
 }
 
 .btn-icon.fill {
@@ -561,23 +538,13 @@ h2 {
     margin-top: 8px;
 }
 
-/* A section's heading with its ? after it. */
-.item > .h {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    margin-bottom: 14px;
-}
-
 /* The counter's lifetime figure, the screen's anchor; long figures step
    down so every digit fits. */
 .odometer b {
     display: block;
     font-size: 4.25rem;
     line-height: 1;
-    font-weight: 700;
-    font-variant-numeric: tabular-nums;
-    color: var(--ink-palette-5, var(--palette-5));
+    text-align: left;
 }
 
 .odometer.l b {
@@ -593,6 +560,38 @@ h2 {
     margin: 8px 0 22px;
 }
 
+/* Skeletons: each figure and name is a bone the size of its text, the
+   step buttons keep their fill and lose their labels. */
+.skel b,
+.bone {
+    color: transparent;
+    background: linear-gradient(var(--bone), var(--bone)) left center / 100% 0.8em no-repeat;
+}
+
+.heat-bone {
+    height: 114px;
+    background-size: 100% 100%;
+}
+
+/* A heading with its ? after it, then what it heads. */
+.h {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.h + * {
+    margin-top: 14px;
+}
+
+.h + .chips {
+    margin-top: 10px;
+}
+
+:is(.h, .chips, .opts) + .stats {
+    margin-top: 18px;
+}
+
 /* Choice buttons: an even grid of separate squircles, three across. */
 .opts {
     display: grid;
@@ -605,34 +604,12 @@ h2 {
 }
 
 .opt {
-    height: 34px;
+    height: 32px;
     font-size: 0.8125rem;
 }
 
-/* The heatmap's caption: one small muted line, its parts joined by commas. */
-.heat-scroll + .heat-readout {
-    align-items: flex-start;
-    margin: 10px 0 0;
-}
-
-.heat-readout-row {
-    justify-content: flex-start;
-    gap: 0;
-}
-
-.heat-readout-tag {
-    border: 0;
-    padding: 0;
-    background: none;
-    font-size: 0.75rem;
-}
-
-.heat-readout-tag + .heat-readout-tag::before {
-    content: ", ";
-}
-
-.opts + .stats {
-    margin-top: 18px;
+.heat-caption {
+    margin-top: 10px;
 }
 
 .chart-note {
@@ -641,10 +618,6 @@ h2 {
 
 .chart-legend {
     margin-top: 10px;
-}
-
-.goal-chips {
-    margin-bottom: 18px;
 }
 
 .danger-row {
@@ -668,28 +641,12 @@ h2 {
        misc
  ==================== */
 
-
-
-
-
 .text-center {
     text-align: center;
 }
 
 .chip-row-center {
     justify-content: center;
-}
-
-.chip-tags {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: flex-end;
-    gap: 0.3rem;
-}
-
-.chip-tags-center {
-    justify-content: center;
-    margin: 0.1rem 0 1rem;
 }
 
 /* A card arrives when the viewport reaches it: entrance.js marks it pending
@@ -765,10 +722,6 @@ h2 {
     color: var(--logo);
 }
 
-
-
-
-
 /* The typed line and the full line share one grid cell, the full one
    invisible, so the paragraph is its final size before a key is pressed. */
 .typed {
@@ -799,11 +752,11 @@ h2 {
 /* The readable half of a counter card opens it. Only the press state says
    so: a whole-card hover or border would fight the card's own edges, and on
    a phone there is no hover anyway. */
-.card-tap {
+.opens {
     cursor: pointer;
 }
 
-.card-tap:active {
+.opens:active {
     opacity: 0.6;
     transition: opacity 0.06s;
 }
@@ -855,9 +808,7 @@ h2 {
 }
 
 .year-table th {
-    font-size: 0.75rem;
     font-weight: 400;
-    color: var(--ink-text-muted, var(--text-muted));
 }
 
 /* ==================
@@ -879,10 +830,6 @@ h2 {
     padding: 20px;
     gap: 10px;
     border: 0;
-    border-radius: var(--sq);
-    corner-shape: squircle;
-    background: var(--float-fill);
-    box-shadow: var(--float-shadow);
     text-align: left;
     line-height: 1.5;
     font-size: 0.875rem;
@@ -956,7 +903,7 @@ h2 {
     font-weight: 700;
 }
 
-/* Hints (modal hint B): a panel dropped under the header, the width of the
+/* Hints: a panel dropped under the header, the width of the
    screen less 8px a side, no dim. Its Got it is the plain x in the corner. */
 .alert-dialog-overlay:has(+ .alert-dialog .hint-body) {
     background: transparent;
@@ -1526,46 +1473,19 @@ h2 {
    light (or dark) to read. Each takes its tone's ink, which the theme sets
    to read at 4.5:1 on the page, the sink and a tone's tint. */
 .settings-list-title,
-.panel-title,
-.pref-section-label,
-.nav-dropdown-label,
-.nav-icon.active,
-.action-dock-btn.action-dock-on,
-.nav-links > li > a.active,
-.nav-links > li > button.nav-link.active {
+.pref-section-label {
     color: var(--ink-accent-primary, var(--accent-primary));
 }
 
-.panel-eyebrow,
 :where(.label) {
     color: var(--ink-accent-tertiary, var(--accent-tertiary));
-}
-
-.nav-dropdown-item.active,
-a.nav-dropdown-item.active:visited,
-.nav-panel .nav-links .nav-dropdown-item.active {
-    color: var(--ink-accent-secondary, var(--accent-secondary));
 }
 
 .pref-row,
 .pref-note,
 .info-button,
-.input-clear-btn,
-.nav-dropdown-item,
-a.nav-dropdown-item:visited,
-.nav-panel .nav-links .nav-dropdown-item {
+.input-clear-btn {
     color: var(--ink-text-muted, var(--text-muted));
-}
-
-.btn-xs {
-    color: var(--ink-palette-2, var(--palette-2));
-}
-
-.nav-cta,
-.nav-cta:visited,
-.nav-links > li > a.nav-cta,
-.nav-links > li > a.nav-cta:visited {
-    color: var(--ink-palette-5, var(--palette-5));
 }
 
 .message-error,
@@ -1576,14 +1496,6 @@ a.nav-dropdown-item:visited,
 }
 
 @media (hover: hover) {
-    .nav-links > li > a:hover,
-    .nav-links > li > button.nav-link:hover,
-    .nav-panel .nav-links .nav-dropdown-item:hover,
-    .nav-dropdown-trigger:hover,
-    .mode-toggle:hover,
-    .panel-action:hover {
-        color: var(--ink-accent-primary, var(--accent-primary));
-    }
 
     .input-clear-btn:hover {
         color: var(--ink-palette-1, var(--palette-1));
@@ -1615,11 +1527,11 @@ a.nav-dropdown-item:visited,
    without changing how it looks. `:where` keeps a control that sets its own
    position where it is. */
 @media (pointer: coarse) {
-    :where(button, [role="button"], .chip, a.nav-cta, a.panel-action, a.nav-brand) {
+    :where(button, [role="button"], .chip) {
         position: relative;
     }
 
-    :is(button, [role="button"], .chip, a.nav-cta, a.panel-action, a.nav-brand)::after {
+    :is(button, [role="button"], .chip)::after {
         content: "";
         position: absolute;
         top: 50%;
@@ -1670,9 +1582,6 @@ a.nav-dropdown-item:visited,
 .theme-root .toast-container [role="alertdialog"] {
     padding: 10px 8px 10px 14px;
     border: 0;
-    border-radius: var(--sq);
-    corner-shape: squircle;
-    box-shadow: var(--float-shadow);
     line-height: 1.35;
 }
 

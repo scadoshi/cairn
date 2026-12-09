@@ -1,5 +1,5 @@
 //! A choice as separate squircle buttons, the current one lit: the trend and
-//! best pickers on the counter screen and Settings' short pickers.
+//! best pickers on the counter screen.
 
 use dioxus::prelude::*;
 
@@ -14,5 +14,30 @@ pub fn Opt(label: String, on: bool, onclick: EventHandler<()>) -> Element {
             onclick: move |_| onclick.call(()),
             "{label}"
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn render(app: fn() -> Element) -> String {
+        let mut dom = VirtualDom::new(app);
+        dom.rebuild_in_place();
+        dioxus_ssr::render(&dom)
+    }
+
+    #[test]
+    fn the_current_option_is_lit_and_pressed() {
+        let lit = render(|| rsx! { Opt { label: "Day", on: true, onclick: |()| {} } });
+        assert!(
+            lit.contains("opt fill sq on") && lit.contains(r#"aria-pressed="true""#),
+            "{lit}"
+        );
+        let off = render(|| rsx! { Opt { label: "Day", on: false, onclick: |()| {} } });
+        assert!(
+            !off.contains(" on\"") && off.contains(r#"aria-pressed="false""#),
+            "{off}"
+        );
     }
 }

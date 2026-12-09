@@ -40,7 +40,7 @@ impl Stat {
 
     /// The same row with a qualifier after the figure.
     #[must_use]
-    pub fn with(self, extra: String) -> Self {
+    pub fn with_extra(self, extra: String) -> Self {
         Self {
             extra: Some(extra),
             ..self
@@ -48,15 +48,20 @@ impl Stat {
     }
 }
 
-/// The rows, in the order given.
+/// The rows, in the order given. A row with no qualifier lets its figure
+/// take the qualifier's column too.
 #[component]
 pub fn StatRows(rows: Vec<Stat>) -> Element {
     rsx! {
         div { class: "stats",
             for row in rows {
-                span { class: "l", "{row.label}" }
-                b { Num { text: row.value } }
-                span { class: "x", {row.extra.unwrap_or_default()} }
+                span { class: "muted", "{row.label}" }
+                if let Some(extra) = row.extra {
+                    b { Num { text: row.value } }
+                    span { class: "small muted", "{extra}" }
+                } else {
+                    b { class: "alone", Num { text: row.value } }
+                }
             }
         }
     }
@@ -73,7 +78,7 @@ mod tests {
                 StatRows {
                     rows: vec![
                         Stat::new("lifetime", "6,475".into()),
-                        Stat::new("this year", "5,400".into()).with("15.8/day".into()),
+                        Stat::new("this year", "5,400".into()).with_extra("15.8/day".into()),
                     ],
                 }
             }
@@ -85,5 +90,10 @@ mod tests {
             ["lifetime", "6,475", "this year", "5,400", "15.8/day"].map(|word| html.find(word));
         assert!(order.iter().all(Option::is_some), "{html}");
         assert!(order.windows(2).all(|w| w[0] < w[1]), "{html}");
+        assert_eq!(
+            html.matches("small muted").count(),
+            1,
+            "one qualifier: {html}"
+        );
     }
 }
