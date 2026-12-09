@@ -17,15 +17,15 @@ use dioxus::router::Navigator;
 use dioxus_primitives::toast::{Toasts, use_toast};
 use orangui::icons::{self, DockIcon, EditIcon};
 use orangui::{
-    ActionDock, BottomSheet, Decode, DockAction, DockPlace, HintBullet, HintBullets, HintChip,
-    HintDialog, HintKey, HintLine, use_on_resume, use_screen_hint,
+    ActionDock, Decode, DockAction, HintBullet, HintBullets, HintChip, HintDialog, HintKey,
+    HintLine, use_on_resume, use_screen_hint,
 };
 
 use crate::domain::counter::{Counter, CounterId, format};
 use crate::domain::preferences::Logo;
 use crate::inbound::ui::components::celebration::{self, CelebrationHost};
 use crate::inbound::ui::components::counter_form::{
-    CounterForm, CounterFormState, EditSheet, save_form,
+    CounterDrawer, CounterFormState, EditSheet, save_form,
 };
 use crate::inbound::ui::components::counter_list::CounterList;
 use crate::inbound::ui::components::quote_card::QuoteCard;
@@ -332,15 +332,6 @@ fn CreateSheet(open: Signal<bool>, on_created: EventHandler<()>) -> Element {
     };
 
     rsx! {
-        BottomSheet {
-            open,
-            title: "Create counter",
-            closable: true,
-            CounterForm { state: form }
-            // Save as the action dock's checkmark, pinned bottom right.
-            ActionDock { place: DockPlace::Sheet,
-                DockAction { label: "Save", icon: icons::CHECK, onclick: save }
-            }
-        }
+        CounterDrawer { open, title: "Create counter", form, on_save: save }
     }
 }

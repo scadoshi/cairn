@@ -345,6 +345,15 @@ h2 {
     margin: 0;
 }
 
+/* Save on a drawer: the drawer already floats, so the check is a filled
+   square on it with no shadow of its own. */
+.bottom-sheet .sheet-dock .action-dock-btn {
+    width: 44px;
+    height: 44px;
+    background: var(--fill);
+    box-shadow: none;
+}
+
 /* ==================
         menu
  ==================== */
@@ -633,14 +642,6 @@ h2 {
        misc
  ==================== */
 
-.text-center {
-    text-align: center;
-}
-
-.chip-row-center {
-    justify-content: center;
-}
-
 /* A card arrives when the viewport reaches it: entrance.js marks it pending
    until then, and everything animating inside it (chart line, heat cells)
    holds its first frame with it; `reveal-in` lets them all go at once. A card
@@ -729,15 +730,6 @@ h2 {
     transition: opacity 0.06s;
 }
 
-.chip-row {
-    display: flex;
-    flex-direction: row;
-    /* Wrap, never scroll. With a step of 1 every larger size is offered, and
-       a nowrap row runs off the screen edge and takes the page with it. */
-    flex-wrap: wrap;
-    gap: 0.5rem;
-    margin-bottom: 1rem;
-}
 
 /* ==================
         inputs
@@ -1372,6 +1364,61 @@ h2 {
 .font-aile,
 .font-aile :not(.logo, .app-icon-tile pre, .chart-tick, .levelup-word) {
     font-family: "Iosevka Aile", "JetBrains Mono", sans-serif;
+}
+
+/* ==================
+    counter form
+ ==================== */
+
+/* Each label left in the text color over its field: a field to the next
+   label 1rem, a label to its field 0.5rem. */
+.counter-form {
+    display: flex;
+    flex-direction: column;
+}
+
+.counter-form .label {
+    margin: 1rem 0 0.5rem;
+    font-size: inherit;
+    letter-spacing: 0;
+    color: var(--text-primary);
+}
+
+.counter-form > .label:first-child {
+    margin-top: 0;
+}
+
+.counter-form .input {
+    margin-bottom: 0;
+}
+
+.counter-form .opts {
+    margin-top: 8px;
+}
+
+.counter-form .label + .opts {
+    margin-top: 0;
+}
+
+.counter-form .opts + .chips {
+    margin-top: 10px;
+}
+
+.counter-form :is(.form-error, .message-error) {
+    margin: 6px 0 0;
+    padding: 0;
+    font-size: 0.8125rem;
+    text-align: left;
+}
+
+/* Nine steps don't fit one row 8px apart, so they take five columns; the
+   seven goal animations take four. */
+.opts.five {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+.opts.four {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 
 /* ==================

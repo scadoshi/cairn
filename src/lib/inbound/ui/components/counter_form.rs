@@ -1,17 +1,18 @@
-//! The counter form body: name, goal with its unit, and step, plus the edit
-//! sheet that wraps it. Shared by the create sheet on the list, the edit
-//! button on each card, and the counter screen, so the three never drift.
-//! The host owns the signals and does the saving.
+//! The counter form: name, goal with its period, the steps and the goal
+//! animation, in the drawer Create and Edit share. Home's + and every
+//! counter's pencil open it, so the two never drift. The host owns the
+//! signals and does the saving.
 
 use chrono::{Datelike, NaiveDate};
 use dioxus::prelude::*;
 use orangui::{
-    ActionDock, BottomSheet, Chip, DockAction, DockPlace, FieldLabel, HintDialog, HintKey,
-    HintLine, TextInput, icons,
+    ActionDock, BottomSheet, DockAction, DockPlace, FieldLabel, HintBullet, HintBullets,
+    HintDialog, HintKey, SheetFrame, SheetWide, TextInput, icons,
 };
 
 use crate::domain::counter::{CounterId, CounterName, Goal, Step, stats};
 use crate::domain::preferences::Celebration;
+use crate::inbound::ui::components::choice::Opt;
 use crate::inbound::ui::{self, SharedStore, use_prefs, use_store};
 use crate::screens::counter_form::{Fields, FormErrors, GoalUnit, Mode, ValidCounter, Write};
 
@@ -161,7 +162,8 @@ fn use_revalidate_on_edit(state: CounterFormState) {
     });
 }
 
-/// The form body, the deck form's shape: labels over inputs, chips centered.
+/// The form body: each label left over its field, single choices as an even
+/// grid of option buttons, the derived rates under the period.
 #[component]
 pub fn CounterForm(state: CounterFormState) -> Element {
     let CounterFormState {
@@ -174,11 +176,9 @@ pub fn CounterForm(state: CounterFormState) -> Element {
         errors,
     } = state;
     use_revalidate_on_edit(state);
-    let mut hint = use_signal(|| None::<FormHint>);
-    let mut hint_open = use_signal(|| false);
     let days = stats::days_in_year(ui::shown_day().year());
-    // Only what the preview and the big step chips need, so typing the
-    // name does not re-render the form.
+    // Only what the preview and the big steps need, so typing the name does
+    // not re-render the form.
     let shown = Fields {
         amount: amount(),
         unit: unit(),
@@ -191,7 +191,7 @@ pub fn CounterForm(state: CounterFormState) -> Element {
     let field_error = |message: &Option<String>| message.as_deref().map(ui::sentence_case);
 
     rsx! {
-        form { class: "flex-col text-center", onsubmit: move |e| e.prevent_default(),
+        form { class: "counter-form", onsubmit: move |e| e.prevent_default(),
             TextInput {
                 value: name,
                 id: "counter_name",
@@ -199,7 +199,6 @@ pub fn CounterForm(state: CounterFormState) -> Element {
                 placeholder: "Not set",
                 maxlength: CounterName::MAX_LEN,
                 error: field_error(&errors.name),
-                on_info: move |_| { hint.set(Some(FormHint::Name)); hint_open.set(true); },
             }
             // A text field, not type=number: iOS WebKit drops keystrokes when a
             // number input's value is rewritten mid-typing, which a bound value
@@ -213,12 +212,11 @@ pub fn CounterForm(state: CounterFormState) -> Element {
                 inputmode: "numeric",
                 filter: move |typed: String| typed.chars().filter(char::is_ascii_digit).collect::<String>(),
                 error: field_error(&errors.goal),
-                on_info: move |_| { hint.set(Some(FormHint::Goal)); hint_open.set(true); },
             }
-            div { class: "chip-row chip-row-center",
-                Chip { selected: unit() == GoalUnit::Day, onclick: move |_| unit.set(GoalUnit::Day), "Per day" }
-                Chip { selected: unit() == GoalUnit::Week, onclick: move |_| unit.set(GoalUnit::Week), "Per week" }
-                Chip { selected: unit() == GoalUnit::Year, onclick: move |_| unit.set(GoalUnit::Year), "Per year" }
+            div { class: "opts",
+                for (u, label) in [(GoalUnit::Day, "Per day"), (GoalUnit::Week, "Per week"), (GoalUnit::Year, "Per year")] {
+                    Opt { label, on: unit() == u, onclick: move |()| unit.set(u) }
+                }
             }
             if let Some(parts) = preview {
                 div { class: "chips",
@@ -230,120 +228,85 @@ pub fn CounterForm(state: CounterFormState) -> Element {
                     }
                 }
             }
-            FieldLabel {
-                label: "Step",
-                on_info: move |_| { hint.set(Some(FormHint::Step)); hint_open.set(true); },
-            }
-            div { class: "chip-row chip-row-center",
+            FieldLabel { label: "Step" }
+            div { class: "opts five",
                 for n in Step::ALLOWED {
-                    Chip { selected: step() == n, onclick: move |_| step.set(n), "{n}" }
+                    Opt { label: n.to_string(), on: step() == n, onclick: move |()| step.set(n) }
                 }
             }
             if let Some(e) = field_error(&errors.step) {
-                div { class: "message-error", "{e}" }
+                p { class: "form-error", "{e}" }
             }
-            FieldLabel {
-                label: "Big step",
-                on_info: move |_| { hint.set(Some(FormHint::BigStep)); hint_open.set(true); },
-            }
-            div { class: "chip-row chip-row-center",
+            FieldLabel { label: "Big step" }
+            div { class: "opts five",
                 // Zero is "none", and it comes first so the default reads as
                 // the absence of a second button rather than a size.
-                Chip {
-                    selected: big_step() == 0,
-                    onclick: move |_| big_step.set(0),
-                    "None"
-                }
+                Opt { label: "None", on: big_step() == 0, onclick: move |()| big_step.set(0) }
                 for n in big_steps {
-                    Chip { selected: big_step() == n, onclick: move |_| big_step.set(n), "{n}" }
+                    Opt { label: n.to_string(), on: big_step() == n, onclick: move |()| big_step.set(n) }
                 }
             }
             if let Some(e) = field_error(&errors.big_step) {
-                div { class: "message-error", "{e}" }
+                p { class: "form-error", "{e}" }
             }
-            FieldLabel {
-                label: "Goal animation",
-                on_info: move |_| { hint.set(Some(FormHint::Celebration)); hint_open.set(true); },
-            }
-            div { class: "chip-row chip-row-center",
+            FieldLabel { label: "Goal animation" }
+            div { class: "opts four",
                 // Default first: most counters should follow the app-wide
                 // setting rather than each carrying its own opinion.
-                Chip {
-                    selected: celebration().is_none(),
-                    onclick: move |_| celebration.set(None),
-                    "Default"
-                }
+                Opt { label: "Default", on: celebration().is_none(), onclick: move |()| celebration.set(None) }
                 for c in Celebration::ALL {
-                    Chip {
-                        selected: celebration() == Some(c),
-                        onclick: move |_| celebration.set(Some(c)),
-                        "{c.label()}"
-                    }
+                    Opt { label: c.label(), on: celebration() == Some(c), onclick: move |()| celebration.set(Some(c)) }
                 }
             }
             if let Some(e) = field_error(&errors.form) {
                 p { class: "form-error", "{e}" }
             }
         }
-        FormHintDialog { open: hint_open, which: hint() }
     }
 }
 
-/// Which field's hint is showing.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum FormHint {
-    Name,
-    Goal,
-    Step,
-    BigStep,
-    Celebration,
-}
-
-/// One dialog for the whole form, its content picked by `which`. The same
-/// shape Config uses: a "?" per field beats one dialog trying to explain
-/// every field at once.
+/// What the drawer's ? says: one line per field.
 #[component]
-fn FormHintDialog(open: Signal<bool>, which: Option<FormHint>) -> Element {
-    let Some(which) = which else {
-        return rsx! {};
-    };
-    match which {
-        FormHint::Name => rsx! {
-            HintDialog { open, title: "Name",
-                HintLine { "Names the counter and its CSV export" }
+fn FormHint(open: Signal<bool>) -> Element {
+    rsx! {
+        HintDialog { open, title: "Counter",
+            HintBullets {
+                HintBullet { HintKey { "Name" } " names the counter and its CSV export" }
+                HintBullet { HintKey { "Goal" } " is optional. Any period becomes what today has to clear, and changing it leaves logged days alone" }
+                HintBullet { HintKey { "Step" } " is how much one tap adds, and minus takes off" }
+                HintBullet { HintKey { "Big step" } " adds a second, larger pair of buttons" }
+                HintBullet { HintKey { "Default" } " plays the goal animation set in Settings" }
             }
-        },
-        FormHint::Goal => rsx! {
-            HintDialog { open, title: "Goal",
-                HintLine { "Optional. Any unit becomes what today has to clear" }
-                HintLine { "Changing it leaves logged days alone" }
-            }
-        },
-        FormHint::Step => rsx! {
-            HintDialog { open, title: "Step",
-                HintLine { "How much one tap adds, and minus takes off" }
-            }
-        },
-        FormHint::BigStep => rsx! {
-            HintDialog { open, title: "Big step",
-                HintLine { "An optional second pair of buttons, outside the first" }
-                HintLine { "Has to be larger than the step" }
-            }
-        },
-        FormHint::Celebration => rsx! {
-            HintDialog { open, title: "Goal animation",
-                HintLine { "What plays when this counter finishes its day" }
-                HintLine { HintKey { "Default" } " follows the animation set in Settings" }
-            }
-        },
+        }
     }
 }
 
-/// Name, goal, and step in a sheet, the same form the create sheet uses.
-///
-/// Lives here rather than on either screen because both reach it: the card
-/// on the list and the counter screen itself, so editing works wherever you
-/// happen to be looking at a counter.
+/// The drawer Create and Edit share: `form` under `title`, its hint behind
+/// the header's ?, and Save as the check at its foot, calling `on_save`.
+#[component]
+pub fn CounterDrawer(
+    open: Signal<bool>,
+    title: &'static str,
+    form: CounterFormState,
+    on_save: EventHandler<()>,
+) -> Element {
+    let hint = use_signal(|| false);
+    rsx! {
+        SheetFrame { wide: SheetWide::Drawer,
+            BottomSheet { open, title, hint: Some(hint), closable: true,
+                CounterForm { state: form }
+                ActionDock { place: DockPlace::Sheet,
+                    DockAction { label: "Save", icon: icons::CHECK, onclick: move |()| on_save.call(()) }
+                }
+            }
+        }
+        FormHint { open: hint }
+    }
+}
+
+/// The drawer over an existing counter, loaded with its values each time it
+/// opens. Here rather than on either screen because both reach it: the card
+/// on the list and the counter screen itself.
 #[component]
 pub fn EditSheet(
     open: Signal<bool>,
@@ -382,16 +345,7 @@ pub fn EditSheet(
     };
 
     rsx! {
-        BottomSheet {
-            open,
-            title: "Edit counter",
-            closable: true,
-            CounterForm { state: form }
-            // Save as the action dock's checkmark, pinned bottom right.
-            ActionDock { place: DockPlace::Sheet,
-                DockAction { label: "Save", icon: icons::CHECK, onclick: save }
-            }
-        }
+        CounterDrawer { open, title: "Edit counter", form, on_save: save }
     }
 }
 
@@ -415,6 +369,35 @@ mod tests {
             assert!(errors.goal.is_none(), "{errors:?}");
             assert!(errors.step.is_none(), "{errors:?}");
         });
+    }
+
+    #[test]
+    fn the_drawer_lays_out_each_choice_as_a_grid_with_the_defaults_lit() {
+        fn app() -> Element {
+            let open = use_signal(|| true);
+            let form = use_hook(CounterFormState::default);
+            rsx! { CounterDrawer { open, title: "Create counter", form, on_save: |()| {} } }
+        }
+        let mut dom = VirtualDom::new(app);
+        dom.rebuild_in_place();
+        let html = dioxus_ssr::render(&dom);
+        assert!(
+            html.contains("sheet-form-drawer"),
+            "a drawer, not a bottom sheet: {html}"
+        );
+        assert_eq!(
+            html.matches(r#"class="opts five""#).count(),
+            2,
+            "Step and Big step: {html}"
+        );
+        assert_eq!(html.matches(r#"class="opts four""#).count(), 1, "{html}");
+        let lit: Vec<&str> = html
+            .split(r#"aria-pressed="true">"#)
+            .skip(1)
+            .filter_map(|rest| rest.split('<').next())
+            .collect();
+        assert_eq!(lit, ["Per day", "1", "None", "Default"], "{html}");
+        assert!(html.contains(r#"aria-label="Save""#), "{html}");
     }
 
     thread_local! {
