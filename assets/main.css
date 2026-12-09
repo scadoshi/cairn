@@ -56,8 +56,7 @@ input {
  ==================== */
 
 /* Shape and depth tokens. Every surface you act on is a 14px squircle;
-   only floating things (header once content runs under it, the dock,
-   drawers, toasts) take the raised fill and the three-layer shadow. */
+   only floating things (the dock, drawers, toasts) take the raised fill and the three-layer shadow. */
 .theme-root {
     --sq: 14px;
     --fill: color-mix(in srgb, var(--text-primary) 12%, transparent);
@@ -87,7 +86,6 @@ input {
 
 /* What floats over the page: the raised fill and the kit's three-layer
    shadow. */
-.bar.floating,
 .action-dock-btn,
 .sheet-form-drawer > .bottom-sheet {
     background: var(--bg-raised);
@@ -153,21 +151,23 @@ input {
         header
  ==================== */
 
-/* On the page color at rest; once content runs under it, header_float.js
-   marks it floating and it takes the raised fill and shadow. */
+/* On the page color, from the screen's top edge: it pads the status bar's
+   inset in the strip's color, and the kit's HEADER_HIDE_JS slides the bar
+   up into that strip as the content scrolls down, its contents fading into
+   the page color, and back on a scroll up. */
 .bar {
     position: absolute;
-    top: env(safe-area-inset-top, 0px);
+    top: 0;
     left: 0;
     right: 0;
     z-index: 101;
-    height: var(--app-nav-h);
-    padding: 0 12px;
+    box-sizing: border-box;
+    height: calc(var(--app-nav-h) + env(safe-area-inset-top, 0px));
+    padding: env(safe-area-inset-top, 0px) 12px 0;
     display: flex;
     align-items: center;
     gap: 8px;
     background: var(--bg-primary);
-    transition: background-color 0.2s ease, box-shadow 0.2s ease;
 }
 
 .bar h1 {
@@ -1410,20 +1410,12 @@ h2 {
 /* The kit draws these texts in a bare tone, which some themes set too
    light (or dark) to read. Each takes its tone's ink, which the theme sets
    to read at 4.5:1 on the page, the sink and a tone's tint. */
-.info-button:not(.hint-lit),
-.input-clear-btn {
+.info-button:not(.hint-lit) {
     color: var(--ink-text-muted, var(--text-muted));
 }
 
 .message-error {
     color: var(--ink-color-error, var(--color-error));
-}
-
-@media (hover: hover) {
-
-    .input-clear-btn:hover {
-        color: var(--ink-palette-1, var(--palette-1));
-    }
 }
 
 /* ==================

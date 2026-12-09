@@ -1,7 +1,7 @@
 //! The screen header: a back square on every screen but Home, the screen's
 //! title with its `?` after it, and the menu square at the right, which
-//! opens the [main menu](super::menu) drawer. `header_float.js` marks the
-//! bar floating once the content scrolls under it.
+//! opens the [main menu](super::menu) drawer. The kit's `HEADER_HIDE_JS`
+//! slides the bar away as the content scrolls down and back on a scroll up.
 
 use dioxus::prelude::*;
 use orangui::icons::DockIcon;
@@ -32,7 +32,7 @@ pub fn ScreenHeader(
     }));
 
     rsx! {
-        header { class: "bar",
+        header { class: "bar header-hides",
             if let Some(back) = back {
                 button {
                     class: "nav-sq fill sq",

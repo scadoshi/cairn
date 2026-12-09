@@ -6,11 +6,7 @@ mod common;
 use common::{rules, value};
 
 /// What floats over the page.
-const FLOATING: [&str; 3] = [
-    ".bar.floating",
-    ".action-dock-btn",
-    ".sheet-form-drawer > .bottom-sheet",
-];
+const FLOATING: [&str; 2] = [".action-dock-btn", ".sheet-form-drawer > .bottom-sheet"];
 
 #[test]
 fn one_rule_floats_every_floating_surface() {

@@ -29,9 +29,6 @@ pub const APP_VERSION: &str = env!("CARGO_PKG_VERSION");
 
 const MAIN_CSS: Asset = asset!("/assets/main.css");
 const ENTRANCE_JS: Asset = asset!("/assets/entrance.js");
-/// Floats the header once content scrolls under it. Inline, so it runs
-/// before the first scroll.
-const HEADER_FLOAT_JS: &str = include_str!("../../../../assets/header_float.js");
 const FONT_JBM_400: Asset = asset!("/assets/fonts/jetbrains-mono-400.woff2");
 const FONT_JBM_700: Asset = asset!("/assets/fonts/jetbrains-mono-700.woff2");
 const FONT_AILE_400: Asset = asset!("/assets/fonts/iosevka-aile-400.woff2");
@@ -350,7 +347,8 @@ pub fn App() -> Element {
         // Reveals cards and rolls their figures from inside the page, where it
         // keeps running while the page scrolls.
         document::Script { src: ENTRANCE_JS, defer: true }
-        document::Script { {HEADER_FLOAT_JS} }
+        // Slides the header away as the content scrolls down and back on a scroll up.
+        document::Script { {orangui::HEADER_HIDE_JS} }
         // Lifts the action docks over the keyboard.
         document::Script { {orangui::KEYBOARD_INSET_JS} }
         // Drives the edge fades on sideways scrollers where CSS scroll
