@@ -12,7 +12,6 @@ use crate::domain::counter::models::{DayCount, Goal};
 use crate::domain::counter::stats;
 use crate::domain::preferences::{self, Celebration};
 use crate::screens::saying::Saying;
-use crate::screens::tally::Tally;
 use crate::screens::toast::Toast;
 
 /// A tap on one counter, with the counter as the store has it at the tap.
@@ -46,7 +45,7 @@ pub enum Plan {
 /// What a tap the store applied shows.
 #[derive(Debug, Clone)]
 pub enum Outcome {
-    /// No celebration: the tap leaves only its note (see [`Tap::tally`]).
+    /// No celebration: the tap shows in its counter's figures alone.
     Quiet,
     /// A celebration, which the client plays and toasts the line of.
     Celebrate {
@@ -66,12 +65,6 @@ struct Crossing {
 }
 
 impl Tap<'_> {
-    /// The note an `applied` tap leaves: the counter and the change. `None`
-    /// when it changed nothing.
-    pub fn tally(&self, applied: i64) -> Option<Tally> {
-        Tally::new(self.name, applied)
-    }
-
     /// The day's count before the tap.
     pub fn today(&self) -> u32 {
         self.entries

@@ -1,11 +1,10 @@
-//! The two dialogs behind the menu's footer: the "!", zwiper's support
-//! button, with a note from the developer and a link to scottyfermo.com, and
-//! the "i" with the app's version and a link to its changelog. Links open in
-//! the in-app browser.
+//! The two hints behind the menu's icon row: the "!", with a note from the
+//! developer and a link to scottyfermo.com, and the "i" with the app's
+//! version and a link to its changelog. Links open in the in-app browser.
 
 use dioxus::prelude::*;
 use orangui::icons::{DockIcon, INFO};
-use orangui::{AlertDialog, DialogAction, HintLine};
+use orangui::{DialogAction, HintDialog, HintLine};
 
 use crate::inbound::ui::APP_VERSION;
 use crate::inbound::ui::components::icons::BANG;
@@ -21,19 +20,11 @@ pub fn AboutButton() -> Element {
     let mut open = use_signal(|| false);
 
     rsx! {
-        AlertDialog {
+        HintDialog {
             open,
             title: "Hello!",
-            actions: vec![
-                DialogAction::Dismiss("Got it".into()),
-                DialogAction::Link {
-                    label: "scottyfermo.com \u{2197}".into(),
-                    href: SITE_URL.into(),
-                },
-            ],
-            div { class: "hint-body",
-                HintLine { "I made Cairn as a personal tool. My other projects are at the link below." }
-            }
+            actions: vec![DialogAction::Link { label: "scottyfermo.com".into(), href: SITE_URL.into() }],
+            HintLine { "I made Cairn as a personal tool. My other projects are on my site." }
         }
         button {
             class: "nav-sq fill sq",
@@ -52,19 +43,11 @@ pub fn VersionButton() -> Element {
     let mut open = use_signal(|| false);
 
     rsx! {
-        AlertDialog {
+        HintDialog {
             open,
             title: "About",
-            actions: vec![
-                DialogAction::Dismiss("Got it".into()),
-                DialogAction::Link {
-                    label: "Changelog \u{2197}".into(),
-                    href: CHANGELOG_URL.into(),
-                },
-            ],
-            div { class: "hint-body",
-                HintLine { "Version {APP_VERSION}" }
-            }
+            actions: vec![DialogAction::Link { label: "Changelog".into(), href: CHANGELOG_URL.into() }],
+            HintLine { "Version {APP_VERSION}" }
         }
         button {
             class: "nav-sq fill sq",

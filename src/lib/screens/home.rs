@@ -13,7 +13,6 @@ use crate::domain::counter::models::{Counter, CounterId, DayCount};
 use crate::domain::counter::stats::{self, Across, CounterDays};
 use crate::domain::preferences::{Celebration, CounterOrder, Preferences};
 use crate::screens::saying::Saying;
-use crate::screens::tally::Tally;
 use crate::screens::tap::{Outcome, Plan, Tap};
 use crate::screens::toast::Toast;
 
@@ -125,9 +124,6 @@ pub enum Effect {
     },
     /// Raise a toast.
     Toast(Toast),
-    /// Note a plain tap, folding a run of taps on one counter into one
-    /// toast.
-    Tally(Tally),
     /// Play a celebration and toast its line.
     Celebrate {
         /// The animation.
@@ -224,21 +220,16 @@ impl State {
             if let Some(row) = after.get_mut(index) {
                 row.add(pending.day, pending.applied);
             }
-            let outcome = tap.outcome(pending.applied, || {
+            tap.outcome(pending.applied, || {
                 all_met(&after, pending.day, &pending.prefs)
-            });
-            (outcome, tap.tally(pending.applied))
+            })
         });
         if let Some(row) = self.rows.get_mut(index) {
             row.add(pending.day, pending.applied);
         }
         let mut effects = Vec::new();
-        match said {
-            Some((Outcome::Celebrate { how, saying }, _)) => {
-                effects.push(Effect::Celebrate { how, saying });
-            }
-            Some((Outcome::Quiet, Some(tally))) => effects.push(Effect::Tally(tally)),
-            Some((Outcome::Quiet, None)) | None => {}
+        if let Some(Outcome::Celebrate { how, saying }) = said {
+            effects.push(Effect::Celebrate { how, saying });
         }
         effects.push(Effect::LoadCounters);
         effects
@@ -495,7 +486,7 @@ mod tests {
         tap(&mut state, 1, 1);
         let effects = state.update(Action::Adjusted(Ok(())));
         assert!(
-            matches!(&effects[..], [Effect::Tally(t), Effect::LoadCounters] if t.text() == "Pushups +1"),
+            matches!(&effects[..], [Effect::LoadCounters]),
             "{effects:?}"
         );
     }

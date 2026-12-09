@@ -869,6 +869,181 @@ h2 {
 }
 
 /* ==================
+        dialogs
+ ==================== */
+
+/* One dialog shape: a floating squircle, title left in bold, text left, no
+   rules. */
+.alert-dialog {
+    --dialog-pad-x: 20px;
+    padding: 20px;
+    gap: 10px;
+    border: 0;
+    border-radius: var(--sq);
+    corner-shape: squircle;
+    background: var(--float-fill);
+    box-shadow: var(--float-shadow);
+    text-align: left;
+    line-height: 1.5;
+    font-size: 0.875rem;
+}
+
+.alert-dialog-title {
+    font-size: 1.125rem;
+    font-weight: 700;
+    letter-spacing: 0;
+    color: var(--text-primary);
+}
+
+.alert-dialog-rule {
+    display: none;
+}
+
+.alert-dialog-description {
+    margin: 0;
+    padding: 0;
+    font-size: inherit;
+    opacity: 1;
+    color: var(--text-primary);
+}
+
+/* Confirms: centered over backdrop B, Cancel in the gray fill then the
+   confirm, equal parts across a phone. */
+.alert-dialog-overlay {
+    background: color-mix(in srgb, var(--bg-primary) 45%, transparent);
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
+}
+
+.alert-dialog:not(:has(.hint-body)) {
+    width: calc(100% - 48px);
+    max-width: 24rem;
+}
+
+.alert-dialog-actions {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    gap: 8px;
+    margin-top: 10px;
+}
+
+.alert-dialog :is(.alert-dialog-cancel, .alert-dialog-action, .alert-dialog-action-danger) {
+    --sq: 14px;
+    height: 44px;
+    padding: 0 12px;
+    border: 0;
+    border-radius: var(--sq);
+    corner-shape: squircle;
+    box-shadow: none;
+    background: var(--fill);
+    color: var(--text-primary);
+    font-size: 0.875rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.alert-dialog .alert-dialog-action {
+    background: var(--ink-palette-5, var(--palette-5));
+    color: var(--bg-primary);
+    font-weight: 700;
+}
+
+.alert-dialog .alert-dialog-action-danger {
+    background: var(--color-error);
+    color: var(--bg-primary);
+    font-weight: 700;
+}
+
+/* Hints (modal hint B): a panel dropped under the header, the width of the
+   screen less 8px a side, no dim. Its Got it is the plain x in the corner. */
+.alert-dialog-overlay:has(+ .alert-dialog .hint-body) {
+    background: transparent;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+}
+
+.alert-dialog:has(.hint-body) {
+    top: calc(env(safe-area-inset-top, 0px) + 66px);
+    left: 8px;
+    right: 8px;
+    width: auto;
+    max-width: 32rem;
+    transform: none;
+    padding: 18px 18px 20px;
+    line-height: 1.55;
+}
+
+.alert-dialog:has(.hint-body) .alert-dialog-title {
+    padding-right: 40px;
+}
+
+.alert-dialog:has(.hint-body) .alert-dialog-actions {
+    display: flex;
+    justify-content: flex-start;
+    margin-top: 6px;
+}
+
+.alert-dialog:has(.hint-body) .alert-dialog-actions:not(:has(a)) {
+    margin: 0;
+}
+
+.alert-dialog:has(.hint-body) button.alert-dialog-cancel {
+    position: absolute;
+    top: 14px;
+    right: 12px;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    font-size: 0;
+    background: transparent;
+}
+
+.alert-dialog:has(.hint-body) button.alert-dialog-cancel::before {
+    content: "";
+    width: 20px;
+    height: 20px;
+    background: currentColor;
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round'%3E%3Cpath d='M6 6l12 12M18 6L6 18'/%3E%3C/svg%3E") center / contain no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round'%3E%3Cpath d='M6 6l12 12M18 6L6 18'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+/* A link out: the gray button with the round-cap arrow after its words. */
+.alert-dialog a.alert-dialog-cancel {
+    height: 36px;
+    gap: 8px;
+    padding: 0 14px;
+}
+
+.alert-dialog a.alert-dialog-cancel::after {
+    content: "";
+    width: 14px;
+    height: 14px;
+    background: currentColor;
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 17L17 7M9 7h8v8'/%3E%3C/svg%3E") center / contain no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 17L17 7M9 7h8v8'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+/* A key named in a hint: a small gray squircle. */
+.hint-key {
+    --sq: 12px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 24px;
+    height: 24px;
+    padding: 0 7px;
+    vertical-align: middle;
+    font-size: 0.75rem;
+    border: 0;
+    border-radius: var(--sq);
+    corner-shape: squircle;
+    background: var(--fill);
+    color: var(--text-primary);
+}
+
+/* ==================
         hints
  ==================== */
 
@@ -898,18 +1073,6 @@ h2 {
 .hint-bullets {
     font-size: 0.9rem;
     line-height: 1.5;
-}
-
-/* Tokens inside hint prose carry more weight than the sentence around
-   them, so the eye lands on the thing being named. */
-.hint-key {
-    font-weight: 700;
-}
-
-/* A key inside a pref-note takes the note's size, so the icon squircle
-   sits level with the sentence it ends. */
-.pref-note > .hint-key {
-    font-size: inherit;
 }
 
 .line-chart {
@@ -1373,11 +1536,8 @@ h2 {
     color: var(--ink-accent-primary, var(--accent-primary));
 }
 
-.sheet-title,
 .panel-eyebrow,
-.hint-key,
-:where(.label),
-:where(.alert-dialog-title) {
+:where(.label) {
     color: var(--ink-accent-tertiary, var(--accent-tertiary));
 }
 

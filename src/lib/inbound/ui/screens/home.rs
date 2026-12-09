@@ -92,10 +92,6 @@ impl Driver {
                 ui::raise(self.toasts, &toast);
                 None
             }
-            Effect::Tally(tally) => {
-                ui::note(self.toasts, tally);
-                None
-            }
             Effect::Celebrate { how, saying } => {
                 if let Some(toast) =
                     celebration::play(self.host, Outcome::Celebrate { how, saying })
@@ -310,7 +306,6 @@ fn CreateSheet(open: Signal<bool>, on_created: EventHandler<()>) -> Element {
     let mut open = open;
     let store = use_store();
     let prefs = use_prefs();
-    let toast = use_toast();
     let mut form = use_hook(CounterFormState::default);
 
     // Every open starts blank.
@@ -322,7 +317,7 @@ fn CreateSheet(open: Signal<bool>, on_created: EventHandler<()>) -> Element {
 
     let save = move |()| {
         let today = ui::today(&prefs.peek());
-        if save_form(&mut form, Mode::Create, &store, toast, today) {
+        if save_form(&mut form, Mode::Create, &store, today) {
             on_created.call(());
             open.set(false);
         }

@@ -1,8 +1,13 @@
 //! Status colors mean an outcome. Decoration draws from the palette slots. Every
 //! status reference in the stylesheet must be one of these selectors: an
-//! error line, and the Danger zone's red Delete.
+//! error line, and the red buttons that delete: the Danger zone's and a
+//! confirm dialog's.
 
-const ALLOWED: [&str; 2] = [".form-error", ".danger-btn"];
+const ALLOWED: [&str; 3] = [
+    ".form-error",
+    ".danger-btn",
+    ".alert-dialog .alert-dialog-action-danger",
+];
 
 #[test]
 fn status_colors_only_where_they_mean_something() {

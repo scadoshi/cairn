@@ -5,7 +5,6 @@
 
 use chrono::{Datelike, NaiveDate};
 use dioxus::prelude::*;
-use dioxus_primitives::toast::{Toasts, use_toast};
 use orangui::{
     ActionDock, BottomSheet, Chip, DockAction, DockPlace, FieldLabel, HintDialog, HintKey,
     HintLine, TextInput, icons,
@@ -14,10 +13,7 @@ use orangui::{
 use crate::domain::counter::{CounterId, CounterName, Goal, Step, stats};
 use crate::domain::preferences::Celebration;
 use crate::inbound::ui::{self, SharedStore, use_prefs, use_store};
-use crate::screens::counter_form::{
-    Fields, FormErrors, GoalUnit, Mode, ValidCounter, Write, saved,
-};
-use crate::screens::toast::Toast;
+use crate::screens::counter_form::{Fields, FormErrors, GoalUnit, Mode, ValidCounter, Write};
 
 /// The form's state, owned by the host sheet.
 #[derive(Clone, Copy, PartialEq)]
@@ -118,21 +114,19 @@ impl CounterFormState {
     }
 }
 
-/// Saves the form in `mode`: checks it and writes it, and on success
-/// toasts "Saved {name}" and tells the app the store changed. Returns
+/// Saves the form in `mode`: checks it and writes it, and on success tells
+/// the app the store changed, which draws the change in place. Returns
 /// whether it saved; a failed write leaves its message at the bottom of the
 /// form. A new counter starts on `today`.
 pub fn save_form(
     form: &mut CounterFormState,
     mode: Mode,
     store: &SharedStore,
-    toasts: Toasts,
     today: NaiveDate,
 ) -> bool {
     let Some(valid) = form.validate() else {
         return false;
     };
-    let name = valid.name.clone();
     let written = match mode.write(valid) {
         Write::Create(v) => store
             .create_counter(&v.name, v.goal, v.step, v.big_step, v.celebration, today)
@@ -143,7 +137,6 @@ pub fn save_form(
     };
     match written {
         Ok(()) => {
-            ui::raise(toasts, &Toast::success(saved(&name)));
             ui::bump_store_version();
             true
         }
@@ -364,7 +357,6 @@ pub fn EditSheet(
 ) -> Element {
     let mut open = open;
     let store = use_store();
-    let toast = use_toast();
     let mut form = use_hook(CounterFormState::default);
 
     let seed_name = current_name;
@@ -383,7 +375,7 @@ pub fn EditSheet(
     let prefs = use_prefs();
     let save = move |()| {
         let today = ui::today(&prefs.peek());
-        if save_form(&mut form, Mode::Edit(id), &store, toast, today) {
+        if save_form(&mut form, Mode::Edit(id), &store, today) {
             on_saved.call(());
             open.set(false);
         }

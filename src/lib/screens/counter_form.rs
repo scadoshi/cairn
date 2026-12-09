@@ -12,11 +12,6 @@ use crate::domain::preferences::Celebration;
 /// The goal field's message for anything but a whole number of at least 1.
 pub const GOAL_NOT_A_NUMBER: &str = "goal must be a whole number of at least 1";
 
-/// The toast after a save.
-pub fn saved(name: &CounterName) -> String {
-    format!("Saved {name}")
-}
-
 /// Which period a typed goal amount is for.
 #[expect(missing_docs, reason = "Day, Week and Year say what they are")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -275,10 +270,6 @@ mod tests {
 
     #[test]
     fn the_copy_matches_the_app() {
-        assert_eq!(
-            saved(&CounterName::new("Pushups").unwrap()),
-            "Saved Pushups"
-        );
         assert_eq!(
             GOAL_NOT_A_NUMBER,
             "goal must be a whole number of at least 1"
