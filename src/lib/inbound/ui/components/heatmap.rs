@@ -10,8 +10,8 @@ use orangui::{HeatCell, Heatmap as YearHeat};
 use crate::domain::counter::{DayCount, format, heat};
 use crate::inbound::ui::{self, use_date_format, use_prefs};
 
-/// How many weeks the grid shows.
-const WEEKS: usize = 52;
+/// How many weeks the grid shows, and its ghost while it loads.
+pub const WEEKS: usize = 52;
 /// A day at or past this many times the median logged day is a peak, and at
 /// most this many of them, the biggest.
 const PEAK_RATIO: u32 = 4;

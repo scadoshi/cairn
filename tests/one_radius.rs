@@ -1,18 +1,17 @@
 //! One radius: every surface you act on is the 14px squircle, `var(--sq)`. Small things redefine
 //! `--sq` to half their height so the corner never passes the middle. The icon tile and the
-//! celebration bits keep their own shapes.
+//! confetti, sparks and popper bits keep their own shapes; the Pulse ring takes the squircle.
 
 mod common;
 
 use common::{rules, value};
 
 /// Rules whose shape is no surface, each keeping its own radius.
-const OUT_OF_SCOPE: [&str; 5] = [
+const OUT_OF_SCOPE: [&str; 4] = [
     ".app-icon-tile",
     ".levelup-spark",
     ".confetti-piece",
     ".popper-bit",
-    ".pulse-ring",
 ];
 
 #[test]

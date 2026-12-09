@@ -564,11 +564,6 @@ h2 {
     margin: 8px 0 22px;
 }
 
-/* The heatmap's place while it loads. */
-.heat-bone {
-    height: 114px;
-}
-
 /* A heading with its ? after it, then what it heads. */
 .h {
     display: flex;
@@ -1054,9 +1049,9 @@ h2 {
 /* The quiet one: the screen edge lights up and lets go. */
 .celebrate-pulse {
     position: fixed;
-    /* Held off the edge and rounded hard, so the glow sits inside the
-       phone's own corner radius instead of being sliced by it. */
-    inset: 0.45rem;
+    /* Held far enough off the edge that its 14px corner sits inside the
+       phone's own rounded corner instead of being sliced by it. */
+    inset: 1rem;
     z-index: 202;
     pointer-events: none;
 }
@@ -1069,7 +1064,7 @@ h2 {
     position: absolute;
     inset: 0;
     border: 0.35rem solid var(--tint);
-    border-radius: 2.6rem;
+    border-radius: var(--sq);
     opacity: 0;
     animation: pulse-ring 700ms ease-out forwards;
 }
@@ -1237,6 +1232,66 @@ h2 {
 .font-aile,
 .font-aile :not(.logo, .app-icon-tile pre, .chart-tick, .levelup-word) {
     font-family: "Iosevka Aile", "JetBrains Mono", sans-serif;
+}
+
+/* ==================
+       charts
+ ==================== */
+
+.line-chart {
+    display: block;
+    width: 100%;
+    height: 9rem;
+    overflow: visible;
+}
+
+.chart-axis {
+    stroke: var(--border-primary);
+    stroke-width: 1;
+}
+
+.chart-axis-faint {
+    stroke: var(--border-muted);
+    stroke-dasharray: 2 3;
+}
+
+.chart-tick {
+    fill: var(--text-muted);
+    font-family: "JetBrains Mono", monospace;
+    font-size: 8px;
+}
+
+/* The kit's .chart-line draws the line; cairn's is finer. */
+.chart-line {
+    stroke-width: 1.6;
+}
+
+.chart-overlay {
+    color: var(--palette-4);
+    stroke-width: 2.2;
+    animation-duration: 1.3s;
+    animation-delay: 0.15s;
+}
+
+/* The average and the spread around it, drawn behind the data. Muted on
+   purpose: they are background for the line, not a second line. */
+.chart-band {
+    fill: var(--text-muted);
+    opacity: 0.1;
+}
+
+.chart-mean {
+    stroke: var(--text-muted);
+    stroke-width: 1;
+    stroke-dasharray: 1 4;
+    opacity: 0.7;
+}
+
+.chart-trend {
+    stroke: var(--palette-2);
+    stroke-width: 1.4;
+    stroke-dasharray: 5 4;
+    opacity: 0.9;
 }
 
 /* ==================

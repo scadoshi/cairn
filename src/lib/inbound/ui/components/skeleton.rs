@@ -5,7 +5,9 @@
 //! headings) stay, since they say nothing that has not loaded.
 
 use dioxus::prelude::*;
-use orangui::{GhostText, Skeleton, SkeletonBar};
+use orangui::{GhostText, HeatGhost, Skeleton};
+
+use crate::inbound::ui::components::heatmap::WEEKS;
 
 /// A figure's ghost, as wide as a four-digit one with its comma.
 const FIGURE: u16 = 5;
@@ -63,7 +65,7 @@ pub fn CounterScreenSkeleton() -> Element {
             }
             Skeleton { label: "Loading every day", class: "item",
                 div { class: "h", h2 { "Every day" } }
-                SkeletonBar { class: "heat-bone" }
+                HeatGhost { columns: WEEKS }
             }
         }
     }
@@ -101,7 +103,10 @@ mod tests {
     #[test]
     fn the_counter_screen_skeleton_holds_the_heatmap_s_place() {
         let html = render(|| rsx! { CounterScreenSkeleton {} });
-        assert!(html.contains("skeleton-bar heat-bone"), "{html}");
+        assert!(
+            html.contains("heat-plot"),
+            "the grid's own empty shape: {html}"
+        );
         assert_eq!(html.matches(r#"role="status""#).count(), 2, "{html}");
     }
 }
