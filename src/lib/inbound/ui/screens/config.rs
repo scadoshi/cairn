@@ -29,7 +29,7 @@ use crate::screens::config::{
     Action, CONFLICT_BODY, Effect, PendingImport, State, Step, Topic, conflict_names,
     conflict_title, rest_label, rollover_label,
 };
-use crate::screens::draft::{ANIMATION_UNCHANGED, Draft, MARK_UNCHANGED, REST_DAYS_UNCHANGED};
+use crate::screens::draft::Draft;
 
 /// The config screen.
 #[component]
@@ -436,8 +436,7 @@ fn export_csv(store: &(impl CounterStore + ?Sized)) -> Result<(usize, PathBuf), 
 #[component]
 fn MarkSheet(mut open: Signal<bool>, hint: Signal<bool>) -> Element {
     let mut prefs = use_prefs();
-    let toast = use_toast();
-    let mut model = use_signal(|| Draft::new(prefs.peek().logo, MARK_UNCHANGED));
+    let mut model = use_signal(|| Draft::new(prefs.peek().logo));
 
     use_effect(move || {
         if open() {
@@ -446,10 +445,6 @@ fn MarkSheet(mut open: Signal<bool>, hint: Signal<bool>) -> Element {
     });
 
     let discard = use_callback(move |()| {
-        let said = model.peek().back();
-        if let Some(said) = said {
-            ui::raise(toast, &said);
-        }
         open.set(false);
     });
 
@@ -503,7 +498,7 @@ fn CelebrationSheet(mut open: Signal<bool>, hint: Signal<bool>) -> Element {
     let mut prefs = use_prefs();
     let toast = use_toast();
     let host = use_context::<CelebrationHost>();
-    let mut model = use_signal(|| Draft::new(prefs.peek().celebration, ANIMATION_UNCHANGED));
+    let mut model = use_signal(|| Draft::new(prefs.peek().celebration));
 
     // Every open starts from what is actually set, including one that
     // follows a Back.
@@ -513,12 +508,7 @@ fn CelebrationSheet(mut open: Signal<bool>, hint: Signal<bool>) -> Element {
         }
     });
 
-    // Back and a tap outside are the same act, so they say the same thing.
     let discard = use_callback(move |()| {
-        let said = model.peek().back();
-        if let Some(said) = said {
-            ui::raise(toast, &said);
-        }
         open.set(false);
     });
 
@@ -720,11 +710,10 @@ fn RestDaysSheet(mut open: Signal<bool>, hint: Signal<bool>) -> Element {
         (Weekday::Sun, "Sunday"),
     ];
     let mut prefs = use_prefs();
-    let toast = use_toast();
     // Held until Save, so toggling a day to see what it does costs nothing.
     // Rest days re-sort consistency and streaks across the whole history,
     // which is too much to happen under a finger that is still deciding.
-    let mut model = use_signal(|| Draft::new(prefs.peek().rest_days, REST_DAYS_UNCHANGED));
+    let mut model = use_signal(|| Draft::new(prefs.peek().rest_days));
 
     use_effect(move || {
         if open() {
@@ -733,10 +722,6 @@ fn RestDaysSheet(mut open: Signal<bool>, hint: Signal<bool>) -> Element {
     });
 
     let discard = use_callback(move |()| {
-        let said = model.peek().back();
-        if let Some(said) = said {
-            ui::raise(toast, &said);
-        }
         open.set(false);
     });
 

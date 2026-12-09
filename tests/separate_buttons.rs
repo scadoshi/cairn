@@ -18,3 +18,18 @@ fn every_row_of_buttons_is_8px_apart() {
         assert_eq!(gap.as_deref(), Some("8px"), "{selector}");
     }
 }
+
+#[test]
+fn a_confirm_shares_its_row_in_equal_parts() {
+    let actions = rule(".alert-dialog-actions").map_or_else(String::new, |r| r.body);
+    assert_eq!(
+        value(&actions, "display").as_deref(),
+        Some("grid"),
+        "{actions}"
+    );
+    assert_eq!(
+        value(&actions, "grid-auto-columns").as_deref(),
+        Some("minmax(0, 1fr)"),
+        "{actions}"
+    );
+}

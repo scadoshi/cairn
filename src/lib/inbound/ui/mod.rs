@@ -325,7 +325,7 @@ pub fn App() -> Element {
         // hides, once every stylesheet above is in.
         orangui::BootReveal {}
         ThemeRoot {
-            ToastStack { timed_fade: true,
+            ToastStack {
                 Router::<Route> {}
                 // Dialogs draw here, beside the router, so no screen's scroll
                 // container can trap their fixed overlay.

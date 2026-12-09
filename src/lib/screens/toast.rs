@@ -18,10 +18,8 @@ pub enum ToastKind {
 /// A toast a screen asks for: its kind, its text and how long it stays up.
 ///
 /// Built only through [`Toast::info`], [`Toast::success`] and
-/// [`Toast::error`], which tie the duration to the kind. Cairn's stylesheet
-/// fades a toast on a timer keyed by its kind (`architecture/structure.md`,
-/// "One coupling"), so an info toast must be `QUICK` and the rest `NORMAL`,
-/// or it vanishes while it is still up.
+/// [`Toast::error`], which tie the duration to the kind: an info toast is
+/// `QUICK`, the rest `NORMAL`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Toast {
     kind: ToastKind,

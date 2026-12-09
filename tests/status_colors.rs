@@ -1,15 +1,12 @@
 //! Status colors mean an outcome. Decoration draws from the palette slots. Every
 //! status reference in the stylesheet must be one of these selectors: an
-//! error line, the red buttons that delete (the Danger zone's and a confirm
-//! dialog's), and a toast's tint, which says how it went.
+//! error line and the red buttons that delete: the Danger zone's and a
+//! confirm dialog's.
 
-const ALLOWED: [&str; 6] = [
+const ALLOWED: [&str; 3] = [
     ".form-error",
     ".danger-btn",
     ".alert-dialog .alert-dialog-action-danger",
-    r#".theme-root .toast-container [data-type="success"]"#,
-    r#".theme-root .toast-container [data-type="error"]"#,
-    r#".theme-root .toast-container [data-type="warning"]"#,
 ];
 
 #[test]

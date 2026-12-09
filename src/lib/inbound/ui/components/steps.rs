@@ -5,7 +5,7 @@
 
 use dioxus::prelude::*;
 
-use crate::inbound::ui::components::alert_dialog::ConfirmDialog;
+use crate::inbound::ui::components::confirm_dialog::ConfirmDialog;
 
 /// The row's changes, left to right: `-big, -step, +step, +big`. The domain
 /// rejects a big step that is not larger than the step, so no two match.

@@ -1,9 +1,9 @@
 //! App-specific pieces, ported from zwiper's so the two apps feel the same.
 
 pub mod about;
-pub mod alert_dialog;
 pub mod celebration;
 pub mod choice;
+pub mod confirm_dialog;
 pub mod counter_form;
 pub mod counter_hints;
 pub mod counter_list;

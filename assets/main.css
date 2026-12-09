@@ -84,8 +84,7 @@ input {
 .stat-chip,
 .action-dock-btn,
 .sheet-form-drawer > .bottom-sheet,
-.alert-dialog,
-.theme-root .toast-container [role="alertdialog"] {
+.alert-dialog {
     border-radius: var(--sq);
     corner-shape: squircle;
 }
@@ -94,8 +93,7 @@ input {
 .bar.floating,
 .action-dock-btn,
 .sheet-form-drawer > .bottom-sheet,
-.alert-dialog,
-.theme-root .toast-container [role="alertdialog"] {
+.alert-dialog {
     background: var(--float-fill);
     box-shadow: var(--float-shadow);
 }
@@ -267,13 +265,6 @@ h2 {
 .sheet-form-drawer > .bottom-sheet.show {
     transform: none;
     transition: transform 0.24s cubic-bezier(0.2, 0.8, 0.3, 1);
-}
-
-/* The page behind a drawer dims to its own color at 45% under a 6px blur. */
-.sheet-backdrop.show {
-    background: color-mix(in srgb, var(--bg-primary) 45%, transparent);
-    -webkit-backdrop-filter: blur(6px);
-    backdrop-filter: blur(6px);
 }
 
 .sheet-form-drawer > .sheet-backdrop {
@@ -826,6 +817,8 @@ h2 {
 /* One dialog shape: a floating squircle, title left in bold, text left, no
    rules. */
 .alert-dialog {
+    width: calc(100% - 48px);
+    max-width: 24rem;
     --dialog-pad-x: 20px;
     padding: 20px;
     gap: 10px;
@@ -842,10 +835,6 @@ h2 {
     color: var(--text-primary);
 }
 
-.alert-dialog-rule {
-    display: none;
-}
-
 .alert-dialog-description {
     margin: 0;
     padding: 0;
@@ -854,19 +843,8 @@ h2 {
     color: var(--text-primary);
 }
 
-/* Confirms: centered over backdrop B, Cancel in the gray fill then the
-   confirm, equal parts across a phone. */
-.alert-dialog-overlay {
-    background: color-mix(in srgb, var(--bg-primary) 45%, transparent);
-    -webkit-backdrop-filter: blur(6px);
-    backdrop-filter: blur(6px);
-}
-
-.alert-dialog:not(:has(.hint-body)) {
-    width: calc(100% - 48px);
-    max-width: 24rem;
-}
-
+/* Confirm buttons: equal parts across a phone, each in the gray fill; only
+   one that deletes is red. */
 .alert-dialog-actions {
     display: grid;
     grid-auto-flow: column;
@@ -876,7 +854,6 @@ h2 {
 }
 
 .alert-dialog :is(.alert-dialog-cancel, .alert-dialog-action, .alert-dialog-action-danger) {
-    --sq: 14px;
     height: 44px;
     padding: 0 12px;
     border: 0;
@@ -891,103 +868,10 @@ h2 {
     justify-content: center;
 }
 
-.alert-dialog .alert-dialog-action {
-    background: var(--ink-palette-5, var(--palette-5));
-    color: var(--bg-primary);
-    font-weight: 700;
-}
-
 .alert-dialog .alert-dialog-action-danger {
     background: var(--color-error);
     color: var(--bg-primary);
     font-weight: 700;
-}
-
-/* Hints: a panel dropped under the header, the width of the
-   screen less 8px a side, no dim. Its Got it is the plain x in the corner. */
-.alert-dialog-overlay:has(+ .alert-dialog .hint-body) {
-    background: transparent;
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-}
-
-.alert-dialog:has(.hint-body) {
-    top: calc(env(safe-area-inset-top, 0px) + 66px);
-    left: 8px;
-    right: 8px;
-    width: auto;
-    max-width: 32rem;
-    transform: none;
-    padding: 18px 18px 20px;
-    line-height: 1.55;
-}
-
-.alert-dialog:has(.hint-body) .alert-dialog-title {
-    padding-right: 40px;
-}
-
-.alert-dialog:has(.hint-body) .alert-dialog-actions {
-    display: flex;
-    justify-content: flex-start;
-    margin-top: 6px;
-}
-
-.alert-dialog:has(.hint-body) .alert-dialog-actions:not(:has(a)) {
-    margin: 0;
-}
-
-.alert-dialog:has(.hint-body) button.alert-dialog-cancel {
-    position: absolute;
-    top: 14px;
-    right: 12px;
-    width: 32px;
-    height: 32px;
-    padding: 0;
-    font-size: 0;
-    background: transparent;
-}
-
-.alert-dialog:has(.hint-body) button.alert-dialog-cancel::before {
-    content: "";
-    width: 20px;
-    height: 20px;
-    background: currentColor;
-    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round'%3E%3Cpath d='M6 6l12 12M18 6L6 18'/%3E%3C/svg%3E") center / contain no-repeat;
-    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round'%3E%3Cpath d='M6 6l12 12M18 6L6 18'/%3E%3C/svg%3E") center / contain no-repeat;
-}
-
-/* A link out: the gray button with the round-cap arrow after its words. */
-.alert-dialog a.alert-dialog-cancel {
-    height: 36px;
-    gap: 8px;
-    padding: 0 14px;
-}
-
-.alert-dialog a.alert-dialog-cancel::after {
-    content: "";
-    width: 14px;
-    height: 14px;
-    background: currentColor;
-    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 17L17 7M9 7h8v8'/%3E%3C/svg%3E") center / contain no-repeat;
-    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 17L17 7M9 7h8v8'/%3E%3C/svg%3E") center / contain no-repeat;
-}
-
-/* A key named in a hint: a small gray squircle. */
-.hint-key {
-    --sq: 12px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-width: 24px;
-    height: 24px;
-    padding: 0 7px;
-    vertical-align: middle;
-    font-size: 0.75rem;
-    border: 0;
-    border-radius: var(--sq);
-    corner-shape: squircle;
-    background: var(--fill);
-    color: var(--text-primary);
 }
 
 /* ==================
@@ -1540,76 +1424,4 @@ h2 {
         height: max(100%, 44px);
         transform: translate(-50%, -50%);
     }
-}
-
-/* ==================
-  toasts
- ==================== */
-
-/* The kit puts the stack in the window's bottom-left corner, as far from
-   the left edge as from the bottom, the newest at the bottom, and gives it
-   all its motion, reduced motion included; nothing here moves it. */
-
-/* Toasts are rare, so each one shows whole: a column that never overlaps,
-   sized to its text and clear of the dock, a squircle tinted by its kind
-   with no outline, the text left, a plain x. */
-.theme-root .toast-container {
-    left: 16px;
-    bottom: calc(28px + var(--keyboard-inset, 0px));
-    max-width: min(28rem, calc(100vw - 96px));
-}
-
-.theme-root .toast-container ol {
-    gap: 8px;
-}
-
-.theme-root .toast-container li,
-.theme-root .toast-container:not(.expanded) li:not(:first-child) {
-    width: auto;
-    min-width: 0;
-    margin-bottom: 0;
-}
-
-.theme-root .toast-container:not(.expanded) li:not(:first-child) [role="alertdialog"] {
-    width: fit-content;
-}
-
-.theme-root .toast-container:not(.expanded) li:not(:first-child) :is([id$="-label"], [id$="-description"]) {
-    overflow: visible;
-    white-space: normal;
-}
-
-.theme-root .toast-container [role="alertdialog"] {
-    padding: 10px 8px 10px 14px;
-    border: 0;
-    line-height: 1.35;
-}
-
-.theme-root .toast-container [data-type="success"] {
-    background: color-mix(in srgb, var(--color-success) 22%, var(--bg-primary));
-}
-
-.theme-root .toast-container [data-type="error"] {
-    background: color-mix(in srgb, var(--color-error) 24%, var(--bg-primary));
-}
-
-.theme-root .toast-container [data-type="warning"] {
-    background: color-mix(in srgb, var(--color-warning) 22%, var(--bg-primary));
-}
-
-.theme-root .toast-container [data-type="info"] {
-    background: color-mix(in srgb, var(--text-primary) 10%, var(--bg-primary));
-}
-
-.theme-root .toast-container [role="alertdialog"] [id$="-label"] {
-    margin: 0;
-    font-size: 0.875rem;
-    letter-spacing: 0;
-    text-align: left;
-}
-
-.theme-root .toast-container [role="alertdialog"] button {
-    border: 0;
-    background: transparent;
-    box-shadow: none;
 }

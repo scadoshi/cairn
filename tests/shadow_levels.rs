@@ -6,12 +6,11 @@ mod common;
 use common::{rules, value};
 
 /// What floats over the page.
-const FLOATING: [&str; 5] = [
+const FLOATING: [&str; 4] = [
     ".bar.floating",
     ".action-dock-btn",
     ".sheet-form-drawer > .bottom-sheet",
     ".alert-dialog",
-    r#".theme-root .toast-container [role="alertdialog"]"#,
 ];
 
 #[test]

@@ -8,9 +8,9 @@ use orangui::{ActionDock, BottomSheet, DockAction, DockPlace, THEME_GROUPS, Them
 
 use crate::domain::preferences::AppIcon;
 use crate::inbound::ui::screens::home::LOGO_CAIRN;
-use crate::inbound::ui::{self, TOAST_NORMAL, use_prefs};
+use crate::inbound::ui::{TOAST_NORMAL, use_prefs};
 use crate::outbound::app_icon;
-use crate::screens::draft::{APP_ICON_UNCHANGED, Draft};
+use crate::screens::draft::Draft;
 
 /// One selectable row: label on the left, the icon on the right. The tile
 /// draws the mark as text in `tile`'s own class, so it is the same glyph and
@@ -53,7 +53,7 @@ pub fn IconSheet(
     let mut prefs = use_prefs();
     // `None` is Match theme.
     let saved = move || (prefs().app_icon == AppIcon::Picked).then(|| icon().name);
-    let mut model = use_signal(|| Draft::new(saved(), APP_ICON_UNCHANGED));
+    let mut model = use_signal(|| Draft::new(saved()));
 
     // Every open starts from the icon actually showing.
     use_effect(move || {
@@ -64,10 +64,6 @@ pub fn IconSheet(
     });
 
     let discard = use_callback(move |()| {
-        let said = model.peek().back();
-        if let Some(said) = said {
-            ui::raise(toast, &said);
-        }
         open.set(false);
     });
 
