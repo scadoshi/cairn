@@ -255,30 +255,12 @@ h2 {
     transition: transform 0.24s cubic-bezier(0.2, 0.8, 0.3, 1);
 }
 
-/* One header: title left in bold, its ? and any modes after it, a plain x
-   alone at the right, no rule. */
+/* The kit's header, on the drawer's own inset and color: the ? right after
+   the title, then the modes, the x alone at the right. */
 .bottom-sheet > .sheet-header {
-    justify-content: flex-start;
-    gap: 8px;
     padding: 20px 20px 0 24px;
     border-bottom: 0;
     background: transparent;
-}
-
-.bottom-sheet .sheet-title {
-    order: 0;
-    font-size: 1.125rem;
-    font-weight: 700;
-    letter-spacing: 0;
-    color: var(--text-primary);
-}
-
-/* Each keeps its own box for the 44px tap area the touch rule centers on it,
-   with the kit's corner offsets cleared. */
-.bottom-sheet .sheet-header > :not(.sheet-title) {
-    position: relative;
-    inset: auto;
-    transform: none;
 }
 
 .bottom-sheet .sheet-header > :not(.sheet-title, .sheet-close) {
@@ -303,13 +285,6 @@ h2 {
 
 .bottom-sheet .sheet-close {
     order: 3;
-    margin-left: auto;
-    width: 32px;
-    height: 32px;
-    border: 0;
-    background: transparent;
-    opacity: 1;
-    color: var(--text-primary);
 }
 
 .bottom-sheet > .sheet-content {
@@ -745,14 +720,6 @@ h2 {
 
 .year-table th {
     font-weight: 400;
-}
-
-/* ==================
-    bottom sheet
- ==================== */
-
-.sheet-title {
-    letter-spacing: 0.1em;
 }
 
 /* ==================
@@ -1443,18 +1410,12 @@ h2 {
 /* The kit draws these texts in a bare tone, which some themes set too
    light (or dark) to read. Each takes its tone's ink, which the theme sets
    to read at 4.5:1 on the page, the sink and a tone's tint. */
-:where(.label) {
-    color: var(--ink-accent-tertiary, var(--accent-tertiary));
-}
-
 .info-button:not(.hint-lit),
 .input-clear-btn {
     color: var(--ink-text-muted, var(--text-muted));
 }
 
-.message-error,
-.btn-danger,
-.btn-action-danger {
+.message-error {
     color: var(--ink-color-error, var(--color-error));
 }
 
@@ -1463,19 +1424,6 @@ h2 {
     .input-clear-btn:hover {
         color: var(--ink-palette-1, var(--palette-1));
     }
-}
-
-/* The sheet's × reads at 4.5:1 or better in every theme: the text color a
-   fifth of the way to the panel on a dark theme, barely eased on a light
-   one, where the theme's own text sits near that bar. The kit fades it with
-   opacity; it eases its color instead. */
-.sheet-close {
-    opacity: 1;
-    color: color-mix(in srgb, var(--text-primary) 80%, var(--bg-primary));
-}
-
-[class*="theme-"][class*="-light"] .sheet-close {
-    color: color-mix(in srgb, var(--text-primary) 95%, var(--bg-primary));
 }
 
 /* ==================
