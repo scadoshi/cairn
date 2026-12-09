@@ -3,8 +3,6 @@
 //! bests, the habit and the years, and Delete in its Danger zone. Edit is the
 //! dock's pencil.
 
-use std::collections::VecDeque;
-
 use dioxus::prelude::*;
 use dioxus::router::Navigator;
 use dioxus_primitives::toast::{Toasts, use_toast};
@@ -44,16 +42,7 @@ struct Driver {
 impl Driver {
     /// Runs `action` and every action its effects answer with.
     fn dispatch(self, action: Action) {
-        let mut state = self.state;
-        let mut queue = VecDeque::from([action]);
-        while let Some(action) = queue.pop_front() {
-            let effects = state.write().update(action);
-            for effect in effects {
-                if let Some(answer) = self.perform(effect) {
-                    queue.push_back(answer);
-                }
-            }
-        }
+        ui::dispatch(self.state, action, State::update, |e| self.perform(e));
     }
 
     /// Performs one effect, returning the store's answer when it has one.

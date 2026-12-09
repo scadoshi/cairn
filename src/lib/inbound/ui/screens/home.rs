@@ -8,7 +8,6 @@
 //! Both drawers hang off the screen rather than off a section, so no scroll
 //! container clips their fixed overlay.
 
-use std::collections::VecDeque;
 use std::time::Duration;
 
 use chrono::Datelike;
@@ -58,16 +57,7 @@ struct Driver {
 impl Driver {
     /// Runs `action` and every action its effects answer with.
     fn dispatch(self, action: Action) {
-        let mut state = self.state;
-        let mut queue = VecDeque::from([action]);
-        while let Some(action) = queue.pop_front() {
-            let effects = state.write().update(action);
-            for effect in effects {
-                if let Some(answer) = self.perform(effect) {
-                    queue.push_back(answer);
-                }
-            }
-        }
+        ui::dispatch(self.state, action, State::update, |e| self.perform(e));
     }
 
     /// Performs one effect, returning the store's answer when it has one.

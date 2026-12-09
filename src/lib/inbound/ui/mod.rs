@@ -6,6 +6,7 @@ pub mod rebuild;
 pub mod router;
 pub mod screens;
 
+use std::collections::VecDeque;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -209,6 +210,22 @@ pub fn ordered(
 pub fn bump_store_version() {
     let mut v = consume_context::<StoreVersion>().0;
     v.with_mut(|n| *n = n.wrapping_add(1));
+}
+
+/// Runs `action` through the screen model in `state`, then each effect it
+/// returns through `perform`, in order, feeding every answer back in until
+/// none are left.
+pub(crate) fn dispatch<S: 'static, A, E>(
+    mut state: Signal<S>,
+    action: A,
+    update: fn(&mut S, A) -> Vec<E>,
+    perform: impl Fn(E) -> Option<A>,
+) {
+    let mut queue = VecDeque::from([action]);
+    while let Some(action) = queue.pop_front() {
+        let effects = update(&mut state.write(), action);
+        queue.extend(effects.into_iter().filter_map(&perform));
+    }
 }
 
 /// Root component. The binary opens the store and provides it through launch

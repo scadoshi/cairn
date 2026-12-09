@@ -4,7 +4,6 @@
 //! under the label. Theme and App icon open their drawers. The Data rows'
 //! results are a note under the row that made them.
 
-use std::collections::VecDeque;
 use std::path::PathBuf;
 
 use chrono::{Local, Weekday};
@@ -29,7 +28,8 @@ use crate::inbound::ui::components::help::Help;
 use crate::inbound::ui::components::icon_drawer::{IconDrawer, IconHint};
 use crate::inbound::ui::components::theme_drawer::{ThemeDrawerOpen, ThemeHint};
 use crate::inbound::ui::{
-    SaveError, SharedStore, TOAST_NORMAL, bump_store_version, use_date_format, use_prefs, use_store,
+    self, SaveError, SharedStore, TOAST_NORMAL, bump_store_version, use_date_format, use_prefs,
+    use_store,
 };
 use crate::outbound::{app_icon, paths};
 use crate::screens::config::{
@@ -302,16 +302,7 @@ struct Driver {
 impl Driver {
     /// Runs `action` and every action its effects answer with.
     fn dispatch(self, action: Action) {
-        let mut state = self.state;
-        let mut queue = VecDeque::from([action]);
-        while let Some(action) = queue.pop_front() {
-            let effects = state.write().update(action);
-            for effect in effects {
-                if let Some(answer) = self.perform(effect) {
-                    queue.push_back(answer);
-                }
-            }
-        }
+        ui::dispatch(self.state, action, State::update, |e| self.perform(e));
     }
 
     /// Performs one effect, returning the answer when it has one.
