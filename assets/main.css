@@ -65,7 +65,6 @@ input {
     --fill-faint: color-mix(in srgb, var(--text-primary) 6%, transparent);
     --fill-soft: color-mix(in srgb, var(--text-primary) 8%, transparent);
     --fill-firm: color-mix(in srgb, var(--text-primary) 14%, transparent);
-    --float-fill: color-mix(in srgb, var(--text-primary) 6%, var(--bg-primary));
     --dock-button-size: 48px;
     --rule: color-mix(in srgb, var(--text-primary) 16%, transparent);
 }
@@ -84,7 +83,7 @@ input {
 .bar.floating,
 .action-dock-btn,
 .sheet-form-drawer > .bottom-sheet {
-    background: var(--float-fill);
+    background: var(--bg-raised);
     box-shadow: var(--shadow-md);
 }
 
@@ -1313,7 +1312,12 @@ h2 {
     color: var(--text-primary);
 }
 
-.counter-form > .label:first-child {
+/* The text fields' wrapper only carries Enter; it lays out as its fields. */
+.counter-form > .fields {
+    display: contents;
+}
+
+.counter-form > .fields > .label:first-child {
     margin-top: 0;
 }
 

@@ -243,6 +243,15 @@ pub fn amount_typed(typed: &str) -> String {
     digits.parse::<u32>().map_or(digits, format::thousands)
 }
 
+/// Which drawer the form is in.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Mode {
+    /// Create counter.
+    Create,
+    /// Edit counter, on this counter.
+    Edit(CounterId),
+}
+
 impl Mode {
     /// The drawer's title.
     pub const fn title(self) -> &'static str {
@@ -251,15 +260,6 @@ impl Mode {
             Self::Edit(_) => "Edit counter",
         }
     }
-}
-
-/// Which drawer the form is in.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Mode {
-    /// Create counter.
-    Create,
-    /// Edit counter, on this counter.
-    Edit(CounterId),
 }
 
 /// What a checked form writes.

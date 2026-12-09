@@ -423,7 +423,7 @@ pub fn Shell() -> Element {
     });
 
     rsx! {
-        div { class: "screen theme-wrapper {css_class}",
+        div { class: "screen {css_class}",
             components::navigation::screen_header::ScreenHeader {
                 title,
                 hint: hint.opener(),

@@ -65,7 +65,7 @@ pub fn CounterScreenSkeleton() -> Element {
             }
             Skeleton { label: "Loading every day", class: "item",
                 div { class: "h", h2 { "Every day" } }
-                HeatGhost { columns: WEEKS }
+                HeatGhost { columns: WEEKS + 1 }
             }
         }
     }

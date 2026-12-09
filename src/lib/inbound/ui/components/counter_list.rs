@@ -82,7 +82,7 @@ fn CounterSection(
     let bump = on_tap;
 
     rsx! {
-        Reveal { class: "item counter",
+        Reveal { class: "item",
             div { class: "opens", role: "button", onclick: move |_| on_open.call(id.0),
                 div { class: "h",
                     h2 { "{counter.name}" }

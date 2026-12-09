@@ -60,7 +60,7 @@ pub fn StatRows(rows: Vec<Stat>) -> Element {
                     b { Num { text: row.value } }
                     span { class: "small muted", "{extra}" }
                 } else {
-                    b { class: "alone", Num { text: row.value } }
+                    b { Num { text: row.value } }
                 }
             }
         }

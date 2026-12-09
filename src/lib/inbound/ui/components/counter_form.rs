@@ -150,6 +150,22 @@ fn save_form(
     }
 }
 
+/// Save, from the check or Enter: writes the form in `mode` and, when it
+/// saved, tells `on_saved` and closes the drawer through `open`.
+fn submit(
+    form: &mut CounterFormState,
+    mode: Mode,
+    store: &SharedStore,
+    today: NaiveDate,
+    on_saved: EventHandler<()>,
+    mut open: Signal<bool>,
+) {
+    if save_form(form, mode, store, today) {
+        on_saved.call(());
+        open.set(false);
+    }
+}
+
 /// Checks the messages showing again on every edit, so a field's message
 /// goes the moment the field is right; see [`FormErrors::revalidated`].
 fn use_revalidate_on_edit(state: CounterFormState) {
@@ -199,16 +215,17 @@ pub fn CounterForm(state: CounterFormState, on_enter: EventHandler<()>) -> Eleme
     let field_error = |message: &Option<String>| message.as_deref().map(ui::sentence_case);
 
     rsx! {
-        form {
-            class: "counter-form",
-            onsubmit: move |e| e.prevent_default(),
-            onkeydown: move |e| {
-                if e.key() == Key::Enter {
-                    e.prevent_default();
-                    on_enter.call(());
-                }
-            },
-            TextInput {
+        form { class: "counter-form", onsubmit: move |e| e.prevent_default(),
+            // Enter in a text field saves; on an option button it picks.
+            div {
+                class: "fields",
+                onkeydown: move |e| {
+                    if e.key() == Key::Enter {
+                        e.prevent_default();
+                        on_enter.call(());
+                    }
+                },
+                TextInput {
                 value: name,
                 id: "counter_name",
                 label: "Name",
@@ -226,6 +243,7 @@ pub fn CounterForm(state: CounterFormState, on_enter: EventHandler<()>) -> Eleme
                 inputmode: "numeric",
                 filter: move |typed: String| amount_typed(&typed),
                 error: field_error(&errors.goal),
+            }
             }
             {choices("opts", [GoalUnit::Day, GoalUnit::Week, GoalUnit::Year], |u| u == unit(), |u| u.label().to_owned(), move |u| unit.set(u))}
             if let Some(parts) = preview {
@@ -280,7 +298,7 @@ fn FormHint(open: Signal<bool>) -> Element {
 /// and closes.
 #[component]
 fn CounterDrawer(
-    mut open: Signal<bool>,
+    open: Signal<bool>,
     mode: Mode,
     form: CounterFormState,
     on_saved: EventHandler<()>,
@@ -291,10 +309,7 @@ fn CounterDrawer(
     let mut form = form;
     let save = use_callback(move |()| {
         let today = ui::today(&prefs.peek());
-        if save_form(&mut form, mode, &store, today) {
-            on_saved.call(());
-            open.set(false);
-        }
+        submit(&mut form, mode, &store, today, on_saved, open);
     });
     rsx! {
         SheetFrame { wide: SheetWide::Drawer,
@@ -418,6 +433,42 @@ mod tests {
             .collect();
         assert_eq!(lit, ["Per day", "1", "None", "Default"], "{html}");
         assert!(html.contains(r#"aria-label="Save""#), "{html}");
+    }
+
+    #[test]
+    fn save_writes_the_counter_tells_the_host_and_closes() {
+        let mut dom = VirtualDom::new(|| {
+            use_context_provider(|| ui::StoreVersion(Signal::new(0)));
+            rsx! {}
+        });
+        dom.rebuild_in_place();
+        dom.in_scope(ScopeId::APP, || {
+            let store: SharedStore =
+                std::sync::Arc::new(crate::outbound::sqlite::SqliteStore::in_memory().unwrap());
+            let mut form = CounterFormState::default();
+            form.name.set("Squats".to_owned());
+            form.amount.set("12,000".to_owned());
+            let open = Signal::new(true);
+            let saved = Signal::new(false);
+            let on_saved = EventHandler::new(move |()| {
+                let mut saved = saved;
+                saved.set(true);
+            });
+            let today = chrono::NaiveDate::from_ymd_opt(2026, 12, 8).unwrap();
+            submit(&mut form, Mode::Create, &store, today, on_saved, open);
+            let counters = store.list_counters().unwrap();
+            assert_eq!(counters.len(), 1);
+            assert_eq!(counters[0].name.as_str(), "Squats");
+            assert_eq!(counters[0].goal, Some(Goal::PerDay(12_000)));
+            assert!(saved(), "the host hears it");
+            assert!(!open(), "the drawer closes");
+
+            let mut blank = CounterFormState::default();
+            let open = Signal::new(true);
+            submit(&mut blank, Mode::Create, &store, today, on_saved, open);
+            assert!(open(), "a form that fails its check stays open");
+            assert_eq!(store.list_counters().unwrap().len(), 1);
+        });
     }
 
     #[test]
