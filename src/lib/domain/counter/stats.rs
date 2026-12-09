@@ -96,6 +96,14 @@ pub struct Summary {
     pub projected_year_end: u32,
 }
 
+impl Summary {
+    /// Whether anything has ever been logged. Until then every figure reads
+    /// zero, and the screens show a line saying so in place of the rows.
+    pub fn has_logged(&self) -> bool {
+        self.lifetime > 0
+    }
+}
+
 /// 365 or 366.
 pub fn days_in_year(year: i32) -> u32 {
     if NaiveDate::from_ymd_opt(year, 1, 1).is_some_and(|d| d.leap_year()) {
@@ -572,6 +580,13 @@ mod tests {
         assert_eq!(s.years.len(), 1);
         assert_eq!(s.this_year.days_elapsed, 262);
         assert!(s.this_year.per_day.abs() < f64::EPSILON);
+        assert!(!s.has_logged());
+    }
+
+    #[test]
+    fn one_count_ever_is_something_logged() {
+        let s = summarize(&[e(2025, 3, 2, 1)], None, d(2026, 9, 19));
+        assert!(s.has_logged(), "a count last year still counts");
     }
 
     #[test]

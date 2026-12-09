@@ -22,6 +22,7 @@ use crate::inbound::ui::components::counter_sections::{
 };
 use crate::inbound::ui::components::heatmap::Heatmap;
 use crate::inbound::ui::components::skeleton::CounterScreenSkeleton;
+use crate::inbound::ui::components::stat_rows::NothingLogged;
 use crate::inbound::ui::router::Route;
 use crate::inbound::ui::{self, SharedStore, use_prefs, use_store};
 use crate::screens::counter::{Action, Best, Effect, Loaded, State, Trend};
@@ -180,17 +181,25 @@ pub fn CounterScreen(id: i64) -> Element {
                     on_tap: adjust,
                 }
                 FeedSection { title: "Every day", hint: CounterHint::Days,
-                    Heatmap { entries: entries.clone() }
+                    if summary.has_logged() {
+                        Heatmap { entries: entries.clone() }
+                    } else {
+                        NothingLogged {}
+                    }
                 }
                 YearSection { summary: summary.clone() }
                 if let Some(g) = c.goal {
                     GoalSection { summary: summary.clone(), goal: g }
                 }
-                TrendsSection {
-                    entries: entries.clone(),
-                    events,
-                    trend,
-                    on_pick: move |t: Trend| dispatch.call(Action::PickTrend(t)),
+                if summary.has_logged() {
+                    TrendsSection {
+                        entries: entries.clone(),
+                        events,
+                        trend,
+                        on_pick: move |t: Trend| dispatch.call(Action::PickTrend(t)),
+                    }
+                } else {
+                    FeedSection { title: "Trends", hint: CounterHint::Trends, NothingLogged {} }
                 }
                 BestsSection {
                     entries: entries.clone(),
@@ -261,6 +270,76 @@ mod tests {
         for _ in 0..4 {
             dom.render_immediate_to_vec();
         }
+    }
+
+    /// The app at `path` over `store`, settled and drawn as HTML.
+    fn draw_at(store: &SharedStore, path: &str) -> String {
+        let history: Rc<dyn History> = Rc::new(MemoryHistory::with_initial_path(path));
+        let mut dom = VirtualDom::new(App)
+            .with_root_context(Arc::clone(store))
+            .with_root_context(history);
+        dom.rebuild_in_place();
+        settle(&mut dom);
+        dioxus_ssr::render(&dom)
+    }
+
+    /// The HTML of the section whose heading is `title`, up to the next one.
+    fn section<'html>(html: &'html str, title: &str) -> &'html str {
+        let from = html
+            .split_once(&format!("<h2>{title}</h2>"))
+            .map_or("", |(_, rest)| rest);
+        from.split_once("<h2>").map_or(from, |(this, _)| this)
+    }
+
+    #[tokio::test]
+    async fn a_new_counter_says_nothing_is_logged_instead_of_rows_of_zeros() {
+        let store = SqliteStore::in_memory().unwrap();
+        let today = ui::today(&crate::domain::preferences::Preferences::default());
+        let name = CounterName::new("Pushups").unwrap();
+        let c = store
+            .create_counter(&name, None, Step::new(1).unwrap(), None, None, today)
+            .unwrap();
+        let store: SharedStore = Arc::new(store);
+        let screen = format!("/counters/{}", c.id.0);
+        let line = crate::inbound::ui::components::stat_rows::NOTHING_LOGGED;
+
+        let home = draw_at(&store, "/");
+        let pushups = section(&home, "Pushups");
+        assert!(pushups.contains(line), "{pushups}");
+        assert!(
+            !pushups.contains(r#"class="stats""#),
+            "no zero rows: {pushups}"
+        );
+        assert!(!home.contains("logged today"), "no Home totals: {home}");
+
+        let html = draw_at(&store, &screen);
+        assert!(html.contains("odometer"), "the big 0 stays: {html}");
+        assert!(!html.contains("this month"), "no zero rows up top: {html}");
+        for title in ["Every day", "Trends", "Bests", "Habit", "By year"] {
+            let part = section(&html, title);
+            assert!(part.contains(line), "{title}: {part}");
+        }
+        assert!(!html.contains("per day"), "no zero rates: {html}");
+        assert!(!html.contains("logged, 0 of"), "no zero caption: {html}");
+        assert_eq!(
+            html.matches(line).count(),
+            6,
+            "every day, year, trends, bests, habit, by year: {html}"
+        );
+        assert!(html.contains(">Delete this counter<"), "{html}");
+
+        store
+            .adjust(c.id, today.and_hms_opt(9, 0, 0).unwrap(), today, 1)
+            .unwrap();
+        let home = draw_at(&store, "/");
+        assert!(!home.contains(line), "{home}");
+        assert!(home.contains("logged today"), "{home}");
+        let html = draw_at(&store, &screen);
+        assert!(!html.contains(line), "{html}");
+        assert!(
+            html.contains("this month") && html.contains("per day"),
+            "{html}"
+        );
     }
 
     // The app's screens start their timers on tokio.
