@@ -18,11 +18,9 @@ use orangui::{
 use crate::domain::counter::backup::{self, Backup, OnConflict};
 use crate::domain::counter::{CounterStore, csv};
 use crate::domain::date_format::DateFormat;
-use crate::domain::preferences::{
-    self, AppIcon, Celebration, CounterOrder, Font, Logo, Preferences,
-};
+use crate::domain::preferences::{self, AppIcon, Celebration, CounterOrder, Logo, Preferences};
 use crate::inbound::ui::components::celebration::{self, CelebrationHost};
-use crate::inbound::ui::components::choice::{choices, choices_in};
+use crate::inbound::ui::components::choice::choices;
 use crate::inbound::ui::components::counter_hints::TextHint;
 use crate::inbound::ui::components::help::Help;
 use crate::inbound::ui::components::icon_drawer::{IconDrawer, IconHint};
@@ -47,14 +45,6 @@ const WEEK: [Weekday; 7] = [
     Weekday::Sat,
     Weekday::Sun,
 ];
-
-/// The CSS family a typeface option draws its own name in.
-fn family(font: Font) -> &'static str {
-    match font {
-        Font::JetBrainsMono => "\"JetBrains Mono\", monospace",
-        Font::IosevkaAile => "\"Iosevka Aile\", sans-serif",
-    }
-}
 
 /// A weekday's full English name.
 fn weekday_name(day: Weekday) -> &'static str {
@@ -129,7 +119,7 @@ pub fn Config() -> Element {
                         control: choices("chs", Logo::ALL, |l| l == p.logo, |l| l.label().to_owned(), move |l| pick(Pick::Mark(l))),
                     }
                     Row { label: "Font", topic: Topic::Font, help,
-                        under: choices_in("chs", Font::ALL, |f| f == p.font, |f| f.label().to_owned(), |f| Some(family(f)), move |f| pick(Pick::Font(f))),
+                        under: rsx! { orangui::FontChoice { font: p.font, on_pick: move |f| pick(Pick::Font(f)), class: "opt fill sq", lit: "on" } },
                     }
                     Row { label: "Dates", topic: Topic::Dates, help,
                         control: choices("chs", DateFormat::ALL, |d| d == date_format(), |d| d.label().to_owned(), move |d| date_format.set(d)),
@@ -530,9 +520,7 @@ mod tests {
     }
 
     #[test]
-    fn each_typeface_option_names_a_family_and_rest_days_read_as_three_letters() {
-        assert!(family(Font::JetBrainsMono).starts_with("\"JetBrains Mono\""));
-        assert!(family(Font::IosevkaAile).starts_with("\"Iosevka Aile\""));
+    fn rest_days_read_as_three_letters() {
         let short: Vec<&str> = WEEK
             .iter()
             .map(|d| weekday_name(*d).get(..3).unwrap())

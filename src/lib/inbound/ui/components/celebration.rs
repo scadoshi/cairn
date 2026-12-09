@@ -277,7 +277,7 @@ fn Layer(playing: Playing) -> Element {
                         style: "left: {x}%; animation-delay: {delay}ms; animation-duration: {dur}ms; --drift: {drift}vw;",
                     }
                 }
-                div { class: "levelup-word", "LEVEL UP" }
+                div { class: "levelup-word font-fixed", "LEVEL UP" }
             }
         },
         Celebration::Poppers => rsx! {

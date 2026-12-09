@@ -71,29 +71,8 @@ impl Logo {
     }
 }
 
-/// The typeface the app's words are set in. The marks keep the monospace
-/// either way, since they are drawn from its block characters.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
-pub enum Font {
-    /// Monospaced, the default.
-    #[default]
-    JetBrainsMono,
-    /// Proportional, so more words fit on a line.
-    IosevkaAile,
-}
-
-impl Font {
-    /// Every option, in the order Settings shows them.
-    pub const ALL: [Self; 2] = [Self::JetBrainsMono, Self::IosevkaAile];
-
-    /// The typeface's name, which is what the option shows.
-    pub fn label(self) -> &'static str {
-        match self {
-            Self::JetBrainsMono => "JetBrains Mono",
-            Self::IosevkaAile => "Iosevka Aile",
-        }
-    }
-}
+/// The typeface the app's words are set in: the kit's, so zwipe offers the same two.
+pub use orangui_core::font::Font;
 
 /// What happens when a counter's daily goal is met.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]

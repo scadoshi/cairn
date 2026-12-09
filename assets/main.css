@@ -1125,7 +1125,8 @@ h2 {
     margin-top: 8px;
 }
 
-.chs {
+.chs,
+.font-choice {
     display: flex;
     flex-wrap: wrap;
     justify-content: flex-end;
@@ -1133,6 +1134,7 @@ h2 {
 }
 
 .chs .opt,
+.font-choice .opt,
 .ctl > .act {
     height: 32px;
     padding: 0 11px;
@@ -1178,15 +1180,6 @@ h2 {
 
 .srow > .note.err {
     color: var(--ink-color-error, var(--color-error));
-}
-
-/* The proportional face for every word but the marks, which keep the
-   monospace their block letters are drawn in, and the chart's ticks and the
-   level-up banner, whose figures and letters line up in columns. JetBrains
-   Mono stands in for the few characters the subset lacks. */
-.font-aile,
-.font-aile :not(.logo, .app-icon-tile pre, .chart-tick, .levelup-word) {
-    font-family: "Iosevka Aile", "JetBrains Mono", sans-serif;
 }
 
 /* ==================

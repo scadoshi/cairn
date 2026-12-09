@@ -16,7 +16,7 @@ A complication showing today's count and pace, and a +1 button. Stats screens, c
 The watch does not port orangui, only its tokens. With the scope above, almost none of the kit applies: no bottom sheets, theme picker, hint dialogs or charts.
 
 - Palette: orangui has 100 themes at about 37 variables each, but the watch needs around six (background, primary and muted text, accent, success and warning for pace). Generate a Swift `Theme` file from `orangui/assets/themes.css` with a script rather than translating by hand, so the CSS stays the one source of truth and an orangui change reaches the watch by rerunning it.
-- Type: bundle JetBrains Mono (already in `assets/fonts`) for the big count so it keeps the odometer feel; system font for small text, which reads better at watch sizes.
+- Type: bundle JetBrains Mono (orangui ships it in `assets/fonts`) for the big count so it keeps the odometer feel; system font for small text, which reads better at watch sizes.
 - Mark: `assets/c.txt` renders in monospace, or export it once as a vector asset.
 - Motion: the entrances, theme wipe and celebrations are CSS and JS and do not carry over. Rebuild one moment natively, the +1 tick, and leave the rest.
 

@@ -20,7 +20,7 @@ use router::Route;
 
 use crate::domain::counter::{self, Counter, CounterId, DayCount, Goal, Store};
 use crate::domain::date_format::DateFormat;
-use crate::domain::preferences::{CounterOrder, Font, Preferences};
+use crate::domain::preferences::{CounterOrder, Preferences};
 use crate::screens::home;
 use crate::screens::toast::{Toast, ToastKind};
 
@@ -29,10 +29,6 @@ pub const APP_VERSION: &str = env!("CARGO_PKG_VERSION");
 
 const MAIN_CSS: Asset = asset!("/assets/main.css");
 const ENTRANCE_JS: Asset = asset!("/assets/entrance.js");
-const FONT_JBM_400: Asset = asset!("/assets/fonts/jetbrains-mono-400.woff2");
-const FONT_JBM_700: Asset = asset!("/assets/fonts/jetbrains-mono-700.woff2");
-const FONT_AILE_400: Asset = asset!("/assets/fonts/iosevka-aile-400.woff2");
-const FONT_AILE_700: Asset = asset!("/assets/fonts/iosevka-aile-700.woff2");
 
 /// The store as the UI holds it: one shared handle behind both ports.
 pub type SharedStore = Arc<dyn Store + Send + Sync>;
@@ -329,14 +325,8 @@ pub fn App() -> Element {
             content: "width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover",
         }
         document::Meta { name: "darkreader-lock" }
-        // Fonts ship in the bundle via asset!(), so the @font-face has to be
-        // built here where the hashed URLs are known (same trick as zwiper).
-        document::Style {
-            "@font-face{{font-family:'JetBrains Mono';font-style:normal;font-weight:400;font-display:swap;src:url({FONT_JBM_400}) format('woff2');}}\
-             @font-face{{font-family:'JetBrains Mono';font-style:normal;font-weight:700;font-display:swap;src:url({FONT_JBM_700}) format('woff2');}}\
-             @font-face{{font-family:'Iosevka Aile';font-style:normal;font-weight:400;font-display:swap;src:url({FONT_AILE_400}) format('woff2');}}\
-             @font-face{{font-family:'Iosevka Aile';font-style:normal;font-weight:700;font-display:swap;src:url({FONT_AILE_700}) format('woff2');}}"
-        }
+        // Both faces ship in the kit's bundle, @font-face and all.
+        orangui::FontFaces {}
         // Order matters: themes -> components -> the shared app sheet ->
         // cairn's, so later rules override earlier ones at equal specificity.
         document::Style { {THEMES_CSS} }
@@ -383,17 +373,9 @@ pub fn App() -> Element {
 fn ThemeRoot(children: Element) -> Element {
     let follow = use_context::<orangui::ThemeFollow>();
     let class = follow.shown.read().css_class();
-    let font = font_class(use_prefs()().font);
+    let font = use_prefs()().font.class();
     rsx! {
         div { class: "theme-root {class} {font}", {children} }
-    }
-}
-
-/// The class that sets the app's words in `font`; the default needs none.
-const fn font_class(font: Font) -> &'static str {
-    match font {
-        Font::JetBrainsMono => "",
-        Font::IosevkaAile => "font-aile",
     }
 }
 
@@ -452,12 +434,6 @@ pub fn Shell() -> Element {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn only_the_proportional_font_needs_a_class() {
-        assert_eq!(font_class(Font::JetBrainsMono), "");
-        assert_eq!(font_class(Font::IosevkaAile), "font-aile");
-    }
 
     #[test]
     fn sentence_case_uppercases_only_the_first_letter() {
