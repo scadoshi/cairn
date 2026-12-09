@@ -27,12 +27,12 @@ pub fn primary() -> ThemeConfig {
 }
 
 /// The theme and mode the icon is drawn in now. A retired theme's icon reads
-/// as its replacement's, and a name this build cannot read as the primary.
+/// as its replacement's, a cut theme's as Gruvbox's in the same mode, and a
+/// name this build cannot read as the primary.
 pub fn current() -> ThemeConfig {
     imp::current()
         .and_then(|name| parse(&name))
-        .and_then(ThemeConfig::resolve)
-        .unwrap_or_else(primary)
+        .map_or_else(primary, ThemeConfig::resolve)
 }
 
 /// Moves an icon this build does not bundle (a retired theme's) onto the one
