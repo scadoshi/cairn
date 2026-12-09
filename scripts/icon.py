@@ -38,8 +38,20 @@ def mark_from_wordmark() -> list[str]:
     return (ROOT / "assets/c.txt").read_text().rstrip("\n").split("\n")
 
 
+def kit_dir() -> pathlib.Path:
+    """The pinned orangui checkout, where its themes and fonts live."""
+    meta = json.loads(
+        subprocess.run(
+            ["cargo", "metadata", "--format-version", "1"],
+            cwd=ROOT, check=True, capture_output=True, text=True,
+        ).stdout
+    )
+    manifest = next(p["manifest_path"] for p in meta["packages"] if p["name"] == "orangui")
+    return pathlib.Path(manifest).parent
+
+
 def ttf_path() -> str:
-    font = TTFont(ROOT / "assets/fonts/jetbrains-mono-400.woff2")
+    font = TTFont(kit_dir() / "assets/fonts/jetbrains-mono-400.woff2")
     font.flavor = None
     out = pathlib.Path(tempfile.gettempdir()) / "cairn-jbm-400.ttf"
     font.save(out)
@@ -48,14 +60,7 @@ def ttf_path() -> str:
 
 def palettes() -> dict[tuple[str, str], tuple[str, str]]:
     """Each (theme, mode)'s (background, text) from the pinned orangui themes.css."""
-    meta = json.loads(
-        subprocess.run(
-            ["cargo", "metadata", "--format-version", "1"],
-            cwd=ROOT, check=True, capture_output=True, text=True,
-        ).stdout
-    )
-    manifest = next(p["manifest_path"] for p in meta["packages"] if p["name"] == "orangui")
-    css = (pathlib.Path(manifest).parent / "assets/themes.css").read_text()
+    css = (kit_dir() / "assets/themes.css").read_text()
     out = {}
     for name, mode, body in re.findall(
         r"^\.theme-([a-z0-9-]+)-(dark|light)\s*\{(.*?)^\}", css, re.M | re.S

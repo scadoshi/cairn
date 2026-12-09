@@ -4,7 +4,7 @@
 cairn/
 ├── Cargo.toml              # single crate; lib + one bin
 ├── Dioxus.toml             # app name, bundle id, iOS plist
-├── assets/                 # main.css, fonts, the c and s marks
+├── assets/                 # main.css, the c and s marks (fonts come from orangui)
 ├── docs/                   # the README's logo
 ├── scripts/                # icon.py, seed.py, import_taps.py, ios/, android/
 ├── context/                # this documentation

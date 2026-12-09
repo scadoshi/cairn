@@ -224,11 +224,11 @@ pub fn LineChart(
             // axis
             line { class: "chart-axis", x1: "{PAD_L}", y1: "{baseline}", x2: "{W - PAD_R}", y2: "{baseline}" }
             line { class: "chart-axis chart-axis-faint", x1: "{PAD_L}", y1: "{top}", x2: "{W - PAD_R}", y2: "{top}" }
-            text { class: "chart-tick", x: "{PAD_L - 4.0}", y: "{top + 3.0}", text_anchor: "end", "{max:.0}{unit}" }
-            text { class: "chart-tick", x: "{PAD_L - 4.0}", y: "{baseline + 3.0}", text_anchor: "end", "0" }
+            text { class: "chart-tick font-fixed", x: "{PAD_L - 4.0}", y: "{top + 3.0}", text_anchor: "end", "{max:.0}{unit}" }
+            text { class: "chart-tick font-fixed", x: "{PAD_L - 4.0}", y: "{baseline + 3.0}", text_anchor: "end", "0" }
             for (x, label, anchor) in ticks.iter() {
                 text {
-                    class: "chart-tick",
+                    class: "chart-tick font-fixed",
                     x: "{x}",
                     y: "{H - 6.0}",
                     text_anchor: "{anchor}",
