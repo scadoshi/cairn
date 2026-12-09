@@ -106,7 +106,8 @@ impl Plot {
     /// The bottom labels: every `every`th point, widened until the widest
     /// label has a character of room, or with `every` at zero the first, the
     /// middle and the last, each as its x, text and `text-anchor`. The ends
-    /// anchor inwards so they stay on the chart.
+    /// anchor inwards so they stay on the chart, and a label too close to an
+    /// end to fit beside it is dropped.
     fn ticks(self, points: &[Point], every: usize) -> Vec<(f64, String, &'static str)> {
         let n = self.n;
         if every == 0 {
@@ -139,7 +140,7 @@ impl Plot {
         )]
         let fits = (needed / spacing.max(0.1)).ceil() as usize;
         let every = every.max(fits).max(1);
-        points
+        let mut ticks: Vec<(f64, String, &'static str)> = points
             .iter()
             .enumerate()
             .filter(|(i, _)| i.checked_rem(every) == Some(0))
@@ -151,7 +152,15 @@ impl Plot {
                 };
                 (self.x(i), p.label.clone(), anchor)
             })
-            .collect()
+            .collect();
+        // The ends reach a whole label inwards, the middles half of one, so a
+        // middle label needs more room beside an end than between middles.
+        let room = 1.5 * float(widest) * CHAR_WIDTH + CHAR_WIDTH;
+        let (first, last) = (ticks.first().map(|t| t.0), ticks.last().map(|t| t.0));
+        let clear =
+            |x: f64| first.is_none_or(|f| x - f >= room) && last.is_none_or(|l| l - x >= room);
+        ticks.retain(|t| t.2 != "middle" || clear(t.0));
+        ticks
     }
 
     /// The y of `v` held inside the plot, for the band and the fitted line.
@@ -307,5 +316,26 @@ mod tests {
             "five-character labels with room: {gap}"
         );
         assert_eq!(anchors(ticks).last(), Some(&"end"));
+    }
+
+    #[test]
+    fn no_bottom_label_runs_into_the_next() {
+        // Where each label's text spans, from its x and anchor.
+        let span = |(x, text, anchor): &(f64, String, &str)| {
+            let w = float(text.chars().count()) * CHAR_WIDTH;
+            match *anchor {
+                "start" => (*x, x + w),
+                "end" => (x - w, *x),
+                _ => (x - w / 2.0, x + w / 2.0),
+            }
+        };
+        for n in [12, 40, 50, 53] {
+            let ticks = Plot { n, max: 1.0 }.ticks(&points(&vec![None; n]), 1);
+            for pair in ticks.windows(2) {
+                let [a, b] = pair else { continue };
+                let gap = span(b).0 - span(a).1;
+                assert!(gap >= CHAR_WIDTH, "{n} points: {} and {} {gap}", a.1, b.1);
+            }
+        }
     }
 }
