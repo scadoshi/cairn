@@ -170,6 +170,14 @@ pub fn CounterScreen(id: i64) -> Element {
         });
     });
 
+    // Every hook runs before the early returns below, so their order holds
+    // across loading, missing and loaded renders; the screen's ? shows from
+    // the first frame.
+    let mut confirm_delete = use_signal(|| false);
+    let mut rename_open = use_signal(|| false);
+    let hint_open = use_signal(|| false);
+    use_screen_hint(hint_open);
+
     // Read once, the guard dropped before drawing.
     let (loading, counter, entries, events, notice, trend, best) = {
         let model = driver.state.read();
@@ -226,11 +234,6 @@ pub fn CounterScreen(id: i64) -> Element {
         ),
         std::cmp::Ordering::Equal => "level with last week".to_string(),
     };
-
-    let mut confirm_delete = use_signal(|| false);
-    let mut rename_open = use_signal(|| false);
-    let hint_open = use_signal(|| false);
-    use_screen_hint(hint_open);
 
     let odometer = if summary.lifetime >= 10_000_000 {
         "odometer xl"

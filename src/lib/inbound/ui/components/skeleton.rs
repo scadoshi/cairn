@@ -42,7 +42,10 @@ fn SkeletonSteps() -> Element {
 pub fn CounterSkeleton() -> Element {
     rsx! {
         Skeleton { label: "Loading counters", class: "item",
-            div { class: "h", h2 { GhostText { chars: 12 } } }
+            div { class: "h",
+                h2 { GhostText { chars: 12 } }
+                button { class: "btn-icon fill sq ghost-box", r#type: "button", disabled: true }
+            }
             SkeletonRows { labels: vec!["lifetime", "this year", "today"] }
             SkeletonSteps {}
         }
@@ -64,7 +67,10 @@ pub fn CounterScreenSkeleton() -> Element {
                 SkeletonSteps {}
             }
             Skeleton { label: "Loading every day", class: "item",
-                div { class: "h", h2 { "Every day" } }
+                div { class: "h",
+                    h2 { "Every day" }
+                    button { class: "help fill sq ghost-box", r#type: "button", disabled: true }
+                }
                 HeatGhost { columns: WEEKS + 1 }
             }
         }
@@ -95,8 +101,8 @@ mod tests {
         );
         assert_eq!(
             html.matches("ghost-box").count(),
-            4,
-            "four empty steps: {html}"
+            5,
+            "the pencil and four empty steps: {html}"
         );
     }
 
@@ -108,5 +114,9 @@ mod tests {
             "the grid's own empty shape: {html}"
         );
         assert_eq!(html.matches(r#"role="status""#).count(), 2, "{html}");
+        assert!(
+            html.contains(r#"class="help fill sq ghost-box""#),
+            "the section's ? as a shape: {html}"
+        );
     }
 }
