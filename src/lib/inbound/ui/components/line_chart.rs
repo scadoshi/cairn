@@ -7,11 +7,25 @@
 //! hash of the data, so a change remounts it and replays the draw, which is
 //! what makes a +1 on the counter visibly move the trend.
 
+use std::collections::hash_map::DefaultHasher;
 use std::hash::{Hash, Hasher};
 
 use dioxus::prelude::*;
 
 use crate::domain::counter::series::Shape;
+
+/// The viewBox and the plot's padding inside it, in viewBox units.
+const W: f64 = 320.0;
+const H: f64 = 140.0;
+const PAD_L: f64 = 30.0;
+const PAD_R: f64 = 8.0;
+const PAD_T: f64 = 10.0;
+const PAD_B: f64 = 22.0;
+
+/// What one character of a bottom label costs across the stretched viewBox,
+/// measured against the drawn chart rather than taken from the font's 8px
+/// advance.
+const CHAR_WIDTH: f64 = 6.2;
 
 /// One point: the label shown for it and its value.
 #[derive(Debug, Clone, PartialEq)]
@@ -20,6 +34,130 @@ pub struct Point {
     pub label: String,
     /// The value; `None` draws a gap.
     pub value: Option<f64>,
+}
+
+/// A count as a float.
+#[expect(
+    clippy::as_conversions,
+    clippy::cast_precision_loss,
+    reason = "counts and indices sit far below 2^53, so the float is exact; std has no From<usize> for f64"
+)]
+fn float(n: usize) -> f64 {
+    n as f64
+}
+
+/// Where `n` points land in the viewBox when the top of the plot is `max`.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Plot {
+    n: usize,
+    max: f64,
+}
+
+impl Plot {
+    /// The plot for `points` and `overlay`, topped at their largest value,
+    /// never below 1.
+    fn new(points: &[Point], overlay: &[Option<f64>]) -> Self {
+        let max = points
+            .iter()
+            .filter_map(|p| p.value)
+            .chain(overlay.iter().flatten().copied())
+            .fold(0.0_f64, f64::max)
+            .max(1.0);
+        Self {
+            n: points.len(),
+            max,
+        }
+    }
+
+    /// The x of point `i`.
+    fn x(self, i: usize) -> f64 {
+        if self.n <= 1 {
+            return PAD_L;
+        }
+        PAD_L + float(i) / float(self.n.saturating_sub(1)) * (W - PAD_L - PAD_R)
+    }
+
+    /// The y of value `v`.
+    fn y(self, v: f64) -> f64 {
+        H - PAD_B - (v / self.max) * (H - PAD_T - PAD_B)
+    }
+
+    /// `values` as smooth paths, one per run between gaps. Each path never
+    /// swings past its points, so a rest day beside a spike stays at zero.
+    fn segments(self, values: impl IntoIterator<Item = Option<f64>>) -> Vec<String> {
+        let mut out = Vec::new();
+        let mut cur: Vec<(f64, f64)> = Vec::new();
+        for (i, v) in values.into_iter().enumerate() {
+            if let Some(v) = v {
+                cur.push((self.x(i), self.y(v)));
+                continue;
+            }
+            if cur.len() > 1 {
+                out.push(orangui::curve(&cur));
+            }
+            cur.clear();
+        }
+        if cur.len() > 1 {
+            out.push(orangui::curve(&cur));
+        }
+        out
+    }
+
+    /// The bottom labels: every `every`th point, widened until the widest
+    /// label has a character of room, or with `every` at zero the first, the
+    /// middle and the last, each as its x, text and `text-anchor`. The ends
+    /// anchor inwards so they stay on the chart.
+    fn ticks(self, points: &[Point], every: usize) -> Vec<(f64, String, &'static str)> {
+        let n = self.n;
+        if every == 0 {
+            let at = |i: usize, anchor| points.get(i).map(|p| (self.x(i), p.label.clone(), anchor));
+            return [
+                at(0, "start"),
+                at(n / 2, "middle"),
+                at(n.saturating_sub(1), "end"),
+            ]
+            .into_iter()
+            .flatten()
+            .collect();
+        }
+        let widest = points
+            .iter()
+            .map(|p| p.label.chars().count())
+            .max()
+            .unwrap_or(0);
+        let needed = float(widest.saturating_add(1)) * CHAR_WIDTH;
+        let spacing = if n > 1 {
+            (W - PAD_L - PAD_R) / float(n.saturating_sub(1))
+        } else {
+            W
+        };
+        #[expect(
+            clippy::as_conversions,
+            clippy::cast_possible_truncation,
+            clippy::cast_sign_loss,
+            reason = "labels per gap is a small positive ratio, and an f64 to usize cast saturates rather than wrapping"
+        )]
+        let fits = (needed / spacing.max(0.1)).ceil() as usize;
+        let every = every.max(fits).max(1);
+        points
+            .iter()
+            .enumerate()
+            .filter(|(i, _)| i.checked_rem(every) == Some(0))
+            .map(|(i, p)| {
+                let anchor = match i {
+                    0 => "start",
+                    _ if i.saturating_add(every) >= n => "end",
+                    _ => "middle",
+                };
+                (self.x(i), p.label.clone(), anchor)
+            })
+            .collect()
+    }
+
+    /// The y of `v` held inside the plot, for the band and the fitted line.
+    fn clamped(self, v: f64) -> f64 {
+        self.y(v.clamp(0.0, self.max))
+    }
 }
 
 /// The chart.
@@ -41,171 +179,31 @@ pub fn LineChart(
     /// order the buckets happen to sit in.
     #[props(default)]
     trend: bool,
-    /// Label every nth point along the bottom. Zero, the default, labels
-    /// the first, the middle and the last, which is all there is room for
-    /// on a long series.
+    /// Label every nth point along the bottom, more sparsely when the labels
+    /// would touch. Zero, the default, labels the first, the middle and the
+    /// last, which is all there is room for on a long series.
     #[props(default)]
     label_every: usize,
 ) -> Element {
-    const W: f64 = 320.0;
-    const H: f64 = 140.0;
-    const PAD_L: f64 = 30.0;
-    const PAD_R: f64 = 8.0;
-    const PAD_T: f64 = 10.0;
-    const PAD_B: f64 = 22.0;
-
-    let n = points.len();
-    let max = points
-        .iter()
-        .filter_map(|p| p.value)
-        .chain(overlay.iter().flatten().copied())
-        .fold(0.0_f64, f64::max)
-        .max(1.0);
-
-    let x_of = |i: usize| {
-        if n <= 1 {
-            PAD_L
-        } else {
-            #[expect(
-                clippy::as_conversions,
-                clippy::cast_precision_loss,
-                reason = "counts and indices sit far below 2^53, so the float is exact; std has no From<usize> or From<u64> for f64"
-            )]
-            let t = i as f64 / n.saturating_sub(1) as f64;
-            PAD_L + t * (W - PAD_L - PAD_R)
-        }
-    };
-    let y_of = |v: f64| H - PAD_B - (v / max) * (H - PAD_T - PAD_B);
-
-    // Gaps (None) break the line into segments; each segment becomes a
-    // smooth path through its points that never swings past them, so a rest
-    // day beside a spike stays at zero.
-    let segments = |values: Vec<Option<f64>>| -> Vec<String> {
-        let mut out = Vec::new();
-        let mut cur: Vec<(f64, f64)> = Vec::new();
-        for (i, v) in values.iter().enumerate() {
-            if let Some(v) = v {
-                cur.push((x_of(i), y_of(*v)));
-            } else {
-                if cur.len() > 1 {
-                    out.push(orangui::curve(&cur));
-                }
-                cur.clear();
-            }
-        }
-        if cur.len() > 1 {
-            out.push(orangui::curve(&cur));
-        }
-        out
-    };
-    let line_segments = segments(points.iter().map(|p| p.value).collect());
-    let overlay_segments = segments(overlay.clone());
-
-    // Key on the data so a change remounts the svg and replays the draw.
-    let mut hasher = std::collections::hash_map::DefaultHasher::new();
-    for p in &points {
-        p.label.hash(&mut hasher);
-        p.value.map(f64::to_bits).hash(&mut hasher);
-    }
-    for v in &overlay {
-        v.map(f64::to_bits).hash(&mut hasher);
-    }
-    if let Some(f) = shape {
-        (f.slope.to_bits(), f.intercept.to_bits(), f.sd.to_bits()).hash(&mut hasher);
-    }
-    trend.hash(&mut hasher);
-    label_every.hash(&mut hasher);
-    let key = hasher.finish();
-
-    // (x position, text, anchor). Either every nth point, or the three that
-    // fit on a series too long to label.
-    //
-    // `label_every` is a floor, not the answer: forty weeks at every fifth
-    // still ran "12/29" into "02/02" with no gap between them. The stride
-    // widens until the labels have room, which is why no series has to
-    // carry a number tuned to its own longest label.
-    let step = if label_every > 0 {
-        let widest = points
-            .iter()
-            .map(|p| p.label.chars().count())
-            .max()
-            .unwrap_or(0);
-        // Measured against the real thing rather than from the font
-        // metrics: the viewBox is stretched horizontally to the card, so a
-        // character costs more than its 8px advance. One character of gap
-        // between neighbors on top.
-        #[expect(
-            clippy::as_conversions,
-            clippy::cast_precision_loss,
-            reason = "counts and indices sit far below 2^53, so the float is exact; std has no From<usize> or From<u64> for f64"
-        )]
-        let needed = widest.saturating_add(1) as f64 * 6.2;
-        let spacing = if n > 1 {
-            #[expect(
-                clippy::as_conversions,
-                clippy::cast_precision_loss,
-                reason = "counts and indices sit far below 2^53, so the float is exact; std has no From<usize> or From<u64> for f64"
-            )]
-            let gaps = n.saturating_sub(1) as f64;
-            (W - PAD_L - PAD_R) / gaps
-        } else {
-            W
-        };
-        #[expect(
-            clippy::as_conversions,
-            clippy::cast_possible_truncation,
-            clippy::cast_sign_loss,
-            reason = "labels per gap is a small positive ratio, and an f64 to usize cast saturates rather than wrapping"
-        )]
-        let fits = (needed / spacing.max(0.1)).ceil() as usize;
-        label_every.max(fits).max(1)
-    } else {
-        0
-    };
-    let label_every = step;
-    let ticks: Vec<(f64, String, &str)> = if label_every > 0 {
-        points
-            .iter()
-            .enumerate()
-            .filter(|(i, _)| i.checked_rem(label_every) == Some(0))
-            .map(|(i, p)| {
-                // The ends anchor inwards so they do not hang off the chart.
-                let anchor = if i == 0 {
-                    "start"
-                } else if i.saturating_add(label_every) >= n {
-                    "end"
-                } else {
-                    "middle"
-                };
-                (x_of(i), p.label.clone(), anchor)
-            })
-            .collect()
-    } else {
-        let at = |i: usize, anchor: &'static str| {
-            points.get(i).map(|p| (x_of(i), p.label.clone(), anchor))
-        };
-        [
-            at(0, "start"),
-            at(n / 2, "middle"),
-            at(n.saturating_sub(1), "end"),
-        ]
-        .into_iter()
-        .flatten()
-        .collect()
-    };
-    let baseline = y_of(0.0);
-    let top = y_of(max);
-    // Both are clamped into the plot: a band an average sits near the top of
-    // would otherwise reach above the axis, and a falling trend below zero.
-    let clamp = |v: f64| v.clamp(0.0, max);
+    let plot = Plot::new(&points, &overlay);
+    let line_segments = plot.segments(points.iter().map(|p| p.value));
+    let overlay_segments = plot.segments(overlay.iter().copied());
+    let ticks = plot.ticks(&points, label_every);
+    let (baseline, top, max) = (plot.y(0.0), plot.y(plot.max), plot.max);
+    // The band's top, height and mean line, one standard deviation either side.
     let band = shape.map(|f| {
-        let hi = y_of(clamp(f.mean + f.sd));
-        let lo = y_of(clamp(f.mean - f.sd));
-        (hi, (lo - hi).max(0.6), y_of(clamp(f.mean)))
+        let (hi, lo) = (plot.clamped(f.mean + f.sd), plot.clamped(f.mean - f.sd));
+        (hi, (lo - hi).max(0.6), plot.clamped(f.mean))
     });
+    let last = plot.n.saturating_sub(1);
     let trend_line = shape
         .filter(|_| trend)
-        .map(|f| (y_of(clamp(f.at(0))), y_of(clamp(f.at(n.saturating_sub(1))))));
+        .map(|f| (plot.clamped(f.at(0)), plot.clamped(f.at(last))));
+
+    // Key on the data so a change remounts the svg and replays the draw.
+    let mut hasher = DefaultHasher::new();
+    format!("{points:?}{overlay:?}{shape:?}{trend}{label_every}").hash(&mut hasher);
+    let key = hasher.finish();
 
     rsx! {
         svg {
@@ -249,5 +247,65 @@ pub fn LineChart(
                 path { class: "chart-line chart-overlay", d: "{seg}", path_length: "1" }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn points(values: &[Option<f64>]) -> Vec<Point> {
+        let point = |(i, value): (usize, &Option<f64>)| Point {
+            label: format!("{i:02}/01"),
+            value: *value,
+        };
+        values.iter().enumerate().map(point).collect()
+    }
+
+    #[test]
+    fn the_plot_spans_the_padding_and_a_gap_splits_the_line() {
+        let plot = Plot::new(&points(&[Some(4.0), None, Some(2.0)]), &[Some(8.0)]);
+        assert_eq!(plot, Plot { n: 3, max: 8.0 });
+        assert_eq!(
+            (plot.x(0), plot.x(2), plot.y(0.0), plot.y(8.0)),
+            (PAD_L, W - PAD_R, H - PAD_B, PAD_T)
+        );
+        assert_eq!((plot.clamped(-3.0), plot.clamped(20.0)), (H - PAD_B, PAD_T));
+        assert_eq!(
+            Plot::new(&[], &[]).max,
+            1.0,
+            "an empty plot still has height"
+        );
+        let runs = [
+            Some(1.0),
+            Some(2.0),
+            None,
+            Some(3.0),
+            Some(4.0),
+            None,
+            Some(5.0),
+        ];
+        assert_eq!(plot.segments(runs).len(), 2, "a lone point draws nothing");
+    }
+
+    #[test]
+    fn ticks_mark_the_ends_and_middle_or_widen_their_stride_to_fit() {
+        let anchors =
+            |t: Vec<(f64, String, &'static str)>| t.into_iter().map(|t| t.2).collect::<Vec<_>>();
+        assert_eq!(
+            anchors(Plot { n: 5, max: 1.0 }.ticks(&points(&[None; 5]), 0)),
+            ["start", "middle", "end"]
+        );
+        let ticks = Plot { n: 40, max: 1.0 }.ticks(&points(&[None; 40]), 5);
+        let gap = ticks
+            .get(1)
+            .zip(ticks.first())
+            .map(|(b, a)| b.0 - a.0)
+            .unwrap();
+        assert!(
+            gap >= 6.0 * CHAR_WIDTH,
+            "five-character labels with room: {gap}"
+        );
+        assert_eq!(anchors(ticks).last(), Some(&"end"));
     }
 }
