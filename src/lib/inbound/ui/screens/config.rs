@@ -28,7 +28,7 @@ use crate::inbound::ui::components::help::Help;
 use crate::inbound::ui::components::icon_drawer::{IconDrawer, IconHint};
 use crate::inbound::ui::components::theme_drawer::{ThemeDrawerOpen, ThemeHint};
 use crate::inbound::ui::{
-    self, SaveError, SharedStore, TOAST_NORMAL, bump_store_version, use_date_format, use_prefs,
+    self, SaveError, SharedStore, TOAST_LIFE, bump_store_version, use_date_format, use_prefs,
     use_store,
 };
 use crate::outbound::{app_icon, paths};
@@ -281,7 +281,7 @@ fn TestButton(picked: Celebration) -> Element {
             disabled: picked == Celebration::Off,
             onclick: move |_| {
                 if let Some(line) = celebration::celebrate(host, picked) {
-                    toast.success(line, ToastOptions::default().duration(TOAST_NORMAL));
+                    toast.success(line, ToastOptions::default().duration(TOAST_LIFE));
                 }
             },
             DockIcon { path: icons::PLAY }

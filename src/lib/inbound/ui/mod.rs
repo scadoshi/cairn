@@ -130,14 +130,10 @@ impl std::fmt::Debug for StoreVersion {
     }
 }
 
-/// How long a toast stays up, shared with zwipe so a confirmation does not
-/// linger twice as long in one app as the other. Re-exported at this path so
-/// call sites keep importing from `inbound::ui`.
-///
-/// Info toasts use `TOAST_QUICK` and the rest `TOAST_NORMAL`: the toast
-/// stack's timed fade reads each toast's life off its type on those two
-/// durations.
-pub use orangui::{TOAST_NORMAL, TOAST_QUICK};
+/// How long a toast stays up, about 10s for every kind, shared with zwipe so
+/// a toast does not linger longer in one app than the other. Re-exported at
+/// this path so call sites keep importing from `inbound::ui`.
+pub use orangui::TOAST_LIFE;
 
 /// Shows a toast a screen model asked for, with its kind and duration.
 pub fn raise(toasts: Toasts, toast: &Toast) {
