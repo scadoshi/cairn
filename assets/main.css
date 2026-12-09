@@ -69,7 +69,6 @@ input {
     --float-shadow: 0 1px 3px rgb(0 0 0 / 0.4), 0 0 18px rgb(0 0 0 / 0.42), 0 12px 30px -4px rgb(0 0 0 / 0.65);
     --rule: color-mix(in srgb, var(--text-primary) 16%, transparent);
     --bone: color-mix(in srgb, var(--text-primary) 11%, transparent);
-    --app-nav-h: 60px;
 }
 
 [class*="theme-"][class*="-light"] {
@@ -135,6 +134,7 @@ input {
     color: var(--text-primary);
     background: var(--bg-primary);
     font-size: 0.875rem;
+    --app-nav-h: 60px;
 }
 
 .screen-content {
