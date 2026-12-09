@@ -50,3 +50,17 @@ fn cairn_adds_no_heatmap_rules_of_its_own() {
         assert!(rule(own, selector).is_empty(), "{selector} in main.css");
     }
 }
+
+#[test]
+fn cairn_tunes_the_heatmap_through_the_kit_s_variables_alone() {
+    let root = rule(include_str!("../assets/main.css"), ".theme-root");
+    assert!(root.contains("--heat-color: var(--palette-6);"), "{root}");
+    assert!(root.contains("--heat-pitch: 14;"), "{root}");
+    for level in 1..=4 {
+        let own = include_str!("../assets/main.css");
+        assert!(
+            !own.contains(&format!(".heat-{level}")),
+            "heat-{level} in main.css"
+        );
+    }
+}

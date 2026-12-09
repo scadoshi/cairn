@@ -67,6 +67,10 @@ input {
     --fill-firm: color-mix(in srgb, var(--text-primary) 14%, transparent);
     --dock-button-size: 48px;
     --rule: color-mix(in srgb, var(--text-primary) 16%, transparent);
+    /* The heatmap in each theme's sixth palette slot (Gruvbox's aqua), a
+       12px day on a 14px pitch as near as the kit's 11 on 13 scales. */
+    --heat-color: var(--palette-6);
+    --heat-pitch: 14;
 }
 
 /* The squircle. */
