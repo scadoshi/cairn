@@ -301,17 +301,6 @@ h2 {
     min-height: 0;
 }
 
-/* The handle on the inner edge. */
-.sheet-form-drawer .sheet-handle,
-.sheet-form-side .sheet-handle {
-    top: 50%;
-    left: 7px;
-    width: 4px;
-    height: 40px;
-    translate: 0 -50%;
-    background: color-mix(in srgb, var(--text-primary) 28%, transparent);
-}
-
 /* The check rides the keyboard up, as the page's dock does. */
 .bottom-sheet .sheet-dock {
     position: absolute;
