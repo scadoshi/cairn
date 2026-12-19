@@ -58,7 +58,7 @@ input {
 /* Shape and depth tokens. Every surface you act on is a 14px squircle;
    only floating things (the dock, drawers, toasts) take the raised fill and the three-layer shadow. */
 .theme-root {
-    --sq: 14px;
+    --sq: calc(14px * var(--corner-scale, 1));
     --fill: color-mix(in srgb, var(--text-primary) 12%, transparent);
     --fill-hover: color-mix(in srgb, var(--text-primary) 18%, transparent);
     --fill-faint: color-mix(in srgb, var(--text-primary) 6%, transparent);
@@ -185,8 +185,8 @@ input {
 /* Icon squares: back, menu, and the drawers' icon rows. */
 .nav-sq {
     flex: none;
-    width: 36px;
-    height: 36px;
+    width: var(--control-md);
+    height: var(--control-md);
     background: var(--fill-faint);
 }
 
@@ -229,10 +229,10 @@ h2 {
 
 /* The ? after a title or label. */
 .help {
-    --sq: 12px;
+    --sq: calc(10px * var(--corner-scale, 1));
     flex: none;
-    width: 24px;
-    height: 24px;
+    width: var(--control-sm);
+    height: var(--control-sm);
     font-size: 0.75rem;
 }
 
@@ -273,9 +273,9 @@ h2 {
 
 /* The kit fills a drawer header's ?; Cairn sizes it like every other ?. */
 .bottom-sheet .sheet-header > .page-header-corner {
-    --sq: 12px;
-    width: 24px;
-    height: 24px;
+    --sq: calc(10px * var(--corner-scale, 1));
+    width: var(--control-sm);
+    height: var(--control-sm);
     min-width: 0;
     margin: 0;
     border-radius: var(--sq);
@@ -390,7 +390,7 @@ h2 {
     margin-top: 20px;
 }
 
-/* Read-only chips: the tone as text on a 16% tint of it, no outline. */
+/* Read-only chips: the kit's tone on its 12% tint, the sm height. */
 .chips {
     display: flex;
     flex-wrap: wrap;
@@ -398,12 +398,14 @@ h2 {
 }
 
 .stat-chip {
-    --sq: 11px;
+    --sq: calc(10px * var(--corner-scale, 1));
+    display: inline-flex;
+    align-items: center;
+    height: var(--control-sm);
     border: 0;
     font-size: 0.75rem;
     line-height: 1;
-    padding: 5px 7px;
-    background-color: color-mix(in srgb, var(--tone) 16%, transparent);
+    padding: 0 var(--control-pad-x-sm);
 }
 
 /* Label and count rows: label, figure, qualifier, every figure on one edge. */
@@ -430,9 +432,9 @@ h2 {
 }
 
 .btn-icon.fill {
-    --sq: 13px;
-    width: 26px;
-    height: 26px;
+    --sq: calc(10px * var(--corner-scale, 1));
+    width: var(--control-sm);
+    height: var(--control-sm);
     font-size: 15px;
 }
 
@@ -445,7 +447,7 @@ h2 {
 
 .steps > .fill {
     flex: 1;
-    height: 32px;
+    height: var(--control-md);
 }
 
 .quote .typed {
@@ -479,9 +481,9 @@ h2 {
 
 /* The + it points at, drawn small as the dock's own filled square. */
 .empty-line .key {
-    --sq: 13px;
-    width: 26px;
-    height: 26px;
+    --sq: calc(10px * var(--corner-scale, 1));
+    width: var(--control-sm);
+    height: var(--control-sm);
     margin-left: 4px;
     vertical-align: middle;
 }
@@ -544,7 +546,7 @@ h2 {
 }
 
 .opt {
-    height: var(--opt-height, 32px);
+    height: var(--control-md);
     font-size: 0.8125rem;
 }
 
@@ -569,8 +571,8 @@ h2 {
 
 .danger-btn {
     flex: none;
-    height: 32px;
-    padding: 0 12px;
+    height: var(--control-md);
+    padding: 0 var(--control-pad-x-md);
     margin-left: auto;
     background: var(--color-error);
     color: var(--bg-primary);
@@ -1099,7 +1101,7 @@ h2 {
     flex-wrap: wrap;
     align-items: center;
     gap: 8px;
-    min-height: 34px;
+    min-height: var(--control-md);
 }
 
 .line > .lab {
@@ -1131,8 +1133,8 @@ h2 {
 .chs .opt,
 .font-choice .opt,
 .ctl > .act {
-    height: 32px;
-    padding: 0 11px;
+    height: var(--control-md);
+    padding: 0 var(--control-pad-x-md);
     font-size: 0.8125rem;
 }
 
@@ -1156,13 +1158,13 @@ h2 {
 }
 
 .ctl > .pencil {
-    width: 32px;
-    height: 32px;
+    width: var(--control-md);
+    height: var(--control-md);
 }
 
 .ctl > .pencil svg {
-    width: 16px;
-    height: 16px;
+    width: 20px;
+    height: 20px;
 }
 
 /* What a file action did, right under its row: a path breaks wherever it
@@ -1244,7 +1246,6 @@ h2 {
 /* Each label left in the text color over its field: a field to the next
    label 1rem, a label to its field 0.5rem. */
 .counter-form {
-    --opt-height: 36px;
     display: flex;
     flex-direction: column;
 }
@@ -1334,13 +1335,13 @@ h2 {
 }
 
 .modes > .mode {
-    width: 32px;
-    height: 32px;
+    width: var(--control-md);
+    height: var(--control-md);
 }
 
 .modes > .mode svg {
-    width: 17px;
-    height: 17px;
+    width: 20px;
+    height: 20px;
 }
 
 /* ==================

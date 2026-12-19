@@ -1,5 +1,6 @@
-//! One radius: every surface you act on is the 14px squircle, `var(--sq)`. Small things redefine
-//! `--sq` to half their height so the corner never passes the middle. The icon tile and the
+//! One radius: every surface you act on is the 14px squircle, `var(--sq)`. A smaller control
+//! takes the kit's sm height and its 10px corner (14/36 of the height), and every corner is
+//! multiplied by the kit's `--corner-scale`, so it cuts as deep where squircles fall back to round. The icon tile and the
 //! confetti, sparks and popper bits keep their own shapes; the Pulse ring takes the squircle.
 
 mod common;
@@ -31,20 +32,37 @@ fn no_rule_sets_a_radius_of_its_own() {
     );
 }
 
+/// The corner each control height of the kit's scale takes: 14/36 of the height, 14px at most.
+const SCALE: [(&str, u32); 3] = [
+    ("var(--control-sm)", 10),
+    ("var(--control-md)", 14),
+    ("var(--control-lg)", 14),
+];
+
 #[test]
-fn a_smaller_corner_is_half_the_height() {
+fn every_corner_follows_the_kit_scale_and_its_corner_scale() {
     for r in rules() {
-        let (Some(sq), Some(height)) = (value(&r.body, "--sq"), value(&r.body, "height")) else {
+        let Some(sq) = value(&r.body, "--sq") else {
             continue;
         };
-        let px = |v: &str| v.trim_end_matches("px").parse::<u32>().ok();
-        if let (Some(sq), Some(height)) = (px(&sq), px(&height))
-            && sq < 14
-        {
+        // Scaled down where squircles fall back to round corners (iOS), as the kit's are.
+        let px = sq
+            .strip_prefix("calc(")
+            .and_then(|v| v.strip_suffix("px * var(--corner-scale, 1))"))
+            .and_then(|v| v.parse::<u32>().ok());
+        let Some(px) = px else {
+            panic!("{}: --sq {sq} does not take --corner-scale", r.selector);
+        };
+        assert!(px <= 14, "{}: --sq {px}px is over 14px", r.selector);
+        if let Some(height) = value(&r.body, "height") {
+            let corner = SCALE
+                .iter()
+                .find(|(token, _)| *token == height)
+                .map(|(_, c)| *c);
             assert_eq!(
-                sq * 2,
-                height,
-                "{}: --sq {sq}px on a {height}px box",
+                corner,
+                Some(px),
+                "{}: a {height} control takes the scale's height and corner",
                 r.selector
             );
         }
