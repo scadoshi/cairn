@@ -314,7 +314,8 @@ fn elements(src: &Source) -> Vec<Element> {
             || before.ends_with('{')
             || before.ends_with('}')
             || before.ends_with(',')
-            || before.ends_with(')'))
+            || before.ends_with(')')
+            || before.ends_with('"'))
         {
             continue;
         }
@@ -692,7 +693,7 @@ fn the_splitter_tells_code_from_strings_and_comments() {
 
 #[test]
 fn the_guard_sees_a_planted_clickable_line_and_size() {
-    let text = "rsx! { div { class: \"opens\", onclick: move |_| {}, span { \"x\" } } button { class: \"fill sq\", \"+1\" } }".to_owned();
+    let text = "rsx! { div { class: \"opens\", onclick: move |_| {}, span { \"x\" } } button { class: \"fill sq\", \"+1\" } p { \"Create \" span { class: \"key fill sq\" } } }".to_owned();
     let (code, strings) = split(&text);
     let src = Source {
         path: "plant.rs".to_owned(),
@@ -702,7 +703,7 @@ fn the_guard_sees_a_planted_clickable_line_and_size() {
     };
     let els = elements(&src);
     let tags: Vec<&str> = els.iter().map(|e| e.tag.as_str()).collect();
-    assert_eq!(tags, ["div", "span", "button"]);
+    assert_eq!(tags, ["div", "span", "button", "p", "span"]);
     assert!(clickable(&src, &els[0]) && !clickable(&src, &els[1]) && clickable(&src, &els[2]));
     assert_eq!(classes(&src, &els[2]), ["fill", "sq"]);
     assert!(draws_a_line("border-top", "1px solid var(--rule)"));
