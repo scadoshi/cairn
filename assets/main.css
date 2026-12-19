@@ -1367,11 +1367,6 @@ h2 {
     animation: none;
 }
 
-/* A card taller than the menu's room grows the menu to hold it. */
-:root:has(.hint-popover[data-menu-placed]) .sheet-form-side > .bottom-sheet:has(.menu-drawer-body) {
-    min-height: var(--menu-hint-room, 0px);
-}
-
 /* The menu is as tall as its rows up to the window, less the drawer's
    insets. Past that the rows scroll with the drawers' edge fades and the
    icon row stays at the foot. */

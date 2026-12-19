@@ -32,11 +32,47 @@ pub const fn lit_counter(route: &Route) -> Option<CounterId> {
 #[derive(Debug, Clone, Copy)]
 pub struct MenuOpen(pub Signal<bool>);
 
+/// Keeps the lit row in the menu's view. Run while the menu is shut (once its
+/// slide away is over, 260ms on), it sets the rows to where they open: the top
+/// when the lit row shows there, else the lit row centered. Run while it
+/// shows, it moves them only if the lit row is out of view, so a list the
+/// user is scrolling stays put.
+const LIT_ROW_JS: &str = r#"
+const sheet = document.querySelector('.sheet-form-side > .bottom-sheet:has(.menu-drawer-body)');
+const fix = () => {
+    const rows = sheet && sheet.querySelector('.menu-rows');
+    if (!rows) return;
+    const lit = rows.querySelector('[aria-current="page"]');
+    const room = rows.clientHeight;
+    const fade = 24;
+    let at = 0;
+    let h = 0;
+    if (lit) {
+        at = lit.getBoundingClientRect().top - rows.getBoundingClientRect().top + rows.scrollTop;
+        h = lit.offsetHeight;
+    }
+    if (sheet.classList.contains('show')) {
+        const top = at - rows.scrollTop;
+        if (!lit || (top >= 0 && top + h <= room)) return;
+    }
+    let want = lit && at + h > room - fade ? at - (room - h) / 2 : 0;
+    want = Math.max(0, Math.min(want, rows.scrollHeight - room));
+    if (Math.abs(rows.scrollTop - want) > 0.5) rows.scrollTop = want;
+};
+if (sheet && sheet.classList.contains('show')) fix();
+else setTimeout(fix, 260);
+"#;
+
 /// The menu drawer, open while `open` is.
 #[component]
 pub fn Menu(open: Signal<bool>, route: Route) -> Element {
     let on_home = route == Route::Home {};
     let on_settings = route == Route::Config {};
+    // Each open and close, and each new screen, keeps the lit row in view.
+    use_effect(use_reactive!(|route| {
+        let _ = (open(), route);
+        document::eval(LIT_ROW_JS);
+    }));
     rsx! {
         MenuDrawer { open,
             icons: rsx! {

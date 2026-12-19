@@ -17,25 +17,69 @@ const CHANGELOG_URL: &str = "https://scottyfermo.com/projects/cairn/changelog/";
 /// Places a hint opened from the menu inside the menu drawer, 16px in from
 /// its edges, its foot 16px over the drawer's. It measures the card and the
 /// drawer once the card is in the page and sets `--menu-hint-top` on the card,
-/// which the stylesheet keeps hidden until then, so the card shows only where
-/// it ends. A card taller than the drawer's room sets `--menu-hint-room`,
-/// which the drawer takes as its least height while the card is up.
+/// which the stylesheet keeps hidden until `data-menu-placed`, so the card
+/// shows only where it ends.
+///
+/// A card taller than the drawer's room (the "!" with no counters) needs the
+/// drawer to grow. The drawer's least height eases up first, on the drawers'
+/// curve, and the card shows once it has; when the card is gone it eases back
+/// down. Nothing in the drawer moves in one frame. The state lives on
+/// `window` so a hint opened mid-ease takes over from the height it finds.
 const MENU_HINT_JS: &str = r#"
+const S = window.__cairnMenuHint || (window.__cairnMenuHint = { gen: 0, anim: null, base: 0 });
+const gen = ++S.gen;
+const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const sheet = () => document.querySelector('.sheet-form-side > .bottom-sheet:has(.menu-drawer-body)');
+const ease = (menu, to, ms, done) => {
+    const from = menu.getBoundingClientRect().height;
+    if (S.anim) { S.anim.cancel(); S.anim = null; }
+    menu.style.minHeight = to == null ? '' : `${to}px`;
+    const end = menu.getBoundingClientRect().height;
+    if (still || Math.abs(end - from) < 0.5) { done(); return; }
+    const anim = menu.animate([{ minHeight: `${from}px` }, { minHeight: `${end}px` }],
+        { duration: ms, easing: 'cubic-bezier(0.2, 0.8, 0.3, 1)' });
+    S.anim = anim;
+    anim.onfinish = () => { if (S.anim === anim) S.anim = null; done(); };
+};
+const watch = () => {
+    if (gen !== S.gen) return;
+    const menu = sheet();
+    if (!menu) return;
+    if (!menu.classList.contains('show')) {
+        setTimeout(() => {
+            if (gen !== S.gen || menu.classList.contains('show')) return;
+            if (S.anim) { S.anim.cancel(); S.anim = null; }
+            menu.style.minHeight = '';
+        }, 260);
+        return;
+    }
+    if (document.querySelector('.hint-popover')) { requestAnimationFrame(watch); return; }
+    if (menu.style.minHeight) ease(menu, null, 180, () => {});
+};
 let frames = 30;
 const fit = () => {
+    if (gen !== S.gen) return;
     const pop = document.querySelector('.hint-popover[data-state="open"]');
-    const menu = document.querySelector('.sheet-form-side > .bottom-sheet.show:has(.menu-drawer-body)');
-    if (!pop || !menu) {
+    const menu = sheet();
+    if (!pop || !menu || !menu.classList.contains('show')) {
         if (--frames > 0) requestAnimationFrame(fit);
         return;
     }
     const box = menu.getBoundingClientRect();
+    if (!S.anim && !menu.style.minHeight) S.base = box.height;
     const h = pop.offsetHeight;
     const room = h + 32;
-    document.documentElement.style.setProperty('--menu-hint-room', `${room}px`);
-    const foot = box.top + Math.max(box.height, room);
-    pop.style.setProperty('--menu-hint-top', `${foot - 16 - h}px`);
-    pop.setAttribute('data-menu-placed', '');
+    const tall = room > S.base;
+    pop.style.setProperty('--menu-hint-top', `${box.top + Math.max(S.base, room) - 16 - h}px`);
+    const show = () => {
+        if (gen === S.gen && pop.isConnected && pop.dataset.state === 'open') {
+            pop.setAttribute('data-menu-placed', '');
+        }
+    };
+    if (tall) ease(menu, room, 240, show);
+    else if (menu.style.minHeight) ease(menu, null, 180, show);
+    else show();
+    requestAnimationFrame(watch);
 };
 requestAnimationFrame(fit);
 "#;
