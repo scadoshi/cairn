@@ -14,7 +14,8 @@ use crate::domain::preferences::Preferences;
 /// Standing against a yearly goal as of `today`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Pace {
-    /// The full-year target.
+    /// This year's target: the whole year's goal, or for a counter made this
+    /// year the goal's share of the days from its creation day on.
     pub goal: u32,
     /// Where the total should be today to finish exactly on time.
     pub target_today: u32,
@@ -121,17 +122,47 @@ fn ratio(total: u32, days: u32) -> f64 {
     }
 }
 
-/// Standing against `goal` given `total_this_year` on `today`.
+/// Standing against `goal` given `total_this_year` on `today`, counted from
+/// January 1, as for a counter made before this year.
+pub fn pace(goal: Goal, total_this_year: u32, today: NaiveDate) -> Pace {
+    pace_since(goal, total_this_year, today, NaiveDate::MIN)
+}
+
+/// Standing against `goal` given `total_this_year` on `today`, for a counter
+/// made on `created_on`.
+///
+/// A counter made before this year counts from January 1, and its line
+/// includes today. A counter made this year counts from its creation day:
+/// the year's target is the goal's share of the days from then through
+/// December 31, rounded up, and its line covers only the days before today,
+/// so it is on pace the day it is made. A creation day after `today` counts
+/// as today.
 #[expect(
     clippy::arithmetic_side_effects,
     reason = "u32 values widened to u64 or i64 before multiplying or subtracting, so no product or difference can overflow"
 )]
-pub fn pace(goal: Goal, total_this_year: u32, today: NaiveDate) -> Pace {
+pub fn pace_since(
+    goal: Goal,
+    total_this_year: u32,
+    today: NaiveDate,
+    created_on: NaiveDate,
+) -> Pace {
     let year_len = days_in_year(today.year());
     let day = today.ordinal();
-    let yearly = goal.yearly(year_len);
-    // yearly * day / year_len, in u64 so a big goal can't overflow u32.
-    let target_today = (u64::from(yearly) * u64::from(day) / u64::from(year_len))
+    let full = goal.yearly(year_len);
+    let (yearly, due_days) = if created_on.year() < today.year() {
+        (full, day)
+    } else {
+        let start = created_on.min(today).ordinal();
+        let window = year_len.saturating_sub(start).saturating_add(1);
+        let share = (u64::from(full) * u64::from(window)).div_ceil(u64::from(year_len));
+        (
+            u32::try_from(share).unwrap_or(u32::MAX),
+            day.saturating_sub(start),
+        )
+    };
+    // full * due_days / year_len, in u64 so a big goal can't overflow u32.
+    let target_today = (u64::from(full) * u64::from(due_days) / u64::from(year_len))
         .try_into()
         .unwrap_or(u32::MAX);
     let remaining = i64::from(yearly) - i64::from(total_this_year);
@@ -156,6 +187,7 @@ fn summarize_year(
     year: i32,
     today: NaiveDate,
     goal: Option<Goal>,
+    created_on: NaiveDate,
 ) -> YearSummary {
     let in_year = entries.iter().filter(|e| e.day.year() == year);
     let mut total = 0u32;
@@ -173,7 +205,7 @@ fn summarize_year(
         std::cmp::Ordering::Equal => today.ordinal(),
     };
     let pace = match goal {
-        Some(g) if year == today.year() => Some(pace(g, total, today)),
+        Some(g) if year == today.year() => Some(pace_since(g, total, today, created_on)),
         _ => None,
     };
     YearSummary {
@@ -292,10 +324,23 @@ pub fn summarize(entries: &[DayCount], goal: Option<Goal>, today: NaiveDate) -> 
 }
 
 /// Computes the full [`Summary`] for one counter under the given rules:
-/// rest days don't break streaks or count against consistency.
+/// rest days don't break streaks or count against consistency. Pace counts
+/// from January 1.
 pub fn summarize_with(
     entries: &[DayCount],
     goal: Option<Goal>,
+    today: NaiveDate,
+    prefs: &Preferences,
+) -> Summary {
+    summarize_since(entries, goal, NaiveDate::MIN, today, prefs)
+}
+
+/// [`summarize_with`] for a counter made on `created_on`, whose pace counts
+/// from that day in the year it was made (see [`pace_since`]).
+pub fn summarize_since(
+    entries: &[DayCount],
+    goal: Option<Goal>,
+    created_on: NaiveDate,
     today: NaiveDate,
     prefs: &Preferences,
 ) -> Summary {
@@ -330,9 +375,9 @@ pub fn summarize_with(
     year_list.reverse();
     let years: Vec<YearSummary> = year_list
         .into_iter()
-        .map(|y| summarize_year(entries, y, today, goal))
+        .map(|y| summarize_year(entries, y, today, goal, created_on))
         .collect();
-    let this_year = summarize_year(entries, today.year(), today, goal);
+    let this_year = summarize_year(entries, today.year(), today, goal, created_on);
 
     let best_day = entries
         .iter()
@@ -989,5 +1034,128 @@ mod tests {
     fn marks_are_in_order_and_end_at_the_whole_goal() {
         assert!(GOAL_MARKS.windows(2).all(|w| w[0] < w[1]));
         assert_eq!(GOAL_MARKS.last().copied(), Some(100));
+    }
+}
+
+#[cfg(test)]
+mod pace_since_tests {
+    use super::*;
+
+    fn d(y: i32, m: u32, day: u32) -> NaiveDate {
+        NaiveDate::from_ymd_opt(y, m, day).unwrap()
+    }
+
+    #[test]
+    fn a_counter_made_today_is_on_pace_and_asks_one_days_share() {
+        let today = d(2026, 12, 19);
+        let p = pace_since(Goal::per_day(10).unwrap(), 0, today, today);
+        // 13 days from December 19 through 31.
+        assert_eq!(p.goal, 130);
+        assert_eq!(p.target_today, 0);
+        assert_eq!(p.delta, 0, "not behind on the day it is made");
+        assert!(
+            (p.needed_per_day - 10.0).abs() < 1e-9,
+            "{}",
+            p.needed_per_day
+        );
+        assert_eq!(pace_remaining_today(&p, 0), 10);
+    }
+
+    #[test]
+    fn a_big_yearly_goal_made_in_december_asks_its_daily_share() {
+        let today = d(2026, 12, 19);
+        let p = pace_since(Goal::per_year(3_650_000).unwrap(), 0, today, today);
+        assert_eq!(p.goal, 130_000);
+        assert_eq!(p.delta, 0);
+        assert!(
+            (p.needed_per_day - 10_000.0).abs() < 1e-9,
+            "{}",
+            p.needed_per_day
+        );
+        let from_january = pace(Goal::per_year(3_650_000).unwrap(), 0, today);
+        assert!(from_january.needed_per_day > 280_000.0);
+    }
+
+    #[test]
+    fn a_counter_made_mid_year_counts_the_days_since() {
+        let made = d(2026, 7, 1);
+        assert_eq!(made.ordinal(), 182);
+        let p = pace_since(Goal::per_day(10).unwrap(), 1000, d(2026, 12, 19), made);
+        // 184 days from July 1 through December 31; 171 of them before today.
+        assert_eq!(p.goal, 1840);
+        assert_eq!(p.target_today, 1710);
+        assert_eq!(p.delta, -710);
+        assert_eq!(p.remaining, 840);
+        assert!((p.needed_per_day - 840.0 / 13.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn the_days_share_falls_due_once_the_day_is_over() {
+        let made = d(2026, 1, 1);
+        let goal = Goal::per_day(10).unwrap();
+        assert_eq!(pace_since(goal, 0, made, made).target_today, 0);
+        assert_eq!(pace_since(goal, 0, d(2026, 1, 2), made).target_today, 10);
+        assert_eq!(pace_since(goal, 0, made, made).goal, 3650);
+    }
+
+    #[test]
+    fn a_counter_made_before_this_year_counts_from_january() {
+        let today = d(2026, 4, 10);
+        for goal in [
+            Goal::per_year(3650).unwrap(),
+            Goal::per_week(70).unwrap(),
+            Goal::per_day(10).unwrap(),
+        ] {
+            for made in [d(2025, 3, 1), d(2025, 12, 31), NaiveDate::MIN] {
+                assert_eq!(
+                    pace_since(goal, 900, today, made),
+                    pace(goal, 900, today),
+                    "{goal:?} made {made}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn a_creation_day_after_today_counts_as_today() {
+        let today = d(2026, 12, 19);
+        let goal = Goal::per_day(10).unwrap();
+        assert_eq!(
+            pace_since(goal, 0, today, d(2026, 12, 25)),
+            pace_since(goal, 0, today, today)
+        );
+        assert_eq!(
+            pace_since(goal, 0, today, d(2027, 2, 1)),
+            pace_since(goal, 0, today, today)
+        );
+    }
+
+    #[test]
+    fn a_rounded_share_never_lets_the_goal_slip() {
+        // 1000 a year from July 1: 184/365 of it is 504.1, asked as 505.
+        let p = pace_since(
+            Goal::per_year(1000).unwrap(),
+            0,
+            d(2026, 7, 1),
+            d(2026, 7, 1),
+        );
+        assert_eq!(p.goal, 505);
+    }
+
+    #[test]
+    fn the_summary_carries_the_creation_day_into_this_years_pace() {
+        let today = d(2026, 12, 19);
+        let entries = [DayCount {
+            day: today,
+            count: 4,
+        }];
+        let per_day = Goal::per_day(10).unwrap();
+        let goal = Some(per_day);
+        let prefs = Preferences::default();
+        let since = summarize_since(&entries, goal, today, today, &prefs);
+        assert_eq!(since.this_year.pace.as_ref().map(|p| p.delta), Some(4));
+        let from_january = summarize_with(&entries, goal, today, &prefs);
+        assert_eq!(from_january.this_year.pace, Some(pace(per_day, 4, today)));
+        assert!(since.years.iter().skip(1).all(|y| y.pace.is_none()));
     }
 }

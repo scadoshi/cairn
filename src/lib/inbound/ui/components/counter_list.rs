@@ -59,7 +59,13 @@ fn CounterSection(
     let counter = row.counter().clone();
     let prefs = use_prefs()();
     let shown = ui::shown_day();
-    let summary = counter::stats::summarize_with(row.entries(), counter.goal, shown, &prefs);
+    let summary = counter::stats::summarize_since(
+        row.entries(),
+        counter.goal,
+        counter.created_on,
+        shown,
+        &prefs,
+    );
     let id = counter.id;
     let step = i64::from(counter.step.get());
     let confirm_minus = prefs.confirm_minus;

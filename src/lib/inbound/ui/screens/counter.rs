@@ -32,6 +32,16 @@ use crate::screens::tap::Outcome;
 /// long after the dialog opens.
 const DELETE_WAIT_SECS: u8 = 3;
 
+/// The delete confirm's body, naming the logged days only when there are
+/// some.
+fn delete_body(days: usize) -> String {
+    if days == 0 {
+        "This removes the counter. There is no undo.".to_owned()
+    } else {
+        format!("This removes the counter and all {days} of its logged days. There is no undo.")
+    }
+}
+
 /// Performs what the counter screen's model asks: the store's reads and
 /// writes, the toasts and celebrations, and the way back to Home.
 #[derive(Clone, Copy)]
@@ -170,7 +180,7 @@ pub fn CounterScreen(id: i64) -> Element {
     };
     let now = ui::shown_day();
     let prefs = tap_prefs();
-    let summary = counter::stats::summarize_with(&entries, c.goal, now, &prefs);
+    let summary = counter::stats::summarize_since(&entries, c.goal, c.created_on, now, &prefs);
 
     rsx! {
         div { class: "screen-content",
@@ -240,10 +250,7 @@ pub fn CounterScreen(id: i64) -> Element {
         ConfirmDialog {
             open: confirm_delete,
             title: format!("Delete {}?", c.name),
-            body: format!(
-                "This removes the counter and all {} of its logged days. There is no undo.",
-                entries.len()
-            ),
+            body: delete_body(entries.len()),
             confirm_label: "Delete",
             on_confirm: move |()| dispatch.call(Action::Delete),
             wait_secs: DELETE_WAIT_SECS,
@@ -386,6 +393,27 @@ mod tests {
             SHOWN.with(Cell::get),
             Some(second.id),
             "the screen draws the counter it moved to"
+        );
+    }
+}
+
+#[cfg(test)]
+mod delete_body_tests {
+    use super::delete_body;
+
+    #[test]
+    fn the_confirm_names_the_logged_days_only_when_there_are_some() {
+        assert_eq!(
+            delete_body(0),
+            "This removes the counter. There is no undo."
+        );
+        assert_eq!(
+            delete_body(1),
+            "This removes the counter and all 1 of its logged days. There is no undo."
+        );
+        assert_eq!(
+            delete_body(42),
+            "This removes the counter and all 42 of its logged days. There is no undo."
         );
     }
 }
