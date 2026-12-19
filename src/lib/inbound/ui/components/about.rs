@@ -14,6 +14,28 @@ const SITE_URL: &str = "https://scottyfermo.com";
 /// Cairn's changelog, which the portfolio serves; the app has no other.
 const CHANGELOG_URL: &str = "https://scottyfermo.com/projects/cairn/changelog/";
 
+/// Keeps a hint opened from the menu inside the menu drawer, 16px in from
+/// its top and bottom. The menu is only as tall as its rows, so the card the
+/// kit drops below the "!" would hang past its foot; this lifts it by
+/// `--menu-hint-dy`, which the stylesheet applies only while the menu is
+/// open. It reads the layout top, not the box, so the card's entrance motion
+/// doesn't skew it, and runs for a few frames while the kit places the card.
+const MENU_HINT_JS: &str = r#"
+let frames = 12;
+const fit = () => {
+    const pop = document.querySelector('.hint-popover[data-state="open"]');
+    const menu = document.querySelector('.sheet-form-side > .bottom-sheet.show');
+    if (pop && menu) {
+        const box = menu.getBoundingClientRect();
+        const top = parseFloat(getComputedStyle(pop).top);
+        const want = Math.max(box.top + 16, Math.min(top, box.bottom - 16 - pop.offsetHeight));
+        pop.style.setProperty('--menu-hint-dy', `${want - top}px`);
+    }
+    if (--frames > 0) requestAnimationFrame(fit);
+};
+requestAnimationFrame(fit);
+"#;
+
 /// The "!" and the dialog it opens.
 #[component]
 pub fn AboutButton() -> Element {
@@ -26,7 +48,12 @@ pub fn AboutButton() -> Element {
             actions: vec![DialogAction::Link { label: "scottyfermo.com".into(), href: SITE_URL.into() }],
             HintLine { "I made Cairn as a personal tool. My other projects are on my site." }
         }
-        MenuSquare { label: "From the developer", onclick: move |()| open.set(true),
+        MenuSquare {
+            label: "From the developer",
+            onclick: move |()| {
+                open.set(true);
+                document::eval(MENU_HINT_JS);
+            },
             DockIcon { path: BANG }
         }
     }
@@ -45,7 +72,12 @@ pub fn VersionButton() -> Element {
             actions: vec![DialogAction::Link { label: "Changelog".into(), href: CHANGELOG_URL.into() }],
             HintLine { "Version {APP_VERSION}" }
         }
-        MenuSquare { label: "About", onclick: move |()| open.set(true),
+        MenuSquare {
+            label: "About",
+            onclick: move |()| {
+                open.set(true);
+                document::eval(MENU_HINT_JS);
+            },
             DockIcon { path: INFO }
         }
     }

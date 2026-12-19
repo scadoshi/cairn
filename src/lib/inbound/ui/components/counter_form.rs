@@ -246,7 +246,6 @@ pub fn CounterForm(state: CounterFormState, on_enter: EventHandler<()>) -> Eleme
                 value: amount,
                 id: "counter_goal",
                 label: "Goal",
-                placeholder: "Not set",
                 inputmode: "numeric",
                 filter: move |typed: String| amount_typed(&typed),
                 error: field_error(&errors.goal),
@@ -255,11 +254,10 @@ pub fn CounterForm(state: CounterFormState, on_enter: EventHandler<()>) -> Eleme
             {choices("opts", [GoalUnit::Day, GoalUnit::Week, GoalUnit::Year], |u| u == unit(), |u| u.label().to_owned(), move |u| unit.set(u))}
             if let Some(parts) = preview {
                 div { class: "chips",
-                    for (text, entered) in parts {
-                        span {
-                            class: if entered { "stat-chip stat-chip-fact" } else { "stat-chip stat-chip-muted" },
-                            "{text}"
-                        }
+                    // Every part is a plain fact, the typed one and the two
+                    // worked out from it alike.
+                    for (text, _) in parts {
+                        span { class: "stat-chip stat-chip-fact", "{text}" }
                     }
                 }
             }

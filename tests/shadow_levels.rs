@@ -1,5 +1,6 @@
 //! Feed plus floating chrome: content sits flat on the page, and only what floats over it casts the
-//! kit's three-layer shadow, all from one rule; the kit's dialogs cast their own. A celebration's sparks glow, which is light, not depth.
+//! kit's three-layer shadow, all from one rule; the kit's dialogs cast their own. Buttons cast
+//! the kit's control shadow, and only buttons do. A celebration's sparks glow, which is light, not depth.
 
 mod common;
 
@@ -25,7 +26,15 @@ fn nothing_else_casts_a_shadow() {
         .into_iter()
         .filter(|r| r.selector != ".levelup-spark")
         .filter(|r| {
-            value(&r.body, "box-shadow").is_some_and(|v| v != "var(--shadow-md)" && v != "none")
+            value(&r.body, "box-shadow").is_some_and(|v| {
+                !matches!(
+                    v.as_str(),
+                    "var(--shadow-md)"
+                        | "none"
+                        | "var(--shadow-control)"
+                        | "var(--shadow-control-hover)"
+                )
+            })
         })
         .map(|r| r.selector)
         .collect();
@@ -34,4 +43,25 @@ fn nothing_else_casts_a_shadow() {
         "content sits flat:\n{}",
         shadowed.join("\n")
     );
+}
+
+#[test]
+fn only_buttons_cast_the_control_shadow() {
+    let lifted: Vec<String> = rules()
+        .into_iter()
+        .filter(|r| {
+            value(&r.body, "box-shadow").is_some_and(|v| v.starts_with("var(--shadow-control"))
+        })
+        .map(|r| r.selector)
+        .collect();
+    assert!(
+        !lifted.is_empty(),
+        "Cairn's buttons cast the control shadow"
+    );
+    for selector in lifted {
+        assert!(
+            selector.starts_with("button.fill"),
+            "{selector} is not a button"
+        );
+    }
 }

@@ -1,8 +1,8 @@
 //! The main menu, a right drawer behind the header's menu square: Home and
 //! every counter as rows in Home's order, the one on view lit, over a row of
-//! icon squares for Settings, the developer's "!", About and the themes. The
-//! link for the screen on view is hidden (Home, Settings); a counter's own
-//! row stays, lit.
+//! icon squares for Settings, the developer's "!", About and the themes.
+//! Every row and square shows on every screen; the one for the screen on
+//! view is lit.
 //!
 //! The open state is app-wide ([`MenuOpen`], provided at the root), so a tap
 //! on an entry only navigates: the header then closes the drawer over the
@@ -40,16 +40,12 @@ pub fn Menu(open: Signal<bool>, route: Route) -> Element {
     rsx! {
         MenuDrawer { open,
             icons: rsx! {
-                if !on_settings {
-                    SettingsIcon {}
-                }
+                SettingsIcon { lit: on_settings, open }
                 AboutButton {}
                 VersionButton {}
                 ThemeButton { open }
             },
-            if !on_home {
-                HomeRow {}
-            }
+            HomeRow { lit: on_home, open }
             CounterRows { open, route }
         }
     }
@@ -107,29 +103,39 @@ fn CounterRow(id: CounterId, name: String, lit: bool, mut open: Signal<bool>) ->
     }
 }
 
-/// The row back to Home, on every other screen.
+/// The row to Home, lit on Home, where a tap only closes the menu.
 #[component]
-fn HomeRow() -> Element {
+fn HomeRow(lit: bool, mut open: Signal<bool>) -> Element {
     let nav = use_navigator();
     rsx! {
         MenuRow {
             label: "Home",
+            lit,
             onclick: move |()| {
-                nav.push(Route::Home {});
+                if lit {
+                    open.set(false);
+                } else {
+                    nav.push(Route::Home {});
+                }
             },
         }
     }
 }
 
-/// The Settings square, on every other screen.
+/// The Settings square, lit on Settings, where a tap only closes the menu.
 #[component]
-fn SettingsIcon() -> Element {
+fn SettingsIcon(lit: bool, mut open: Signal<bool>) -> Element {
     let nav = use_navigator();
     rsx! {
         MenuSquare {
             label: "Settings",
+            lit,
             onclick: move |()| {
-                nav.push(Route::Config {});
+                if lit {
+                    open.set(false);
+                } else {
+                    nav.push(Route::Config {});
+                }
             },
             DockIcon { path: COG }
         }

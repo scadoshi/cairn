@@ -109,7 +109,7 @@ fn CounterSection(
                             span { class: "stat-chip stat-chip-success", "goal met" }
                         }
                         if let Some(left) = pace_today {
-                            span { class: "stat-chip stat-chip-muted", Num { text: format::thousands(left) } " to pace" }
+                            span { class: "stat-chip stat-chip-fact", Num { text: format::thousands(left) } " to pace" }
                         }
                     }
                 }

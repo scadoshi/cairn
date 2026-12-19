@@ -28,6 +28,10 @@ use crate::inbound::ui::{self, SharedStore, use_prefs, use_store};
 use crate::screens::counter::{Action, Best, Effect, Loaded, State, Trend};
 use crate::screens::tap::Outcome;
 
+/// Deleting a counter takes its whole history, so the confirm waits this
+/// long after the dialog opens.
+const DELETE_WAIT_SECS: u8 = 3;
+
 /// Performs what the counter screen's model asks: the store's reads and
 /// writes, the toasts and celebrations, and the way back to Home.
 #[derive(Clone, Copy)]
@@ -229,7 +233,7 @@ pub fn CounterScreen(id: i64) -> Element {
                 HintBullet { "Tap a section's " HintKey { "?" } " for what it shows" }
                 HintBullet { "Subtracting stops at zero" }
                 HintBullet { HintKey { EditIcon {} } " at the bottom right edits the counter" }
-                HintBullet { HintKey { danger: true, "Delete" } " at the bottom takes the whole history with it" }
+                HintBullet { HintKey { "Delete" } " at the bottom takes the whole history with it" }
             }
         }
         EditDrawer { open: rename_open, counter: c.clone(), on_saved: move |()| dispatch.call(Action::Load) }
@@ -242,6 +246,7 @@ pub fn CounterScreen(id: i64) -> Element {
             ),
             confirm_label: "Delete",
             on_confirm: move |()| dispatch.call(Action::Delete),
+            wait_secs: DELETE_WAIT_SECS,
         }
     }
 }

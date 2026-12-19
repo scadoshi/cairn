@@ -115,14 +115,32 @@ input {
     font-weight: 700;
 }
 
+/* Cairn's own buttons cast the kit's control shadow, as its squares do:
+   under a pointer the fill lightens and the shadow deepens, pressed the
+   button darkens and sits down with no shadow. A disabled one keeps its
+   shadow and answers neither. A skeleton's ghost stays flat. */
+button.fill:not(:active, .ghost-box) {
+    box-shadow: var(--shadow-control);
+    transition: box-shadow 150ms ease, filter 150ms ease, background-color 150ms ease;
+}
+
 @media (hover: hover) {
-    .fill:not(.on):hover {
+    button.fill:not(:active, :disabled, .ghost-box):hover {
+        box-shadow: var(--shadow-control-hover);
+    }
+
+    .fill:not(.on, :disabled):hover {
         background: var(--fill-hover);
     }
 }
 
-.fill:active {
-    opacity: 0.7;
+button.fill:not(:disabled):active {
+    box-shadow: none;
+    filter: brightness(var(--control-press-brightness));
+}
+
+.fill:disabled {
+    cursor: default;
 }
 
 .screen {
@@ -172,6 +190,9 @@ input {
     align-items: center;
     gap: 8px;
     background: var(--bg-primary);
+    /* The full-bleed line that sets the header apart from the page, the
+       kit's; it slides away with the bar. */
+    border-bottom: 1px solid var(--border-primary);
 }
 
 .bar h1 {
@@ -280,7 +301,6 @@ h2 {
     margin: 0;
     border-radius: var(--sq);
     font-size: 0.75rem;
-    box-shadow: none;
 }
 
 .bottom-sheet .sheet-header > .modes {
@@ -409,6 +429,9 @@ h2 {
     display: inline-flex;
     align-items: center;
     height: var(--control-sm);
+    /* A flex row drops the space between the figure and its words, so
+       the gap puts back one character's width. */
+    column-gap: 1ch;
     border: 0;
     font-size: 0.75rem;
     line-height: 1;
@@ -581,9 +604,6 @@ h2 {
     height: var(--control-md);
     padding: 0 var(--control-pad-x-md);
     margin-left: auto;
-    background: var(--color-error);
-    color: var(--bg-primary);
-    font-weight: 700;
 }
 
 /* ==================
@@ -1314,6 +1334,32 @@ h2 {
     min-height: 60px;
 }
 
+/* An App icon row is plain, as a Themes row is: no frame and no fill until
+   it is hovered or picked. */
+.sheet-form-drawer .pref-row:has(.app-icon-tile):not(.selected) {
+    border-color: transparent;
+    background: none;
+    color: var(--text-primary);
+}
+
+@media (hover: hover) {
+    .sheet-form-drawer .pref-row:has(.app-icon-tile):not(.selected, :disabled):hover {
+        background: color-mix(in srgb, var(--text-primary) 8%, transparent);
+    }
+}
+
+/* A hint from the menu's icon row (the ! and the i) stays inside the
+   menu drawer, 16px in from its edges. The kit's placing script keeps only
+   a task drawer's hints inside it, so the menu's open state sets the card's
+   sides here and lifts it by what about.rs measures. */
+:root:has(.sheet-form-side > .bottom-sheet.show .menu-drawer-body) .hint-popover {
+    --menu-inset: calc(env(safe-area-inset-right, 0px) + var(--space-3));
+    left: auto;
+    right: calc(var(--menu-inset) + 16px);
+    width: calc(min(25rem, 100vw - 3 * var(--space-3)) - 32px);
+    translate: 0 var(--menu-hint-dy, 0px);
+}
+
 .app-icon-tile {
     display: flex;
     align-items: center;
@@ -1349,6 +1395,12 @@ h2 {
 .modes > .mode svg {
     width: 20px;
     height: 20px;
+}
+
+/* Light for a dark-only theme: the kit's disabled icon square, its icon
+   dimmed, so it reads as out of reach. */
+.modes > .mode:disabled {
+    color: color-mix(in srgb, var(--text-primary) 35%, var(--bg-primary));
 }
 
 /* ==================
