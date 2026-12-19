@@ -113,6 +113,7 @@ pub fn IconDrawer(mut open: Signal<bool>, mut icon: Signal<ThemeConfig>) -> Elem
                     // shows the theme's and leaves it alone.
                     Modes {
                         dark: if matching { shown.is_dark } else { dark },
+                        dark_only: if matching { shown.is_dark_only() } else { held().is_dark_only() },
                         on_pick: move |is_dark| {
                             let next = mode_pick(model.peek().shown(), is_dark);
                             if let Some(next) = next {

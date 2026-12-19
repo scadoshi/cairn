@@ -39,9 +39,16 @@ pub fn follow_icon(prefs: &Preferences, kept: &ThemeConfig) -> Result<Option<The
 }
 
 /// Light and dark as two squares in a drawer's header, the one `dark` names
-/// lit. `on_pick` hears whether dark was picked.
+/// lit. `on_pick` hears whether dark was picked. For a theme with no light
+/// mode (`dark_only`) dark is lit and light is disabled, as the kit's pair
+/// draws it.
 #[component]
-pub fn Modes(dark: bool, on_pick: EventHandler<bool>) -> Element {
+pub fn Modes(
+    dark: bool,
+    #[props(default)] dark_only: bool,
+    on_pick: EventHandler<bool>,
+) -> Element {
+    let dark = dark || dark_only;
     rsx! {
         span { class: "modes",
             for (is_dark, label) in [(false, "Light"), (true, "Dark")] {
@@ -50,6 +57,7 @@ pub fn Modes(dark: bool, on_pick: EventHandler<bool>) -> Element {
                     r#type: "button",
                     aria_label: label,
                     "aria-pressed": if dark == is_dark { "true" } else { "false" },
+                    disabled: dark_only && !is_dark,
                     onclick: move |_| on_pick.call(is_dark),
                     ModeIcon { dark: is_dark }
                 }
@@ -107,6 +115,7 @@ pub fn ThemeDrawer(open: Signal<bool>) -> Element {
                 trailing: rsx! {
                     Modes {
                         dark: shown.is_dark,
+                        dark_only: shown.is_dark_only(),
                         on_pick: move |is_dark| {
                             let next = ThemeConfig { name: shown.name.clone(), is_dark };
                             theme.set(next.clone());
@@ -185,7 +194,7 @@ mod tests {
         assert_eq!(html.matches("pref-row selected").count(), 1, "{html}");
         assert!(
             html.contains(
-                r#"class="pref-row selected"><div class="pref-row-inner"><span>Nord</span>"#
+                r#"class="pref-row selected"><div class="pref-row-inner"><span class="pref-row-name">Nord</span>"#
             ),
             "{html}"
         );

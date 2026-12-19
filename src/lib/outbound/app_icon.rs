@@ -49,14 +49,15 @@ pub fn replace_retired() -> Result<(), String> {
     }
 }
 
-/// Switches the icon to `icon`'s colors. On iOS the OS shows its own alert
+/// Switches the icon to `icon`'s colors; a theme with no light mode draws its
+/// dark icon in either mode. On iOS the OS shows its own alert
 /// saying the icon changed.
 ///
 /// # Errors
 ///
 /// The OS's message when it refuses to switch the icon. Off iOS this never fails.
 pub fn set(icon: &ThemeConfig) -> Result<(), String> {
-    imp::set(alternate_name(icon).as_deref())
+    imp::set(alternate_name(&icon.clone().in_supported_mode()).as_deref())
 }
 
 /// Switches the icon to `icon`'s colors unless it already shows them, so the
@@ -66,7 +67,7 @@ pub fn set(icon: &ThemeConfig) -> Result<(), String> {
 ///
 /// The OS's message when it refuses the switch, as [`set`] returns it.
 pub fn show(icon: &ThemeConfig) -> Result<(), String> {
-    if current() == *icon {
+    if current() == icon.clone().in_supported_mode() {
         Ok(())
     } else {
         set(icon)
@@ -203,10 +204,11 @@ mod tests {
         for theme in orangui::ALLOWED_THEMES {
             for is_dark in [true, false] {
                 let png = dir.join(format!("{theme}-{}.png", mode(is_dark)));
-                if icon(theme, is_dark) == primary() {
+                if icon(theme, is_dark) == primary() || (!is_dark && orangui::is_dark_only(theme)) {
                     assert!(
                         !png.exists(),
-                        "the primary icon is assets/favicon, not an alternate"
+                        "{theme} {} is the primary or has no such mode, so no alternate",
+                        mode(is_dark)
                     );
                 } else {
                     assert!(
@@ -222,9 +224,14 @@ mod tests {
     // One test, since the pick is process-wide.
     #[test]
     fn a_pick_reads_back_as_its_theme_and_mode() {
+        assert!(set(&icon("dracula", false)).is_ok());
+        assert_eq!(current(), icon("dracula", false));
+        assert!(show(&icon("dracula", false)).is_ok());
         assert!(set(&icon("nord", false)).is_ok());
-        assert_eq!(current(), icon("nord", false));
-        assert!(show(&icon("nord", false)).is_ok());
+        assert_eq!(current(), icon("nord", true));
+        assert!(imp::set(Some("AppIcon-nord-light")).is_ok());
+        assert!(replace_retired().is_ok());
+        assert_eq!(imp::current().as_deref(), Some("AppIcon-nord-dark"));
         assert!(show(&icon("dracula", true)).is_ok());
         assert_eq!(current(), icon("dracula", true));
         assert!(set(&primary()).is_ok());
