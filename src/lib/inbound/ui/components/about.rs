@@ -14,24 +14,28 @@ const SITE_URL: &str = "https://scottyfermo.com";
 /// Cairn's changelog, which the portfolio serves; the app has no other.
 const CHANGELOG_URL: &str = "https://scottyfermo.com/projects/cairn/changelog/";
 
-/// Keeps a hint opened from the menu inside the menu drawer, 16px in from
-/// its top and bottom. The menu is only as tall as its rows, so the card the
-/// kit drops below the "!" would hang past its foot; this lifts it by
-/// `--menu-hint-dy`, which the stylesheet applies only while the menu is
-/// open. It reads the layout top, not the box, so the card's entrance motion
-/// doesn't skew it, and runs for a few frames while the kit places the card.
+/// Places a hint opened from the menu inside the menu drawer, 16px in from
+/// its edges, its foot 16px over the drawer's. It measures the card and the
+/// drawer once the card is in the page and sets `--menu-hint-top` on the card,
+/// which the stylesheet keeps hidden until then, so the card shows only where
+/// it ends. A card taller than the drawer's room sets `--menu-hint-room`,
+/// which the drawer takes as its least height while the card is up.
 const MENU_HINT_JS: &str = r#"
-let frames = 12;
+let frames = 30;
 const fit = () => {
     const pop = document.querySelector('.hint-popover[data-state="open"]');
-    const menu = document.querySelector('.sheet-form-side > .bottom-sheet.show');
-    if (pop && menu) {
-        const box = menu.getBoundingClientRect();
-        const top = parseFloat(getComputedStyle(pop).top);
-        const want = Math.max(box.top + 16, Math.min(top, box.bottom - 16 - pop.offsetHeight));
-        pop.style.setProperty('--menu-hint-dy', `${want - top}px`);
+    const menu = document.querySelector('.sheet-form-side > .bottom-sheet.show:has(.menu-drawer-body)');
+    if (!pop || !menu) {
+        if (--frames > 0) requestAnimationFrame(fit);
+        return;
     }
-    if (--frames > 0) requestAnimationFrame(fit);
+    const box = menu.getBoundingClientRect();
+    const h = pop.offsetHeight;
+    const room = h + 32;
+    document.documentElement.style.setProperty('--menu-hint-room', `${room}px`);
+    const foot = box.top + Math.max(box.height, room);
+    pop.style.setProperty('--menu-hint-top', `${foot - 16 - h}px`);
+    pop.setAttribute('data-menu-placed', '');
 };
 requestAnimationFrame(fit);
 "#;
