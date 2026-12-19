@@ -1,7 +1,13 @@
 //! The two hints behind the menu's icon row: the "!", with a note from the
 //! developer and a link to scottyfermo.com, and the "i" with the app's
 //! version and a link to its changelog. Links open in the in-app browser.
+//!
+//! A tap on either square closes the menu and opens its hint on its own, a
+//! card where the menu was, never a card inside the menu. The hints live at
+//! the app root ([`MenuHintDialogs`]), so they outlast the menu they came
+//! from and closing one returns to the screen.
 
+use dioxus::dioxus_core::spawn_forever;
 use dioxus::prelude::*;
 use orangui::icons::{DockIcon, INFO};
 use orangui::{DialogAction, HintDialog, HintLine, MenuSquare};
@@ -14,118 +20,128 @@ const SITE_URL: &str = "https://scottyfermo.com";
 /// Cairn's changelog, which the portfolio serves; the app has no other.
 const CHANGELOG_URL: &str = "https://scottyfermo.com/projects/cairn/changelog/";
 
-/// Places a hint opened from the menu inside the menu drawer, 16px in from
-/// its edges, its foot 16px over the drawer's. It measures the card and the
-/// drawer once the card is in the page and sets `--menu-hint-top` on the card,
-/// which the stylesheet keeps hidden until `data-menu-placed`, so the card
-/// shows only where it ends.
-///
-/// A card taller than the drawer's room (the "!" with no counters) needs the
-/// drawer to grow. The drawer's least height eases up first, on the drawers'
-/// curve, and the card shows once it has; when the card is gone it eases back
-/// down. Nothing in the drawer moves in one frame. The state lives on
-/// `window` so a hint opened mid-ease takes over from the height it finds.
-const MENU_HINT_JS: &str = r#"
-const S = window.__cairnMenuHint || (window.__cairnMenuHint = { gen: 0, anim: null, base: 0 });
-const gen = ++S.gen;
-const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const sheet = () => document.querySelector('.sheet-form-side > .bottom-sheet:has(.menu-drawer-body)');
-const ease = (menu, to, ms, done) => {
-    const from = menu.getBoundingClientRect().height;
-    if (S.anim) { S.anim.cancel(); S.anim = null; }
-    menu.style.minHeight = to == null ? '' : `${to}px`;
-    const end = menu.getBoundingClientRect().height;
-    if (still || Math.abs(end - from) < 0.5) { done(); return; }
-    const anim = menu.animate([{ minHeight: `${from}px` }, { minHeight: `${end}px` }],
-        { duration: ms, easing: 'cubic-bezier(0.2, 0.8, 0.3, 1)' });
-    S.anim = anim;
-    anim.onfinish = () => { if (S.anim === anim) S.anim = null; done(); };
-};
-const watch = () => {
-    if (gen !== S.gen) return;
-    const menu = sheet();
-    if (!menu) return;
-    if (!menu.classList.contains('show')) {
-        setTimeout(() => {
-            if (gen !== S.gen || menu.classList.contains('show')) return;
-            if (S.anim) { S.anim.cancel(); S.anim = null; }
-            menu.style.minHeight = '';
-        }, 260);
-        return;
-    }
-    if (document.querySelector('.hint-popover')) { requestAnimationFrame(watch); return; }
-    if (menu.style.minHeight) ease(menu, null, 180, () => {});
-};
-let frames = 30;
-const fit = () => {
-    if (gen !== S.gen) return;
-    const pop = document.querySelector('.hint-popover[data-state="open"]');
-    const menu = sheet();
-    if (!pop || !menu || !menu.classList.contains('show')) {
-        if (--frames > 0) requestAnimationFrame(fit);
-        return;
-    }
-    const box = menu.getBoundingClientRect();
-    if (!S.anim && !menu.style.minHeight) S.base = box.height;
-    const h = pop.offsetHeight;
-    const room = h + 32;
-    const tall = room > S.base;
-    pop.style.setProperty('--menu-hint-top', `${box.top + Math.max(S.base, room) - 16 - h}px`);
-    const show = () => {
-        if (gen === S.gen && pop.isConnected && pop.dataset.state === 'open') {
-            pop.setAttribute('data-menu-placed', '');
-        }
+/// Whether each menu hint is open, provided at the root so the menu's squares
+/// and the root's [`MenuHintDialogs`] share them.
+#[derive(Debug, Clone, Copy)]
+pub struct MenuHints {
+    /// The "!" hint, from the developer.
+    pub about: Signal<bool>,
+    /// The "i" hint, the version and the changelog.
+    pub version: Signal<bool>,
+}
+
+/// Provides [`MenuHints`] to the tree below. Call once at the app root.
+pub fn use_menu_hints() {
+    use_context_provider(|| MenuHints {
+        about: Signal::new(false),
+        version: Signal::new(false),
+    });
+}
+
+/// Holds off stray taps from a quick second tap on the "!" or "i": every
+/// tap is dropped from the tap until the card opens (the menu's slide, at
+/// most a second) and for the card's first 400ms. So none lands on the
+/// screen under the closing menu, and none on the card, whose link can sit
+/// right where the square was tapped. Installed once; each tap re-arms it.
+const TAP_HOLD_JS: &str = r"
+const G = window.__cairnMenuHintGuard || (window.__cairnMenuHintGuard = { until: 0 });
+G.until = performance.now() + 1000;
+if (!G.on) {
+    G.on = true;
+    const drop = (e) => {
+        if (performance.now() >= G.until) return;
+        e.preventDefault();
+        e.stopImmediatePropagation();
     };
-    if (tall) ease(menu, room, 240, show);
-    else if (menu.style.minHeight) ease(menu, null, 180, show);
-    else show();
-    requestAnimationFrame(watch);
-};
-requestAnimationFrame(fit);
-"#;
+    for (const kind of ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'click']) {
+        addEventListener(kind, drop, true);
+    }
+}
+";
 
-/// The "!" and the dialog it opens.
+/// Starts the card's 400ms, ending the hold [`TAP_HOLD_JS`] set.
+const TAP_OPENED_JS: &str = r"
+const G = window.__cairnMenuHintGuard;
+if (G) G.until = performance.now() + 400;
+";
+
+/// Answers once the menu has slid away: when its slide ends, at once when
+/// it is already gone or motion is reduced, and after 320ms at the latest.
+const MENU_GONE_JS: &str = r"
+const sheet = document.querySelector('.sheet-form-side > .bottom-sheet:has(.menu-drawer-body)');
+let sent = false;
+const go = () => { if (!sent) { sent = true; dioxus.send(true); } };
+if (!sheet || matchMedia('(prefers-reduced-motion: reduce)').matches
+    || getComputedStyle(sheet).visibility === 'hidden') {
+    go();
+} else {
+    sheet.addEventListener('transitionend', (e) => {
+        if (e.target === sheet && e.propertyName === 'transform') go();
+    });
+    setTimeout(go, 320);
+}
+";
+
+/// Closes the menu and opens `hint` in its place once the menu has slid
+/// away, so the card never shows over the menu. The wait runs outside the
+/// menu's scope, which the close may unmount.
+fn open_from_menu(mut menu: Signal<bool>, mut hint: Signal<bool>) {
+    menu.set(false);
+    document::eval(TAP_HOLD_JS);
+    spawn_forever(async move {
+        let mut gone = document::eval(MENU_GONE_JS);
+        let _ = gone.recv::<bool>().await;
+        hint.set(true);
+        document::eval(TAP_OPENED_JS);
+    });
+}
+
+/// Both menu hints. Rendered at the app root, beside the dialog host, so
+/// they stay open after the menu closes. Each body carries a hidden
+/// `menu-hint` mark, which the stylesheet places them by.
 #[component]
-pub fn AboutButton() -> Element {
-    let mut open = use_signal(|| false);
-
+pub fn MenuHintDialogs() -> Element {
+    let MenuHints { about, version } = use_context::<MenuHints>();
     rsx! {
         HintDialog {
-            open,
+            open: about,
             title: "Hello!",
             actions: vec![DialogAction::Link { label: "scottyfermo.com".into(), href: SITE_URL.into() }],
+            span { class: "menu-hint", hidden: true }
             HintLine { "I made Cairn as a personal tool. My other projects are on my site." }
         }
+        HintDialog {
+            open: version,
+            title: "About",
+            actions: vec![DialogAction::Link { label: "Changelog".into(), href: CHANGELOG_URL.into() }],
+            span { class: "menu-hint", hidden: true }
+            HintLine { "Version {APP_VERSION}" }
+        }
+    }
+}
+
+/// The "!": closes the menu and opens the note from the developer.
+#[component]
+pub fn AboutButton(menu: Signal<bool>) -> Element {
+    let hint = use_context::<MenuHints>().about;
+    rsx! {
         MenuSquare {
             label: "From the developer",
-            onclick: move |()| {
-                open.set(true);
-                document::eval(MENU_HINT_JS);
-            },
+            onclick: move |()| open_from_menu(menu, hint),
             DockIcon { path: BANG }
         }
     }
 }
 
-/// The "i" and the About dialog it opens: the version and the changelog
+/// The "i": closes the menu and opens About, the version and the changelog
 /// link.
 #[component]
-pub fn VersionButton() -> Element {
-    let mut open = use_signal(|| false);
-
+pub fn VersionButton(menu: Signal<bool>) -> Element {
+    let hint = use_context::<MenuHints>().version;
     rsx! {
-        HintDialog {
-            open,
-            title: "About",
-            actions: vec![DialogAction::Link { label: "Changelog".into(), href: CHANGELOG_URL.into() }],
-            HintLine { "Version {APP_VERSION}" }
-        }
         MenuSquare {
             label: "About",
-            onclick: move |()| {
-                open.set(true);
-                document::eval(MENU_HINT_JS);
-            },
+            onclick: move |()| open_from_menu(menu, hint),
             DockIcon { path: INFO }
         }
     }

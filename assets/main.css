@@ -1348,23 +1348,17 @@ h2 {
     }
 }
 
-/* A hint from the menu's icon row (the ! and the i) stays inside the
-   menu drawer, 16px in from its edges. The kit's placing script keeps only
-   a task drawer's hints inside it, so the menu's open state sets the card's
-   sides here and its top from what about.rs measures. Until then the card is
-   hidden and its entrance waits, so it never shows anywhere else first. */
-:root:has(.sheet-form-side > .bottom-sheet.show .menu-drawer-body) .hint-popover {
-    --menu-inset: calc(env(safe-area-inset-right, 0px) + var(--space-3));
-    top: var(--menu-hint-top, 0px);
-    left: auto;
-    right: calc(var(--menu-inset) + 16px);
-    width: calc(min(25rem, 100vw - 3 * var(--space-3)) - 32px);
-    max-height: none;
-}
-
-:root:has(.sheet-form-side > .bottom-sheet.show .menu-drawer-body) .hint-popover:not([data-menu-placed]) {
-    visibility: hidden;
-    animation: none;
+/* A hint from the menu's icon row (the ! and the i) opens on its own once
+   the menu has closed: one card in the menu's place, at a drawer's top and
+   16px in from both screen edges, whatever spot the kit's placing script
+   found by the square that opened it. */
+:root .hint-popover:has(.menu-hint) {
+    top: calc(env(safe-area-inset-top, 0px) + 12px);
+    left: calc(env(safe-area-inset-left, 0px) + 16px);
+    right: calc(env(safe-area-inset-right, 0px) + 16px);
+    width: auto;
+    max-height: calc(100dvh - env(safe-area-inset-top, 0px) - 12px - env(safe-area-inset-bottom, 0px) - 16px);
+    translate: none;
 }
 
 /* The menu is as tall as its rows up to the window, less the drawer's

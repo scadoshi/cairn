@@ -77,8 +77,8 @@ pub fn Menu(open: Signal<bool>, route: Route) -> Element {
         MenuDrawer { open,
             icons: rsx! {
                 SettingsIcon { lit: on_settings, open }
-                AboutButton {}
-                VersionButton {}
+                AboutButton { menu: open }
+                VersionButton { menu: open }
                 ThemeButton { open }
             },
             HomeRow { lit: on_home, open }
