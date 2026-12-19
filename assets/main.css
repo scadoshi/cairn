@@ -391,6 +391,13 @@ h2 {
 }
 
 /* Read-only chips: the kit's tone on its 12% tint, the sm height. */
+/* A chip that states a plain fact (a rate, the day, the week) is flat gray in
+   the text color; only goal met and to go keep a color. */
+.stat-chip-fact {
+    --tone: var(--text-primary);
+    --tone-ink: var(--text-primary);
+}
+
 .chips {
     display: flex;
     flex-wrap: wrap;

@@ -257,7 +257,7 @@ pub fn CounterForm(state: CounterFormState, on_enter: EventHandler<()>) -> Eleme
                 div { class: "chips",
                     for (text, entered) in parts {
                         span {
-                            class: if entered { "stat-chip stat-chip-p4" } else { "stat-chip stat-chip-muted" },
+                            class: if entered { "stat-chip stat-chip-fact" } else { "stat-chip stat-chip-muted" },
                             "{text}"
                         }
                     }

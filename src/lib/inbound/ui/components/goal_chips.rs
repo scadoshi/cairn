@@ -11,7 +11,7 @@ pub fn GoalChips(goal: Goal, days: u32, children: Element) -> Element {
     rsx! {
         div { class: "chips",
             for part in goal.parts(days) {
-                span { class: "stat-chip stat-chip-p4", "{part}" }
+                span { class: "stat-chip stat-chip-fact", "{part}" }
             }
             {children}
         }

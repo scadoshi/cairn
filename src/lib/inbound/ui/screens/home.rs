@@ -210,8 +210,8 @@ pub fn Home() -> Element {
                         div {
                             p { class: "hero-date", "{date}" }
                             div { class: "chips",
-                                span { class: "stat-chip stat-chip-p5", "day " Num { text: day.to_string() } }
-                                span { class: "stat-chip stat-chip-p6", "week " Num { text: week.to_string() } }
+                                span { class: "stat-chip stat-chip-fact", "day " Num { text: day.to_string() } }
+                                span { class: "stat-chip stat-chip-fact", "week " Num { text: week.to_string() } }
                             }
                         }
                     }
