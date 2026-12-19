@@ -107,7 +107,7 @@ fn CounterSection(
                 if !summary.has_logged() {
                     NothingLogged {}
                 } else if let Some(goal) = counter.goal {
-                    GoalChips { goal, days,
+                    GoalChips { goal, days, target: summary.this_year.pace.as_ref().map(|p| p.goal),
                         // Red until the day's share is logged, green after.
                         if let Some(left) = left_today {
                             span { class: "stat-chip stat-chip-error", Num { text: format::thousands(left) } " to go" }

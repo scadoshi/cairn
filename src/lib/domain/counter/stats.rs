@@ -57,7 +57,11 @@ pub struct YearSummary {
     pub days_elapsed: u32,
     /// Days in the year: 365 or 366.
     pub days_in_year: u32,
-    /// `total / days_elapsed`.
+    /// Days the counter has had to log in this year through `today`: the
+    /// same as `days_elapsed`, except in the current year for a counter made
+    /// this year, where it runs from the creation day, that day included.
+    pub days_counted: u32,
+    /// `total / days_counted`.
     pub per_day: f64,
     /// Number of days with at least one count.
     pub active_days: u32,
@@ -91,9 +95,10 @@ pub struct Summary {
     /// Days since the last logged day; zero if today is logged, `None` if
     /// nothing was ever logged.
     pub days_since_last: Option<u32>,
-    /// Active days this year over days elapsed, as a fraction 0 to 1.
+    /// Active days this year over its counted days, as a fraction 0 to 1.
     pub consistency: f64,
-    /// Year-end total if the rest of the year keeps this year's per-day rate.
+    /// Year-end total if the rest of the year keeps this year's per-day rate,
+    /// over the days counted so far plus the days still to come.
     pub projected_year_end: u32,
 }
 
@@ -120,6 +125,14 @@ fn ratio(total: u32, days: u32) -> f64 {
     } else {
         f64::from(total) / f64::from(days)
     }
+}
+
+/// The ordinal day this year's figures count from for a counter made on
+/// `created_on`: its creation day when made this year (a creation day after
+/// `today` counts as today), `None` when made before this year, whose
+/// figures count from January 1.
+fn start_this_year(created_on: NaiveDate, today: NaiveDate) -> Option<u32> {
+    (created_on.year() >= today.year()).then(|| created_on.min(today).ordinal())
 }
 
 /// Standing against `goal` given `total_this_year` on `today`, counted from
@@ -150,16 +163,15 @@ pub fn pace_since(
     let year_len = days_in_year(today.year());
     let day = today.ordinal();
     let full = goal.yearly(year_len);
-    let (yearly, due_days) = if created_on.year() < today.year() {
-        (full, day)
-    } else {
-        let start = created_on.min(today).ordinal();
+    let (yearly, due_days) = if let Some(start) = start_this_year(created_on, today) {
         let window = year_len.saturating_sub(start).saturating_add(1);
         let share = (u64::from(full) * u64::from(window)).div_ceil(u64::from(year_len));
         (
             u32::try_from(share).unwrap_or(u32::MAX),
             day.saturating_sub(start),
         )
+    } else {
+        (full, day)
     };
     // full * due_days / year_len, in u64 so a big goal can't overflow u32.
     let target_today = (u64::from(full) * u64::from(due_days) / u64::from(year_len))
@@ -204,6 +216,10 @@ fn summarize_year(
         std::cmp::Ordering::Greater => 0,
         std::cmp::Ordering::Equal => today.ordinal(),
     };
+    let days_counted = match start_this_year(created_on, today) {
+        Some(start) if year == today.year() => days_elapsed.saturating_sub(start).saturating_add(1),
+        Some(_) | None => days_elapsed,
+    };
     let pace = match goal {
         Some(g) if year == today.year() => Some(pace_since(g, total, today, created_on)),
         _ => None,
@@ -213,7 +229,8 @@ fn summarize_year(
         total,
         days_elapsed,
         days_in_year,
-        per_day: ratio(total, days_elapsed),
+        days_counted,
+        per_day: ratio(total, days_counted),
         active_days,
         pace,
     }
@@ -297,7 +314,7 @@ fn streak(entries: &[DayCount], today: NaiveDate, prefs: &Preferences) -> u32 {
 
 /// Elapsed days of `year` through `today` that are not rest days.
 fn counting_days(year: i32, today: NaiveDate, prefs: &Preferences) -> u32 {
-    let Some(mut d) = NaiveDate::from_ymd_opt(year, 1, 1) else {
+    let Some(from) = NaiveDate::from_ymd_opt(year, 1, 1) else {
         return 0;
     };
     let end = if year < today.year() {
@@ -305,6 +322,12 @@ fn counting_days(year: i32, today: NaiveDate, prefs: &Preferences) -> u32 {
     } else {
         today
     };
+    counting_days_between(from, end, prefs)
+}
+
+/// Days from `from` through `end`, both included, that are not rest days.
+fn counting_days_between(from: NaiveDate, end: NaiveDate, prefs: &Preferences) -> u32 {
+    let mut d = from;
     let mut n = 0u32;
     while d <= end {
         if !prefs.is_rest(d) {
@@ -387,20 +410,27 @@ pub fn summarize_since(
     let last_logged = entries.iter().filter(|e| e.count > 0).map(|e| e.day).max();
     let days_since_last =
         last_logged.and_then(|d| u32::try_from(today.signed_duration_since(d).num_days()).ok());
+    // From the creation day for a counter made this year, else January 1.
+    let counting = match start_this_year(created_on, today).and_then(|s| today.with_ordinal(s)) {
+        Some(from) => counting_days_between(from, today, prefs),
+        None => counting_days(today.year(), today, prefs),
+    };
     let consistency = ratio(
         this_year.active_days,
-        counting_days(today.year(), today, prefs)
-            .min(this_year.days_elapsed)
-            .max(1),
+        counting.min(this_year.days_counted).max(1),
     )
     .min(1.0);
+    // The days counted so far plus the days after today.
+    let window = this_year
+        .days_counted
+        .saturating_add(this_year.days_in_year.saturating_sub(today.ordinal()));
     #[expect(
         clippy::as_conversions,
         clippy::cast_possible_truncation,
         clippy::cast_sign_loss,
         reason = "a per-day rate times the days in a year is never negative, and an f64 to u32 cast saturates rather than wrapping"
     )]
-    let projected_year_end = (this_year.per_day * f64::from(this_year.days_in_year)).round() as u32;
+    let projected_year_end = (this_year.per_day * f64::from(window)).round() as u32;
 
     Summary {
         today: today_count,
@@ -1157,5 +1187,124 @@ mod pace_since_tests {
         let from_january = summarize_with(&entries, goal, today, &prefs);
         assert_eq!(from_january.this_year.pace, Some(pace(per_day, 4, today)));
         assert!(since.years.iter().skip(1).all(|y| y.pace.is_none()));
+    }
+}
+
+#[cfg(test)]
+mod creation_day_tests {
+    use chrono::Weekday;
+
+    use super::*;
+
+    fn d(y: i32, m: u32, day: u32) -> NaiveDate {
+        NaiveDate::from_ymd_opt(y, m, day).unwrap()
+    }
+
+    /// `count` on every day from `from` through `to`.
+    fn every_day(from: NaiveDate, to: NaiveDate, count: u32) -> Vec<DayCount> {
+        from.iter_days()
+            .take_while(|day| *day <= to)
+            .map(|day| DayCount { day, count })
+            .collect()
+    }
+
+    #[test]
+    fn a_mid_year_counter_rates_and_projects_from_its_creation_day() {
+        let (made, today) = (d(2026, 7, 1), d(2026, 12, 19));
+        let entries = every_day(made, today, 10);
+        let goal = Some(Goal::per_day(10).unwrap());
+        let s = summarize_since(&entries, goal, made, today, &Preferences::default());
+        // July 1 through December 19.
+        assert_eq!(s.this_year.days_counted, 172);
+        assert_eq!(
+            s.this_year.days_elapsed, 353,
+            "the year's day stays the calendar's"
+        );
+        assert!(
+            (s.this_year.per_day - 10.0).abs() < 1e-9,
+            "{}",
+            s.this_year.per_day
+        );
+        assert!((s.consistency - 1.0).abs() < 1e-9, "{}", s.consistency);
+        let target = s.this_year.pace.as_ref().map(|p| p.goal);
+        assert_eq!(
+            Some(s.projected_year_end),
+            target,
+            "10 a day lands on 1,840"
+        );
+    }
+
+    #[test]
+    fn half_the_days_since_creation_is_half_consistency() {
+        let (made, today) = (d(2026, 7, 1), d(2026, 12, 19));
+        let entries: Vec<DayCount> = every_day(made, today, 10).into_iter().step_by(2).collect();
+        let s = summarize_since(&entries, None, made, today, &Preferences::default());
+        assert_eq!(s.this_year.active_days, 86);
+        assert!((s.consistency - 0.5).abs() < 1e-9, "{}", s.consistency);
+    }
+
+    #[test]
+    fn a_counter_made_today_rates_its_one_day() {
+        let today = d(2026, 12, 19);
+        let entries = [DayCount {
+            day: today,
+            count: 10,
+        }];
+        let s = summarize_since(&entries, None, today, today, &Preferences::default());
+        assert_eq!(s.this_year.days_counted, 1);
+        assert!((s.this_year.per_day - 10.0).abs() < 1e-9);
+        // 13 days from December 19 through 31.
+        assert_eq!(s.projected_year_end, 130);
+        assert!((s.consistency - 1.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn rest_days_since_creation_leave_the_denominator() {
+        let (made, today) = (d(2026, 12, 7), d(2026, 12, 19));
+        assert_eq!(made.weekday(), Weekday::Mon);
+        let prefs = Preferences::default().toggle_rest(Weekday::Sun);
+        // Every day but Sunday, December 13.
+        let entries: Vec<DayCount> = every_day(made, today, 1)
+            .into_iter()
+            .filter(|e| e.day.weekday() != Weekday::Sun)
+            .collect();
+        let s = summarize_since(&entries, None, made, today, &prefs);
+        assert!((s.consistency - 1.0).abs() < 1e-9, "{}", s.consistency);
+    }
+
+    #[test]
+    fn a_counter_made_before_this_year_is_unchanged() {
+        let today = d(2026, 12, 19);
+        let entries = every_day(d(2025, 3, 1), today, 10);
+        let prefs = Preferences::default().toggle_rest(Weekday::Sat);
+        for goal in [
+            None,
+            Some(Goal::per_day(10).unwrap()),
+            Some(Goal::per_year(1000).unwrap()),
+        ] {
+            for made in [d(2025, 3, 1), d(2025, 12, 31)] {
+                let since = summarize_since(&entries, goal, made, today, &prefs);
+                assert_eq!(
+                    since,
+                    summarize_with(&entries, goal, today, &prefs),
+                    "{goal:?} made {made}"
+                );
+                assert_eq!(since.this_year.days_counted, since.this_year.days_elapsed);
+            }
+        }
+    }
+
+    #[test]
+    fn past_years_of_a_counter_made_this_year_count_whole_years() {
+        // Entries imported from before the creation day.
+        let (made, today) = (d(2026, 7, 1), d(2026, 12, 19));
+        let entries = [DayCount {
+            day: d(2025, 5, 5),
+            count: 365,
+        }];
+        let s = summarize_since(&entries, None, made, today, &Preferences::default());
+        let last_year = s.years.iter().find(|y| y.year == 2025).unwrap();
+        assert_eq!(last_year.days_counted, 365);
+        assert!((last_year.per_day - 1.0).abs() < 1e-9);
     }
 }

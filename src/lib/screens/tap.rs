@@ -102,8 +102,24 @@ impl Tap<'_> {
     /// Asked of the tap rather than of the screen, so nothing is stored to
     /// remember what was already said, and reopening the app on a finished
     /// day is silent.
+    ///
+    /// The year marks are fractions of the whole year's goal, as for a
+    /// counter made before this year; [`Tap::outcome_since`] takes the
+    /// creation day.
     pub fn outcome(&self, applied: i64, all_met: impl FnOnce() -> bool) -> Outcome {
-        let Some(crossing) = self.crossing(applied) else {
+        self.outcome_since(NaiveDate::MIN, applied, all_met)
+    }
+
+    /// [`Tap::outcome`] for a counter made on `created_on`, whose year marks
+    /// are fractions of its own target for the year (see
+    /// [`stats::pace_since`]), so its 100% mark lands as its goal is met.
+    pub fn outcome_since(
+        &self,
+        created_on: NaiveDate,
+        applied: i64,
+        all_met: impl FnOnce() -> bool,
+    ) -> Outcome {
+        let Some(crossing) = self.crossing(created_on, applied) else {
             return Outcome::Quiet;
         };
         // Rarest first. A fraction of the year comes round a few times a
@@ -126,17 +142,24 @@ impl Tap<'_> {
     /// the counter's day, crossed no year mark, and celebrates. A client
     /// whose store answers `all_met` reads it only then.
     pub fn needs_all_met(&self, applied: i64) -> bool {
-        self.crossing(applied)
+        self.needs_all_met_since(NaiveDate::MIN, applied)
+    }
+
+    /// [`Tap::needs_all_met`] for a counter made on `created_on`, matching
+    /// [`Tap::outcome_since`].
+    pub fn needs_all_met_since(&self, created_on: NaiveDate, applied: i64) -> bool {
+        self.crossing(created_on, applied)
             .is_some_and(|c| c.done && c.mark.is_none())
     }
 
     /// What an applied tap crossed, when it crossed something worth a
     /// celebration that is not Off.
-    fn crossing(&self, applied: i64) -> Option<Crossing> {
+    fn crossing(&self, created_on: NaiveDate, applied: i64) -> Option<Crossing> {
         let goal = self.goal?;
         let days = stats::days_in_year(self.day.year());
         let done = stats::crosses_goal(goal, self.today(), applied, days);
-        let mark = stats::goal_mark_crossed(goal.yearly(days), self.year_before(), applied);
+        let target = stats::pace_since(goal, 0, self.day, created_on).goal;
+        let mark = stats::goal_mark_crossed(target, self.year_before(), applied);
         let how = self.own.unwrap_or(self.app);
         ((done || mark.is_some()) && how != Celebration::Off).then_some(Crossing {
             done,
@@ -351,5 +374,95 @@ mod tests {
                 "{entries:?} {goal:?} {applied} {own:?}"
             );
         }
+    }
+}
+
+#[cfg(test)]
+mod creation_day_tests {
+    use super::*;
+
+    fn d(m: u32, day: u32) -> NaiveDate {
+        NaiveDate::from_ymd_opt(2026, m, day).unwrap()
+    }
+
+    /// A 10-a-day counter, made July 1 and so aiming at 1,840 this year,
+    /// holding `year_total` before a tap on December 19.
+    fn tap(entries: &[DayCount]) -> Tap<'_> {
+        Tap {
+            name: "Pushups",
+            entries,
+            goal: Some(Goal::PerDay(10)),
+            own: None,
+            app: Celebration::Confetti,
+            day: d(12, 19),
+        }
+    }
+
+    fn mark(out: &Outcome) -> Option<String> {
+        match out {
+            Outcome::Celebrate {
+                saying: Some(Saying::Fixed(s)),
+                ..
+            } => Some(s.clone()),
+            Outcome::Celebrate { .. } | Outcome::Quiet => None,
+        }
+    }
+
+    #[test]
+    fn the_whole_mark_lands_on_the_counters_own_target() {
+        let entries = [DayCount {
+            day: d(12, 18),
+            count: 1839,
+        }];
+        let out = tap(&entries).outcome_since(d(7, 1), 1, || false);
+        assert_eq!(mark(&out).as_deref(), Some("100% of the year"));
+        // Counted from January 1, 1,840 is no mark of 3,650.
+        let from_january = tap(&entries).outcome(1, || false);
+        assert_eq!(mark(&from_january), None);
+    }
+
+    #[test]
+    fn half_the_counters_own_target_is_the_half_mark() {
+        let entries = [DayCount {
+            day: d(12, 18),
+            count: 919,
+        }];
+        let out = tap(&entries).outcome_since(d(7, 1), 1, || false);
+        assert_eq!(mark(&out).as_deref(), Some("50% of the year"));
+        let before = [DayCount {
+            day: d(12, 18),
+            count: 1823,
+        }];
+        let out = tap(&before).outcome_since(d(7, 1), 1, || false);
+        assert_eq!(mark(&out).as_deref(), None, "1,824 is no mark of 1,840");
+    }
+
+    #[test]
+    fn a_counter_made_last_year_keeps_the_whole_years_marks() {
+        let entries = [DayCount {
+            day: d(12, 18),
+            count: 1824,
+        }];
+        let made = NaiveDate::from_ymd_opt(2025, 3, 1).unwrap();
+        let since = mark(&tap(&entries).outcome_since(made, 1, || false));
+        assert_eq!(since, mark(&tap(&entries).outcome(1, || false)));
+        assert_eq!(since.as_deref(), Some("50% of the year"));
+    }
+
+    #[test]
+    fn asking_all_met_follows_the_same_target() {
+        // Finishes the day's 10 and reaches 1,840 at once: the mark wins.
+        let entries = [
+            DayCount {
+                day: d(12, 18),
+                count: 1830,
+            },
+            DayCount {
+                day: d(12, 19),
+                count: 9,
+            },
+        ];
+        assert!(!tap(&entries).needs_all_met_since(d(7, 1), 1));
+        assert!(tap(&entries).needs_all_met(1));
     }
 }

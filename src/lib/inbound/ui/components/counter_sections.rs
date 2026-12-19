@@ -190,7 +190,7 @@ pub fn GoalSection(summary: Summary, goal: Goal) -> Element {
     }
     rsx! {
         FeedSection { title: "Goal", hint: CounterHint::Goal,
-            GoalChips { goal, days: year_len }
+            GoalChips { goal, days: year_len, target: Some(p.goal) }
             StatRows {
                 rows: vec![
                     Stat::new(remaining_label, remaining_value),
@@ -227,7 +227,7 @@ pub fn HabitSection(summary: Summary) -> Element {
         )
         .with_extra(format!(
             "{} of {} days this year",
-            summary.this_year.active_days, summary.this_year.days_elapsed
+            summary.this_year.active_days, summary.this_year.days_counted
         )),
     ];
     if let Some(l) = last {
@@ -261,7 +261,7 @@ pub fn ByYearSection(summary: Summary) -> Element {
                             td { "{y.year}" }
                             td { Num { text: format::thousands(y.total) } }
                             td { Num { text: stat_rows::rate(y.per_day) } }
-                            td { Num { text: y.active_days.to_string() } " / " Num { text: y.days_elapsed.to_string() } }
+                            td { Num { text: y.active_days.to_string() } " / " Num { text: y.days_counted.to_string() } }
                         }
                     }
                 }

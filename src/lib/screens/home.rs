@@ -225,7 +225,7 @@ impl State {
             if let Some(row) = after.get_mut(index) {
                 row.add(pending.day, pending.applied);
             }
-            tap.outcome(pending.applied, || {
+            tap.outcome_since(before.counter.created_on, pending.applied, || {
                 all_met(&after, pending.day, &pending.prefs)
             })
         });

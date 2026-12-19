@@ -213,6 +213,25 @@ impl Goal {
         }
     }
 
+    /// [`Goal::parts`] for a year whose target is `target`, which is less
+    /// than the whole year's goal for a counter made this year: the year
+    /// figure then reads `1,840 this year`, so it adds up with what is left.
+    pub fn parts_toward(self, days_in_year: u32, target: u32) -> [String; 2] {
+        use super::format;
+        if target == self.yearly(days_in_year) {
+            return self.parts(days_in_year);
+        }
+        let this_year = format!("{} this year", format::compact(target));
+        match self {
+            Self::PerYear(_) => [
+                this_year,
+                format!("{}/day", format::rate(self.daily(days_in_year))),
+            ],
+            Self::PerWeek(n) => [format!("{}/week", format::compact(n)), this_year],
+            Self::PerDay(n) => [format!("{}/day", format::compact(n)), this_year],
+        }
+    }
+
     /// Both figures in one string, for prose: "15/day, 5,475/year".
     pub fn label(self, days_in_year: u32) -> String {
         self.parts(days_in_year).join(", ")
@@ -470,5 +489,37 @@ mod tests {
             Goal::per_year(3650).unwrap().label(365),
             "3,650/year, 10.0/day"
         );
+    }
+}
+
+#[cfg(test)]
+mod parts_toward_tests {
+    use super::*;
+
+    #[test]
+    fn a_smaller_target_takes_the_years_place() {
+        assert_eq!(
+            Goal::per_day(10).unwrap().parts_toward(365, 1840),
+            ["10/day".to_owned(), "1,840 this year".to_owned()]
+        );
+        assert_eq!(
+            Goal::per_week(70).unwrap().parts_toward(365, 1840),
+            ["70/week".to_owned(), "1,840 this year".to_owned()]
+        );
+        assert_eq!(
+            Goal::per_year(3650).unwrap().parts_toward(365, 1840),
+            ["1,840 this year".to_owned(), "10.0/day".to_owned()]
+        );
+    }
+
+    #[test]
+    fn the_whole_years_target_reads_as_before() {
+        for goal in [
+            Goal::per_day(10).unwrap(),
+            Goal::per_week(70).unwrap(),
+            Goal::per_year(3650).unwrap(),
+        ] {
+            assert_eq!(goal.parts_toward(365, goal.yearly(365)), goal.parts(365));
+        }
     }
 }

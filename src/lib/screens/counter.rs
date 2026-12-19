@@ -214,6 +214,14 @@ impl State {
         }
     }
 
+    /// The counter's creation day; before any day there is while it is
+    /// still loading, which counts its year from January 1.
+    fn created_on(&self) -> NaiveDate {
+        self.counter
+            .as_ref()
+            .map_or(NaiveDate::MIN, |c| c.created_on)
+    }
+
     fn tap_on(&self, day: NaiveDate, prefs: &Preferences) -> Option<Tap<'_>> {
         let counter = self.counter.as_ref()?;
         Some(Tap {
@@ -255,7 +263,7 @@ impl State {
         }
         let asks = self
             .tap_on(pending.day, &pending.prefs)
-            .is_some_and(|tap| tap.needs_all_met(pending.applied));
+            .is_some_and(|tap| tap.needs_all_met_since(self.created_on(), pending.applied));
         if asks {
             self.pending = Some(pending);
             return vec![Effect::AskAllMet {
@@ -270,7 +278,7 @@ impl State {
     fn celebrate(&self, pending: Pending, all_met: bool) -> Vec<Effect> {
         let said = self
             .tap_on(pending.day, &pending.prefs)
-            .map(|tap| tap.outcome(pending.applied, || all_met));
+            .map(|tap| tap.outcome_since(self.created_on(), pending.applied, || all_met));
         let mut effects = Vec::new();
         if let Some(Outcome::Celebrate { how, saying }) = said {
             effects.push(Effect::Celebrate { how, saying });
