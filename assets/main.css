@@ -96,7 +96,7 @@ input {
     background: var(--bg-raised);
 }
 
-/* The one button: a neutral fill, no outline; the lit choice in accent. */
+/* The one button: a neutral fill, no outline; the lit choice in the accent. */
 .fill {
     border: 0;
     padding: 0;
@@ -110,8 +110,8 @@ input {
 }
 
 .fill.on {
-    background: var(--ink-palette-5, var(--palette-5));
-    color: var(--bg-primary);
+    background: var(--accent-primary);
+    color: var(--on-accent-primary, var(--bg-primary));
     font-weight: 700;
 }
 
@@ -325,13 +325,6 @@ h2 {
 /* ==================
         menu
  ==================== */
-
-/* The kit's menu drawer, its lit row in the pick color like every other
-   pick. */
-.menu-rows > .menu-row.on {
-    background: var(--ink-palette-5, var(--palette-5));
-    color: var(--bg-primary);
-}
 
 /* ==================
         dock
@@ -1309,56 +1302,8 @@ h2 {
     theme drawers
  ==================== */
 
-/* The kit's theme rows as filled rows, the name left and the thumbnail
-   right; the current one lit like every other pick. */
-.sheet-form-drawer .pref-row {
-    min-height: 48px;
-    padding: 0 8px 0 16px;
-    border: 0;
-    border-radius: var(--sq);
-    corner-shape: squircle;
-    background: var(--fill-soft);
-    color: var(--text-primary);
-    font: inherit;
-}
-
-.sheet-form-drawer .pref-row.selected {
-    background: var(--ink-palette-5, var(--palette-5));
-    color: var(--bg-primary);
-    font-weight: 700;
-}
-
 .sheet-form-drawer .pref-row:has(.app-icon-tile) {
     min-height: 60px;
-}
-
-/* Group names are plain muted labels over their rows. */
-.sheet-form-drawer .theme-group-label {
-    justify-content: flex-start;
-    margin: 10px 4px 0;
-}
-
-.sheet-form-drawer .theme-group-label > .stat-chip {
-    padding: 0;
-    background: none;
-    color: var(--ink-text-muted, var(--text-muted));
-    font-size: 0.75rem;
-}
-
-/* The swatches sit in the theme's own background, no outline. */
-.sheet-form-drawer .theme-swatches {
-    gap: 5px;
-    padding: 7px 9px;
-    border: 0;
-    --sq: 11px;
-    border-radius: var(--sq);
-}
-
-.sheet-form-drawer .theme-dot {
-    width: 12px;
-    height: 12px;
-    --sq: 6px;
-    border-radius: var(--sq);
 }
 
 .app-icon-tile {
