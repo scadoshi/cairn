@@ -1,8 +1,8 @@
 //! The counter list, the main body of the home screen: each counter is a
 //! full-width section of the feed, its name with a pencil after it, its goal
-//! chips, its figures as rows biggest first, and its step buttons. Tapping
-//! the name, chips or figures opens the counter, so that handler sits on that
-//! region and never competes with the buttons.
+//! chips, its figures as rows biggest first, and its step buttons. The open
+//! button at the right of the name line opens the counter; the rest of the
+//! section is not a tap target.
 //!
 //! A section draws the row it is handed and reads nothing from the store; its
 //! taps go to Home's model (`screens::home`), which decides what they do.
@@ -92,34 +92,27 @@ fn CounterSection(
 
     rsx! {
         Reveal { class: "item",
-            div { class: "opens", role: "button", onclick: move |_| on_open.call(id.0),
-                div { class: "h",
-                    h2 { "{counter.name}" }
-                    IconButton {
-                        label: "Edit",
-                        path: icons::PENCIL,
-                        onclick: move |evt: MouseEvent| {
-                            evt.stop_propagation();
-                            on_edit.call(());
-                        },
+            div { class: "h",
+                h2 { "{counter.name}" }
+                IconButton { label: "Edit", path: icons::PENCIL, onclick: move |_| on_edit.call(()) }
+                IconButton { label: "Open", path: icons::ARROW_RIGHT, onclick: move |_| on_open.call(id.0) }
+            }
+            if !summary.has_logged() {
+                NothingLogged {}
+            } else if let Some(goal) = counter.goal {
+                GoalChips { goal, days, target: summary.this_year.pace.as_ref().map(|p| p.goal),
+                    // Red until the day's share is logged, green after.
+                    if let Some(left) = left_today {
+                        span { class: "stat-chip stat-chip-error", Num { text: format::thousands(left) } " to go" }
+                    } else {
+                        span { class: "stat-chip stat-chip-success", "goal met" }
+                    }
+                    if let Some(left) = pace_today {
+                        span { class: "stat-chip stat-chip-fact", Num { text: format::thousands(left) } " to pace" }
                     }
                 }
-                if !summary.has_logged() {
-                    NothingLogged {}
-                } else if let Some(goal) = counter.goal {
-                    GoalChips { goal, days, target: summary.this_year.pace.as_ref().map(|p| p.goal),
-                        // Red until the day's share is logged, green after.
-                        if let Some(left) = left_today {
-                            span { class: "stat-chip stat-chip-error", Num { text: format::thousands(left) } " to go" }
-                        } else {
-                            span { class: "stat-chip stat-chip-success", "goal met" }
-                        }
-                        if let Some(left) = pace_today {
-                            span { class: "stat-chip stat-chip-fact", Num { text: format::thousands(left) } " to pace" }
-                        }
-                    }
-                }
-                if summary.has_logged() {
+            }
+            if summary.has_logged() {
                 StatRows {
                     rows: vec![
                         Stat::new("lifetime", format::compact(summary.lifetime)),
@@ -127,7 +120,6 @@ fn CounterSection(
                             .with_extra(format!("{}/day", stat_rows::rate(summary.this_year.per_day))),
                         Stat::new("today", format::compact(summary.today)),
                     ],
-                }
                 }
             }
             Steps { name: counter.name.to_string(), step, big, confirm_minus, on_tap: bump }

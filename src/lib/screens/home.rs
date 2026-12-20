@@ -103,7 +103,7 @@ pub enum Action {
     },
     /// The store's answer to [`Effect::Adjust`].
     Adjusted(Result<(), String>),
-    /// A counter's name or numbers.
+    /// A counter's open button.
     Open(CounterId),
     /// A counter's pencil.
     Edit(CounterId),

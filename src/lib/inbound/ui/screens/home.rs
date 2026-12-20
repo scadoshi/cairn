@@ -266,7 +266,7 @@ pub fn Home() -> Element {
             DockAction { label: "Create", icon: icons::PLUS, onclick: move |()| driver.dispatch(Action::Create) }
         }
         HintDialog { open: hint_open, title: "Counters",
-            HintLine { "Tap a counter's name or numbers to open it" }
+            HintLine { HintKey { DockIcon { path: icons::ARROW_RIGHT } } " opens a counter" }
             HintBullets {
                 HintBullet {
                     HintChip { class: "stat-chip-error", "40 to go" }
