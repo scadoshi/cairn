@@ -4,10 +4,10 @@
 
 use chrono::Datelike;
 use dioxus::prelude::*;
+use orangui::Chip;
 
 use crate::domain::counter::stats::Summary;
 use crate::domain::counter::{DayCount, Event, format, series};
-use crate::inbound::ui::components::choice::Opt;
 use crate::inbound::ui::components::counter_hints::CounterHint;
 use crate::inbound::ui::components::counter_sections::FeedSection;
 use crate::inbound::ui::components::line_chart::{LineChart, Point};
@@ -57,13 +57,13 @@ pub fn TrendsSection(
         FeedSection { title: "Trends", hint: CounterHint::Trends,
             div { class: "opts",
                 for (view, label) in views {
-                    Opt { key: "{label}", label, on: trend == view, onclick: move |()| on_pick.call(view) }
+                    Chip { key: "{label}", selected: trend == view, toggle: true, onclick: move |_| on_pick.call(view), "{label}" }
                 }
             }
             if trend == Trend::Hourly {
                 div { class: "opts",
-                    Opt { label: "Active days", on: !p.hourly_all_days, onclick: move |()| prefs.with_mut(|q| q.hourly_all_days = false) }
-                    Opt { label: "All days", on: p.hourly_all_days, onclick: move |()| prefs.with_mut(|q| q.hourly_all_days = true) }
+                    Chip { selected: !p.hourly_all_days, toggle: true, onclick: move |_| prefs.with_mut(|q| q.hourly_all_days = false), "Active days" }
+                    Chip { selected: p.hourly_all_days, toggle: true, onclick: move |_| prefs.with_mut(|q| q.hourly_all_days = true), "All days" }
                 }
             }
             // Weeks and Months are the two that hold a period's worth of
@@ -71,8 +71,8 @@ pub fn TrendsSection(
             // different things.
             if matches!(trend, Trend::Weekly | Trend::Monthly) {
                 div { class: "opts",
-                    Opt { label: "Total", on: !p.trend_per_day, onclick: move |()| prefs.with_mut(|q| q.trend_per_day = false) }
-                    Opt { label: "Per day", on: p.trend_per_day, onclick: move |()| prefs.with_mut(|q| q.trend_per_day = true) }
+                    Chip { selected: !p.trend_per_day, toggle: true, onclick: move |_| prefs.with_mut(|q| q.trend_per_day = false), "Total" }
+                    Chip { selected: p.trend_per_day, toggle: true, onclick: move |_| prefs.with_mut(|q| q.trend_per_day = true), "Per day" }
                 }
             }
             p { class: "small muted chart-note", "{note}" }
@@ -153,7 +153,7 @@ pub fn BestsSection(
         FeedSection { title: "Bests", hint: CounterHint::Bests,
             div { class: "opts",
                 for (period, label) in periods {
-                    Opt { key: "{label}", label, on: best == period, onclick: move |()| on_pick.call(period) }
+                    Chip { key: "{label}", selected: best == period, toggle: true, onclick: move |_| on_pick.call(period), "{label}" }
                 }
             }
             if let Some((total, per_day, when)) = figures {
