@@ -272,7 +272,6 @@ h2 {
 /* The kit sizes a drawer header's ? as every other ?; it sits right after
    the title. */
 .bottom-sheet .sheet-header > .page-header-corner {
-    min-width: 0;
     margin: 0;
 }
 
