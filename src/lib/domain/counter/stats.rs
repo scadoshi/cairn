@@ -147,9 +147,10 @@ pub fn pace(goal: Goal, total_this_year: u32, today: NaiveDate) -> Pace {
 /// A counter made before this year counts from January 1, and its line
 /// includes today. A counter made this year counts from its creation day:
 /// the year's target is the goal's share of the days from then through
-/// December 31, rounded up, and its line covers only the days before today,
-/// so it is on pace the day it is made. A creation day after `today` counts
-/// as today.
+/// December 31, rounded up, and its line includes today as an older
+/// counter's does, the creation day included, so a counter made today with
+/// nothing logged is behind by one day's share. A creation day after `today`
+/// counts as today.
 #[expect(
     clippy::arithmetic_side_effects,
     reason = "u32 values widened to u64 or i64 before multiplying or subtracting, so no product or difference can overflow"
@@ -168,7 +169,7 @@ pub fn pace_since(
         let share = (u64::from(full) * u64::from(window)).div_ceil(u64::from(year_len));
         (
             u32::try_from(share).unwrap_or(u32::MAX),
-            day.saturating_sub(start),
+            day.saturating_sub(start).saturating_add(1),
         )
     } else {
         (full, day)
@@ -1076,13 +1077,13 @@ mod pace_since_tests {
     }
 
     #[test]
-    fn a_counter_made_today_is_on_pace_and_asks_one_days_share() {
+    fn a_counter_made_today_is_one_share_behind_and_asks_one_days_share() {
         let today = d(2026, 12, 19);
         let p = pace_since(Goal::per_day(10).unwrap(), 0, today, today);
         // 13 days from December 19 through 31.
         assert_eq!(p.goal, 130);
-        assert_eq!(p.target_today, 0);
-        assert_eq!(p.delta, 0, "not behind on the day it is made");
+        assert_eq!(p.target_today, 10);
+        assert_eq!(p.delta, -10, "today's share is due on the day it is made");
         assert!(
             (p.needed_per_day - 10.0).abs() < 1e-9,
             "{}",
@@ -1096,7 +1097,7 @@ mod pace_since_tests {
         let today = d(2026, 12, 19);
         let p = pace_since(Goal::per_year(3_650_000).unwrap(), 0, today, today);
         assert_eq!(p.goal, 130_000);
-        assert_eq!(p.delta, 0);
+        assert_eq!(p.delta, -10_000);
         assert!(
             (p.needed_per_day - 10_000.0).abs() < 1e-9,
             "{}",
@@ -1111,20 +1112,20 @@ mod pace_since_tests {
         let made = d(2026, 7, 1);
         assert_eq!(made.ordinal(), 182);
         let p = pace_since(Goal::per_day(10).unwrap(), 1000, d(2026, 12, 19), made);
-        // 184 days from July 1 through December 31; 171 of them before today.
+        // 184 days from July 1 through December 31; 172 of them through today.
         assert_eq!(p.goal, 1840);
-        assert_eq!(p.target_today, 1710);
-        assert_eq!(p.delta, -710);
+        assert_eq!(p.target_today, 1720);
+        assert_eq!(p.delta, -720);
         assert_eq!(p.remaining, 840);
         assert!((p.needed_per_day - 840.0 / 13.0).abs() < 1e-9);
     }
 
     #[test]
-    fn the_days_share_falls_due_once_the_day_is_over() {
+    fn the_days_share_falls_due_on_the_day() {
         let made = d(2026, 1, 1);
         let goal = Goal::per_day(10).unwrap();
-        assert_eq!(pace_since(goal, 0, made, made).target_today, 0);
-        assert_eq!(pace_since(goal, 0, d(2026, 1, 2), made).target_today, 10);
+        assert_eq!(pace_since(goal, 0, made, made).target_today, 10);
+        assert_eq!(pace_since(goal, 0, d(2026, 1, 2), made).target_today, 20);
         assert_eq!(pace_since(goal, 0, made, made).goal, 3650);
     }
 
@@ -1183,7 +1184,7 @@ mod pace_since_tests {
         let goal = Some(per_day);
         let prefs = Preferences::default();
         let since = summarize_since(&entries, goal, today, today, &prefs);
-        assert_eq!(since.this_year.pace.as_ref().map(|p| p.delta), Some(4));
+        assert_eq!(since.this_year.pace.as_ref().map(|p| p.delta), Some(-6));
         let from_january = summarize_with(&entries, goal, today, &prefs);
         assert_eq!(from_january.this_year.pace, Some(pace(per_day, 4, today)));
         assert!(since.years.iter().skip(1).all(|y| y.pace.is_none()));
@@ -1291,6 +1292,46 @@ mod creation_day_tests {
                 );
                 assert_eq!(since.this_year.days_counted, since.this_year.days_elapsed);
             }
+        }
+    }
+
+    #[test]
+    fn a_counter_made_today_with_nothing_logged_is_one_share_behind() {
+        let today = d(2026, 12, 19);
+        let goal = Goal::per_day(10).unwrap();
+        let p = pace_since(goal, 0, today, today);
+        assert_eq!(p.target_today, 10);
+        assert_eq!(p.delta, -10);
+    }
+
+    #[test]
+    fn logging_the_days_share_on_the_creation_day_reads_on_pace() {
+        let today = d(2026, 12, 19);
+        let goal = Goal::per_day(10).unwrap();
+        assert_eq!(pace_since(goal, 10, today, today).delta, 0);
+        assert_eq!(
+            pace_since(goal, 15, today, today).delta,
+            5,
+            "past the share is ahead"
+        );
+    }
+
+    #[test]
+    fn a_counter_that_logs_its_share_every_day_is_on_pace_whatever_its_year() {
+        let today = d(2026, 12, 19);
+        let goal = Goal::per_day(10).unwrap();
+        // Through today: 1 day from December 19, 172 from July 1, 353 from January 1.
+        for (made, logged) in [
+            (today, 10),
+            (d(2026, 7, 1), 1720),
+            (d(2026, 1, 1), 3530),
+            (d(2025, 3, 1), 3530),
+        ] {
+            assert_eq!(
+                pace_since(goal, logged, today, made).delta,
+                0,
+                "made {made}"
+            );
         }
     }
 
