@@ -403,7 +403,7 @@ h2 {
 .odometer b {
     font-size: 1.375rem;
     font-weight: 700;
-    color: var(--ink-palette-5, var(--palette-5));
+    color: var(--text-primary);
     font-variant-numeric: tabular-nums;
     text-align: right;
 }
