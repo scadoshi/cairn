@@ -273,7 +273,7 @@ mod tests {
     use dioxus::history::{History, MemoryHistory};
 
     use super::*;
-    use crate::domain::counter::{CounterName, CounterStore, Step};
+    use crate::domain::counter::{CounterName, CounterStore, Goal, Step};
     use crate::inbound::ui::App;
     use crate::outbound::sqlite::SqliteStore;
 
@@ -356,6 +356,32 @@ mod tests {
         assert!(
             html.contains("this month") && html.contains("per day"),
             "{html}"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_new_counter_with_a_goal_shows_its_chips_on_home_from_day_one() {
+        let store = SqliteStore::in_memory().unwrap();
+        let today = ui::today(&crate::domain::preferences::Preferences::default());
+        let name = CounterName::new("Pushups").unwrap();
+        let goal = Goal::per_day(10).unwrap();
+        store
+            .create_counter(&name, Some(goal), Step::new(1).unwrap(), None, None, today)
+            .unwrap();
+        let store: SharedStore = Arc::new(store);
+        let line = crate::inbound::ui::components::stat_rows::NOTHING_LOGGED;
+
+        let home = draw_at(&store, "/");
+        let pushups = section(&home, "Pushups");
+        assert!(pushups.contains("10/day"), "the goal chip: {pushups}");
+        assert!(
+            pushups.contains(">10</span> to go"),
+            "the day's share: {pushups}"
+        );
+        assert!(pushups.contains(line), "the stats line stays: {pushups}");
+        assert!(
+            !pushups.contains(r#"class="stats""#),
+            "no zero rows: {pushups}"
         );
     }
 

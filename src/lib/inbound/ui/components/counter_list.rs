@@ -49,8 +49,9 @@ pub fn CounterList(
 }
 
 /// One counter on the home list: name, pencil and goal chips up top, the
-/// figures, and the step buttons that adjust today's count. Until anything
-/// is logged, one muted line stands in for the chips and the figures.
+/// figures, and the step buttons that adjust today's count. A goal's chips
+/// show from the first day; until anything is logged, one muted line stands
+/// in for the figures.
 #[component]
 fn CounterSection(
     row: Row,
@@ -97,9 +98,7 @@ fn CounterSection(
                 IconButton { label: "Edit", path: icons::PENCIL, onclick: move |_| on_edit.call(()) }
                 IconButton { label: "Open", path: icons::ARROW_RIGHT, onclick: move |_| on_open.call(id.0) }
             }
-            if !summary.has_logged() {
-                NothingLogged {}
-            } else if let Some(goal) = counter.goal {
+            if let Some(goal) = counter.goal {
                 GoalChips { goal, days, target: summary.this_year.pace.as_ref().map(|p| p.goal),
                     // Red until the day's share is logged, green after.
                     if let Some(left) = left_today {
@@ -112,7 +111,9 @@ fn CounterSection(
                     }
                 }
             }
-            if summary.has_logged() {
+            if !summary.has_logged() {
+                NothingLogged {}
+            } else {
                 StatRows {
                     rows: vec![
                         Stat::new("lifetime", format::compact(summary.lifetime)),
