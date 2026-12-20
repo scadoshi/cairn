@@ -5,7 +5,7 @@
 use dioxus::prelude::*;
 use orangui::{
     ActionDock, DockAction, DockPlace, HintDialog, HintKey, HintLine, SheetFrame, SheetWide,
-    ThemeConfig, ThemeSheet, icons,
+    ThemeConfig, ThemeRow, ThemeSheet, icons,
 };
 
 use crate::domain::preferences::AppIcon;
@@ -125,14 +125,13 @@ pub fn IconDrawer(mut open: Signal<bool>, mut icon: Signal<ThemeConfig>) -> Elem
                 thumb: |_: ThemeConfig| rsx! { IconTile {} },
                 leading: rsx! {
                     DrawerError { error: error() }
-                    button {
-                        r#type: "button",
-                        class: if matching { "pref-row selected" } else { "pref-row" },
-                        onclick: move |_| model.write().pick((None, dark)),
-                        div { class: "pref-row-inner",
-                            span { "Match theme" }
+                    ThemeRow {
+                        label: "Match theme",
+                        selected: matching,
+                        on_click: move |_| model.write().pick((None, dark)),
+                        thumb: rsx! {
                             div { class: "theme-thumb {shown.css_class()}", IconTile {} }
-                        }
+                        },
                     }
                 },
                 ActionDock { place: DockPlace::Sheet,

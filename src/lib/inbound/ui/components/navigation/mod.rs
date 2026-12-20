@@ -3,6 +3,7 @@
 //! through orangui's `use_os_back`.
 
 pub mod back_handler;
+pub mod home_header;
 pub mod menu;
 pub mod screen_header;
 pub mod screen_menu;

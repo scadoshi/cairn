@@ -2,9 +2,8 @@
 //! but the one between Home's counters, no control sized or cornered by hand, and no local copy
 //! of a kit component.
 //!
-//! The four checks start out failing: their failure lists are the pass's work list. They are
-//! `#[ignore]` until the pass reaches zero, so the rest of `cargo test` stays a gate; run them
-//! with `cargo test --test kit_first_pass -- --ignored`.
+//! The four checks were the pass's work list and now hold it at zero: a new failure is a new
+//! local copy, or a decided exception that belongs in [`NAMED_ALLOWS`].
 
 #![expect(
     clippy::string_slice,
@@ -111,7 +110,7 @@ const TAGS: [&str; 27] = [
 /// (check, the exact item as the check reports it with its source line number dropped, reason,
 /// decision). An entry matches only that item, and one that no longer matches anything fails, so
 /// a new failure can't hide behind it and the list only shrinks.
-const NAMED_ALLOWS: [(&str, &str, &str, &str); 6] = [
+const NAMED_ALLOWS: [(&str, &str, &str, &str); 5] = [
     (
         CLICKABLES,
         "src/lib/inbound/ui/screens/home.rs <pre class=\"logo\">",
@@ -120,7 +119,7 @@ const NAMED_ALLOWS: [(&str, &str, &str, &str); 6] = [
     ),
     (
         LOCAL_COPIES,
-        "src/lib/inbound/ui/components/navigation/screen_header.rs <header> of its own (the kit's PageHeader)",
+        "src/lib/inbound/ui/components/navigation/home_header.rs <header> of its own (the kit's PageHeader)",
         "Cairn Home's own brand header, like zwipe's Home",
         "Home header (H01), composer 2026-12-20",
     ),
@@ -141,12 +140,6 @@ const NAMED_ALLOWS: [(&str, &str, &str, &str); 6] = [
         "assets/main.css .logo { padding: 1rem } (.logo)",
         "the logo is brand art, not a control",
         "Guard exceptions (composer, for Scotty's look; 2026-12-20): the logo's 3 size rules",
-    ),
-    (
-        HAND_SIZES,
-        "assets/main.css .sheet-form-drawer .pref-row:has(.app-icon-tile) { min-height: 60px } (.pref-row)",
-        "the App icon rows are tall enough for the icon thumbs",
-        "Guard exceptions (composer, 2026-12-20): the 60px App icon row (K12, thumbs)",
     ),
 ];
 
@@ -570,7 +563,6 @@ fn report(what: &str, rule: &str, found: &[String]) {
 }
 
 #[test]
-#[ignore = "the first pass's work list; run with --ignored until it reaches zero"]
 fn every_clickable_is_a_kit_button_or_key() {
     let mut found = Vec::new();
     for src in ui_sources() {
@@ -601,7 +593,6 @@ fn every_clickable_is_a_kit_button_or_key() {
 }
 
 #[test]
-#[ignore = "the first pass's work list; run with --ignored until it reaches zero"]
 fn no_line_but_the_one_between_home_s_counters() {
     let mut found = Vec::new();
     let mut unused: Vec<&str> = NOT_A_RULE.iter().map(|(s, _)| *s).collect();
@@ -654,7 +645,6 @@ fn no_line_but_the_one_between_home_s_counters() {
 }
 
 #[test]
-#[ignore = "the first pass's work list; run with --ignored until it reaches zero"]
 fn no_control_is_sized_or_cornered_by_hand() {
     let controls = control_classes();
     let mut found = Vec::new();
@@ -690,7 +680,6 @@ fn no_control_is_sized_or_cornered_by_hand() {
 }
 
 #[test]
-#[ignore = "the first pass's work list; run with --ignored until it reaches zero"]
 fn cairn_keeps_no_local_copy_of_a_kit_component() {
     let mut found = Vec::new();
     for src in ui_sources() {

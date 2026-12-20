@@ -193,18 +193,41 @@ button.fill:not(:disabled):active {
     white-space: nowrap;
 }
 
+/* An inner screen's bar holds the kit's PageHeader, laid out as Home's
+   header: back, the title, its ? and dots after it, the menu at the right,
+   with no line under it. */
+.bar > .page-header {
+    flex: 1;
+    min-width: 0;
+    align-self: stretch;
+    justify-content: flex-start;
+    gap: 8px;
+    padding: 0;
+    border-bottom: none;
+}
+
+.bar .page-header-trailing {
+    position: static;
+    transform: none;
+    flex: 1;
+    gap: 8px;
+}
+
 /* Back and menu are the kit's icon squares; the menu sits at the right. */
+.bar :is(.page-header, .page-header-trailing) > .btn-icon,
 .bar > .btn-icon {
     flex: none;
 }
 
+.bar .page-header-trailing > .btn-icon:last-child,
 .bar > .btn-icon:last-child {
     margin-left: auto;
 }
 
 /* Type scale: h1 21px, h2 18px bold, h3 16px bold, body 14px, small 12px. */
 h1,
-.hero-date {
+.hero-date,
+.bar .page-header > h1 {
     font-size: 1.3125rem;
     line-height: 1.25;
     font-weight: 700;

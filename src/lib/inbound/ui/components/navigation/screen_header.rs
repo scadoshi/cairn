@@ -1,12 +1,14 @@
-//! The screen header: a back square on every screen but Home, the screen's
-//! title with its `?` and its more options dots after it, and the menu
-//! square at the right, which opens the [main menu](super::menu) drawer. The
-//! kit's `HEADER_HIDE_JS` slides the bar away as the content scrolls down and
-//! back on a scroll up.
+//! The screen header: the screen's title with its `?` and its more options
+//! dots after it, and the menu square at the right, which opens the
+//! [main menu](super::menu) drawer. Home draws its own brand header; every
+//! screen below it is the kit's `PageHeader` with a back square in front.
+//! The kit's `HEADER_HIDE_JS` slides the bar away as the content scrolls down
+//! and back on a scroll up.
 
 use dioxus::prelude::*;
-use orangui::{IconButton, InfoButton, MoreMenu, MoreMenuItem};
+use orangui::{IconButton, InfoButton, MoreMenu, MoreMenuItem, PageHeader};
 
+use super::home_header::HomeHeader;
 use super::menu::{Menu, MenuOpen};
 use crate::inbound::ui::components::icons::{BACK, MENU};
 use crate::inbound::ui::router::Route;
@@ -34,19 +36,31 @@ pub fn ScreenHeader(
         open.set(false);
     }));
 
+    let buttons = rsx! {
+        if let Some(hint) = hint {
+            InfoButton { onclick: move |_| hint.call(()) }
+        }
+        if !more.is_empty() {
+            MoreMenu { id: "screen-more", items: more }
+        }
+        IconButton { label: "Menu", path: MENU, onclick: move |_| open.set(true) }
+    };
+
     rsx! {
-        header { class: "bar header-hides",
-            if let Some(back) = back {
-                IconButton { label: "Back", path: BACK, onclick: move |_| back.call(()) }
+        if let Some(back) = back {
+            // The kit's HEADER_HIDE_JS hides a `.header-hides` child of the
+            // screen, and PageHeader takes no class, so a bar holds it.
+            div { class: "bar header-hides",
+                PageHeader {
+                    title,
+                    leading: rsx! {
+                        IconButton { label: "Back", path: BACK, onclick: move |_| back.call(()) }
+                    },
+                    trailing: buttons,
+                }
             }
-            h1 { "{title}" }
-            if let Some(hint) = hint {
-                InfoButton { onclick: move |_| hint.call(()) }
-            }
-            if !more.is_empty() {
-                MoreMenu { id: "screen-more", items: more }
-            }
-            IconButton { label: "Menu", path: MENU, onclick: move |_| open.set(true) }
+        } else {
+            HomeHeader { title, buttons }
         }
         Menu { open, route }
     }
