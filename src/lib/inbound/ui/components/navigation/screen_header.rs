@@ -4,10 +4,9 @@
 //! slides the bar away as the content scrolls down and back on a scroll up.
 
 use dioxus::prelude::*;
-use orangui::icons::DockIcon;
+use orangui::{IconButton, InfoButton};
 
 use super::menu::{Menu, MenuOpen};
-use crate::inbound::ui::components::help::Help;
 use crate::inbound::ui::components::icons::{BACK, MENU};
 use crate::inbound::ui::router::Route;
 
@@ -34,25 +33,13 @@ pub fn ScreenHeader(
     rsx! {
         header { class: "bar header-hides",
             if let Some(back) = back {
-                button {
-                    class: "nav-sq fill sq",
-                    r#type: "button",
-                    aria_label: "Back",
-                    onclick: move |_| back.call(()),
-                    DockIcon { path: BACK }
-                }
+                IconButton { label: "Back", path: BACK, onclick: move |_| back.call(()) }
             }
             h1 { "{title}" }
             if let Some(hint) = hint {
-                Help { about: "this screen", onclick: move |()| hint.call(()) }
+                InfoButton { onclick: move |_| hint.call(()) }
             }
-            button {
-                class: "nav-sq fill sq end",
-                r#type: "button",
-                aria_label: "Menu",
-                onclick: move |_| open.set(true),
-                DockIcon { path: MENU }
-            }
+            IconButton { label: "Menu", path: MENU, onclick: move |_| open.set(true) }
         }
         Menu { open, route }
     }

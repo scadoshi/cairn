@@ -64,7 +64,6 @@ input {
     --fill-faint: color-mix(in srgb, var(--text-primary) 6%, transparent);
     --fill-soft: color-mix(in srgb, var(--text-primary) 8%, transparent);
     --fill-firm: color-mix(in srgb, var(--text-primary) 14%, transparent);
-    --dock-button-size: 48px;
     --rule: color-mix(in srgb, var(--text-primary) 16%, transparent);
     /* The heatmap in each theme's sixth palette slot (Gruvbox's aqua), a
        12px day on a 14px pitch as near as the kit's 11 on 13 scales. */
@@ -72,22 +71,17 @@ input {
     --heat-pitch: 14;
 }
 
-/* The squircle. */
+/* The squircle. The kit's controls take their own corner from their
+   height. */
 .sq,
-.stat-chip,
-.action-dock-btn,
 .sheet-form-drawer > .bottom-sheet,
-.sheet-form-side > .bottom-sheet,
-.menu-row,
-.menu-square {
+.sheet-form-side > .bottom-sheet {
     border-radius: var(--sq);
     corner-shape: squircle;
 }
 
-/* What floats over the page casts the kit's three-layer shadow. A dock
-   button keeps the kit's fill (text color 12%, 18% under a pointer); a
-   drawer takes the raised surface. */
-.action-dock-btn,
+/* What floats over the page casts the kit's three-layer shadow, the dock's
+   buttons from the kit's own rule; a drawer takes the raised surface. */
 .sheet-form-drawer > .bottom-sheet {
     box-shadow: var(--shadow-md);
 }
@@ -190,9 +184,6 @@ button.fill:not(:disabled):active {
     align-items: center;
     gap: 8px;
     background: var(--bg-primary);
-    /* The full-bleed line that sets the header apart from the page, the
-       kit's; it slides away with the bar. */
-    border-bottom: 1px solid var(--border-primary);
 }
 
 .bar h1 {
@@ -203,26 +194,12 @@ button.fill:not(:disabled):active {
     white-space: nowrap;
 }
 
-/* Icon squares: back, menu, and the drawers' icon rows. */
-.nav-sq {
+/* Back and menu are the kit's icon squares; the menu sits at the right. */
+.bar > .btn-icon {
     flex: none;
-    width: var(--control-md);
-    height: var(--control-md);
-    background: var(--fill-faint);
 }
 
-@media (hover: hover) {
-    .nav-sq:not(.on):hover {
-        background: var(--fill-firm);
-    }
-}
-
-.nav-sq svg {
-    width: 20px;
-    height: 20px;
-}
-
-.nav-sq.end {
+.bar > .btn-icon:last-child {
     margin-left: auto;
 }
 
@@ -292,15 +269,11 @@ h2 {
     order: 1;
 }
 
-/* The kit fills a drawer header's ?; Cairn sizes it like every other ?. */
+/* The kit sizes a drawer header's ? as every other ?; it sits right after
+   the title. */
 .bottom-sheet .sheet-header > .page-header-corner {
-    --sq: calc(10px * var(--corner-scale, 1));
-    width: var(--control-sm);
-    height: var(--control-sm);
     min-width: 0;
     margin: 0;
-    border-radius: var(--sq);
-    font-size: 0.75rem;
 }
 
 .bottom-sheet .sheet-header > .modes {
@@ -330,18 +303,6 @@ h2 {
     margin: 0;
 }
 
-/* Save on a drawer: the drawer already floats, so the check is a filled
-   square on it with no shadow of its own, solid so the form scrolling under
-   it doesn't show through. */
-.bottom-sheet .sheet-dock {
-    --dock-button-size: 44px;
-}
-
-.bottom-sheet .sheet-dock .action-dock-btn {
-    background: color-mix(in srgb, var(--text-primary) 12%, var(--bg-raised));
-    box-shadow: none;
-}
-
 /* ==================
         menu
  ==================== */
@@ -365,22 +326,14 @@ h2 {
     margin: 0;
 }
 
-.action-dock-btn .action-dock-icon {
-    width: 22px;
-    height: 22px;
-}
-
-.action-dock-btn:active {
-    background: color-mix(in srgb, var(--text-primary) 14%, var(--bg-primary));
-}
-
 /* ==================
          feed
  ==================== */
 
-/* Each block is a full-width section of the screen, with a full-bleed rule
-   between sections and nothing around them. */
-.feed > * + * {
+/* Each block is a full-width section of the screen with nothing around it.
+   The one line is the full-bleed rule between Home's counters, so they don't
+   run together; every other section is set apart by its heading and space. */
+.counter-list > .item + .item {
     border-top: 1px solid var(--rule);
 }
 
@@ -424,18 +377,13 @@ h2 {
     gap: 6px;
 }
 
+/* The kit's chip at its sm height, corner and type. */
 .stat-chip {
-    --sq: calc(10px * var(--corner-scale, 1));
     display: inline-flex;
     align-items: center;
-    height: var(--control-sm);
     /* A flex row drops the space between the figure and its words, so
        the gap puts back one character's width. */
     column-gap: 1ch;
-    border: 0;
-    font-size: 0.75rem;
-    line-height: 1;
-    padding: 0 var(--control-pad-x-sm);
 }
 
 /* Label and count rows: label, figure, qualifier, every figure on one edge. */
@@ -461,18 +409,15 @@ h2 {
     text-align: right;
 }
 
-.btn-icon.fill {
-    --sq: calc(10px * var(--corner-scale, 1));
-    width: var(--control-sm);
-    height: var(--control-sm);
-    font-size: 15px;
-}
-
 /* Step buttons: separate squircles 8px apart, sharing the row. */
 .steps {
     display: flex;
     gap: 8px;
     margin-top: 20px;
+}
+
+.steps > .btn-action {
+    flex: 1;
 }
 
 .steps > .fill {
@@ -507,20 +452,6 @@ h2 {
 
 .empty-line {
     margin-top: 8px;
-}
-
-/* The + it points at, drawn small as the dock's own filled square. */
-.empty-line .key {
-    --sq: calc(10px * var(--corner-scale, 1));
-    width: var(--control-sm);
-    height: var(--control-sm);
-    margin-left: 4px;
-    vertical-align: middle;
-}
-
-.empty-line .key svg {
-    width: 15px;
-    height: 15px;
 }
 
 /* The counter's lifetime figure, the screen's anchor; long figures step
@@ -601,8 +532,6 @@ h2 {
 
 .danger-btn {
     flex: none;
-    height: var(--control-md);
-    padding: 0 var(--control-pad-x-md);
     margin-left: auto;
 }
 
@@ -1158,40 +1087,26 @@ h2 {
 }
 
 .chs .opt,
-.font-choice .opt,
-.ctl > .act {
+.font-choice .opt {
     height: var(--control-md);
     padding: 0 var(--control-pad-x-md);
     font-size: 0.8125rem;
 }
 
-.ctl > .act.test {
-    gap: 6px;
-    padding-left: 9px;
+/* Test: the kit's button with the play icon at its sm icon size before
+   the word. */
+.btn-test {
+    display: inline-flex;
+    gap: var(--space-1);
 }
 
-.ctl > .act.test svg {
-    width: 14px;
-    height: 14px;
-}
-
-.ctl > .act:disabled {
-    opacity: 0.45;
-    cursor: default;
+.btn-test .action-dock-icon {
+    width: var(--control-icon-sm);
+    height: var(--control-icon-sm);
 }
 
 .ctl > .val {
     margin-right: 2px;
-}
-
-.ctl > .pencil {
-    width: var(--control-md);
-    height: var(--control-md);
-}
-
-.ctl > .pencil svg {
-    width: 20px;
-    height: 20px;
 }
 
 /* What a file action did, right under its row: a path breaks wherever it

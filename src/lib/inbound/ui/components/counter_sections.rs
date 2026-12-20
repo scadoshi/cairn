@@ -4,12 +4,12 @@
 //! to its model; each draws what it is handed.
 
 use dioxus::prelude::*;
+use orangui::{Button, ButtonVariant, InfoButton};
 
 use crate::domain::counter::stats::{Pace, Summary};
 use crate::domain::counter::{self, Counter, DayCount, Goal, format, series};
 use crate::inbound::ui::components::counter_hints::{CounterHint, SectionHints};
 use crate::inbound::ui::components::goal_chips::GoalChips;
-use crate::inbound::ui::components::help::Help;
 use crate::inbound::ui::components::reveal::Reveal;
 use crate::inbound::ui::components::stat_rows::{self, NothingLogged, Num, Stat, StatRows};
 use crate::inbound::ui::components::steps::Steps;
@@ -103,9 +103,8 @@ pub(crate) fn FeedSection(title: String, hint: CounterHint, children: Element) -
         Reveal { class: "item",
             div { class: "h",
                 h2 { "{title}" }
-                Help {
-                    about: title,
-                    onclick: move |()| {
+                InfoButton {
+                    onclick: move |_| {
                         let mut hints = slot;
                         hints.which.set(Some(hint));
                         hints.open.set(true);
@@ -284,9 +283,9 @@ pub fn DangerZone(days: usize, on_delete: EventHandler<()>) -> Element {
                 } else {
                     p { class: "muted", "Delete this counter and all {days} of its logged days" }
                 }
-                button {
-                    class: "fill sq danger-btn",
-                    r#type: "button",
+                Button {
+                    variant: ButtonVariant::Action,
+                    class: "danger-btn",
                     onclick: move |_| on_delete.call(()),
                     "Delete"
                 }

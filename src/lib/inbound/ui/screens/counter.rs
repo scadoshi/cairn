@@ -6,9 +6,9 @@
 use dioxus::prelude::*;
 use dioxus::router::Navigator;
 use dioxus_primitives::toast::{Toasts, use_toast};
-use orangui::icons::EditIcon;
+use orangui::icons::{self, EditIcon};
 use orangui::{
-    ActionDock, HintBullet, HintBullets, HintDialog, HintKey, HintLine, use_screen_hint,
+    ActionDock, DockAction, HintBullet, HintBullets, HintDialog, HintKey, HintLine, use_screen_hint,
 };
 
 use crate::domain::counter::{self, CounterId, StoreError};
@@ -228,13 +228,7 @@ pub fn CounterScreen(id: i64) -> Element {
         }
         // Edit as the action dock's pencil, pinned bottom right.
         ActionDock {
-            // A button, not a DockAction: the pencil is EditIcon, not an icons path.
-            button {
-                class: "action-dock-btn",
-                aria_label: "Edit",
-                onclick: move |_| rename_open.set(true),
-                EditIcon {}
-            }
+            DockAction { label: "Edit", icon: icons::PENCIL, onclick: move |()| rename_open.set(true) }
         }
         CounterHintDialog { open: hints.open, which: (hints.which)() }
         HintDialog { open: hint_open, title: "One counter",

@@ -4,6 +4,7 @@
 //! first. Home's sections and the counter screen share it.
 
 use dioxus::prelude::*;
+use orangui::{Button, ButtonVariant};
 
 use crate::inbound::ui::components::confirm_dialog::ConfirmDialog;
 
@@ -57,10 +58,9 @@ pub fn Steps(
     rsx! {
         div { class: "steps",
             for delta in deltas(step, big) {
-                button {
+                Button {
                     key: "{delta}",
-                    class: "fill sq",
-                    r#type: "button",
+                    variant: ButtonVariant::Action,
                     onclick: move |_| match press(delta, confirm_minus) {
                         Press::Tap(d) => on_tap.call(d),
                         Press::Ask(d) => {

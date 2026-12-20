@@ -11,8 +11,8 @@ use dioxus::prelude::*;
 use dioxus_primitives::toast::{ToastOptions, use_toast};
 use orangui::icons::{self, DockIcon, EditIcon};
 use orangui::{
-    ActionButton, AlertDialog, DialogAction, HintBullet, HintBullets, HintDialog, HintKey,
-    HintLine, ThemeConfig, use_screen_hint,
+    ActionButton, AlertDialog, Button, ButtonVariant, DialogAction, HintBullet, HintBullets,
+    HintDialog, HintKey, HintLine, IconButton, ThemeConfig, use_screen_hint,
 };
 
 use crate::domain::counter::backup::{self, Backup, OnConflict};
@@ -151,13 +151,13 @@ pub fn Config() -> Element {
                 Group { title: "Data",
                     Row { label: "Backup", topic: Topic::Backup, help, note: backup_note,
                         control: rsx! {
-                            button { class: "act fill sq", r#type: "button", onclick: move |_| driver.dispatch(Action::SaveBackup), "Export" }
-                            button { class: "act fill sq", r#type: "button", onclick: move |_| driver.dispatch(Action::Import), "Import" }
+                            Button { variant: ButtonVariant::Action, onclick: move |_| driver.dispatch(Action::SaveBackup), "Export" }
+                            Button { variant: ButtonVariant::Action, onclick: move |_| driver.dispatch(Action::Import), "Import" }
                         },
                     }
                     Row { label: "Export", topic: Topic::Export, help, note: export_note,
                         control: rsx! {
-                            button { class: "act fill sq", r#type: "button", onclick: move |_| driver.dispatch(Action::ExportCsv), "CSV" }
+                            Button { variant: ButtonVariant::Action, onclick: move |_| driver.dispatch(Action::ExportCsv), "CSV" }
                         },
                     }
                 }
@@ -250,13 +250,7 @@ fn Row(
 fn Value(text: String, label: &'static str, onclick: EventHandler<()>) -> Element {
     rsx! {
         span { class: "val", "{text}" }
-        button {
-            class: "pencil fill sq",
-            r#type: "button",
-            aria_label: label,
-            onclick: move |_| onclick.call(()),
-            EditIcon {}
-        }
+        IconButton { label, path: icons::PENCIL, onclick: move |_| onclick.call(()) }
     }
 }
 
@@ -267,9 +261,9 @@ fn TestButton(picked: Celebration) -> Element {
     let toast = use_toast();
     let host = use_context::<CelebrationHost>();
     rsx! {
-        button {
-            class: "act test fill sq",
-            r#type: "button",
+        Button {
+            variant: ButtonVariant::Action,
+            class: "btn-test",
             disabled: picked == Celebration::Off,
             onclick: move |_| {
                 if let Some(line) = celebration::celebrate(host, picked) {

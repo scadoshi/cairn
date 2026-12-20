@@ -9,7 +9,7 @@
 
 use chrono::Datelike;
 use dioxus::prelude::*;
-use orangui::icons::EditIcon;
+use orangui::{IconButton, icons};
 
 use crate::domain::counter::{self, CounterId, format};
 use crate::inbound::ui::components::goal_chips::GoalChips;
@@ -28,19 +28,21 @@ pub fn CounterList(
     on_edit: EventHandler<CounterId>,
 ) -> Element {
     rsx! {
-        for row in rows {
-            CounterSection {
-                key: "{row.counter().id.0}",
-                on_tap: {
-                    let id = row.counter().id;
-                    move |delta: i64| on_tap.call((id, delta))
-                },
-                on_open: move |id: i64| on_open.call(id),
-                on_edit: {
-                    let id = row.counter().id;
-                    move |()| on_edit.call(id)
-                },
-                row,
+        div { class: "counter-list",
+            for row in rows {
+                CounterSection {
+                    key: "{row.counter().id.0}",
+                    on_tap: {
+                        let id = row.counter().id;
+                        move |delta: i64| on_tap.call((id, delta))
+                    },
+                    on_open: move |id: i64| on_open.call(id),
+                    on_edit: {
+                        let id = row.counter().id;
+                        move |()| on_edit.call(id)
+                    },
+                    row,
+                }
             }
         }
     }
@@ -93,15 +95,13 @@ fn CounterSection(
             div { class: "opens", role: "button", onclick: move |_| on_open.call(id.0),
                 div { class: "h",
                     h2 { "{counter.name}" }
-                    button {
-                        class: "btn-icon fill sq",
-                        r#type: "button",
-                        aria_label: "Edit",
-                        onclick: move |evt| {
+                    IconButton {
+                        label: "Edit",
+                        path: icons::PENCIL,
+                        onclick: move |evt: MouseEvent| {
                             evt.stop_propagation();
                             on_edit.call(());
                         },
-                        EditIcon {}
                     }
                 }
                 if !summary.has_logged() {
