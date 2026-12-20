@@ -178,15 +178,15 @@ button.fill:not(:disabled):active {
     z-index: 101;
     box-sizing: border-box;
     height: calc(var(--app-nav-h) + env(safe-area-inset-top, 0px));
-    padding: env(safe-area-inset-top, 0px) 12px 0;
+    padding: env(safe-area-inset-top, 0px) var(--space-3) 0;
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: var(--space-2);
     background: var(--bg-primary);
 }
 
 .bar h1 {
-    margin-left: 4px;
+    margin-left: var(--space-1);
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -201,7 +201,7 @@ button.fill:not(:disabled):active {
     min-width: 0;
     align-self: stretch;
     justify-content: flex-start;
-    gap: 8px;
+    gap: var(--space-2);
     padding: 0;
     border-bottom: none;
 }
@@ -210,7 +210,7 @@ button.fill:not(:disabled):active {
     position: static;
     transform: none;
     flex: 1;
-    gap: 8px;
+    gap: var(--space-2);
 }
 
 /* Back and menu are the kit's icon squares; the menu sits at the right. */
@@ -350,13 +350,13 @@ h2 {
 }
 
 .item {
-    padding: 26px 16px 28px;
+    padding: var(--space-5) var(--space-4) var(--space-6);
 }
 
 .hero {
     display: flex;
     align-items: center;
-    gap: 18px;
+    gap: var(--space-4);
 }
 
 .hero .logo {
@@ -368,11 +368,11 @@ h2 {
 }
 
 .hero .chips {
-    margin-top: 8px;
+    margin-top: var(--space-2);
 }
 
 .hero + .stats {
-    margin-top: 20px;
+    margin-top: var(--space-5);
 }
 
 /* Read-only chips: the kit's tone on its 12% tint, the sm height. */
@@ -386,7 +386,7 @@ h2 {
 .chips {
     display: flex;
     flex-wrap: wrap;
-    gap: 6px;
+    gap: var(--space-2);
 }
 
 /* The kit's chip at its sm height, corner and type. */
@@ -394,16 +394,16 @@ h2 {
     display: inline-flex;
     align-items: center;
     /* A flex row drops the space between the figure and its words, so
-       the gap puts back one character's width. */
-    column-gap: 1ch;
+       the gap puts it back at the regular step. */
+    column-gap: var(--space-2);
 }
 
 /* Label and count rows: label, figure, qualifier, every figure on one edge. */
 .stats {
     display: grid;
     grid-template-columns: max-content max-content 1fr;
-    column-gap: 14px;
-    row-gap: 6px;
+    column-gap: var(--space-3);
+    row-gap: var(--space-1);
     align-items: baseline;
 }
 
@@ -425,7 +425,7 @@ h2 {
 .steps {
     display: flex;
     gap: 8px;
-    margin-top: 20px;
+    margin-top: var(--space-5);
 }
 
 .steps > .btn-action {
@@ -438,7 +438,7 @@ h2 {
 }
 
 .cite {
-    margin-top: 10px;
+    margin-top: var(--space-2);
 }
 
 /* Hidden but laid out while the line types, so nothing moves when it lands. */
@@ -458,7 +458,7 @@ h2 {
 }
 
 .empty-line {
-    margin-top: 8px;
+    margin-top: var(--space-2);
 }
 
 /* The counter's lifetime figure, the screen's anchor; long figures step
@@ -480,26 +480,26 @@ h2 {
 
 .odometer span {
     display: block;
-    margin: 8px 0 22px;
+    margin: var(--space-2) 0 var(--space-5);
 }
 
 /* A heading with its ? after it, then what it heads. */
 .h {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: var(--space-2);
 }
 
 .h + * {
-    margin-top: 14px;
+    margin-top: var(--space-3);
 }
 
 .h + .chips {
-    margin-top: 10px;
+    margin-top: var(--space-2);
 }
 
 :is(.h, .chips, .opts) + .stats {
-    margin-top: 18px;
+    margin-top: var(--space-4);
 }
 
 /* Choices: an even grid of separate squircles, three across, at the kit's
@@ -512,19 +512,19 @@ h2 {
 }
 
 .opts + .opts {
-    margin-top: 8px;
+    margin-top: var(--space-2);
 }
 
 .heat-caption {
-    margin-top: 10px;
+    margin-top: var(--space-2);
 }
 
 .chart-note {
-    margin: 14px 0 6px;
+    margin: var(--space-3) 0 var(--space-1);
 }
 
 .chart-legend {
-    margin-top: 10px;
+    margin-top: var(--space-2);
 }
 
 /* ==================
@@ -645,7 +645,7 @@ h2 {
 
 .year-table th,
 .year-table td {
-    padding: 4px 0;
+    padding: var(--space-1) 0;
     text-align: right;
 }
 
@@ -1088,7 +1088,7 @@ h2 {
 }
 
 .ctl > .val {
-    margin-right: 2px;
+    margin-right: var(--space-1);
 }
 
 /* What a file action did, right under its row from its left edge: a path
@@ -1174,7 +1174,7 @@ h2 {
 }
 
 .counter-form .label {
-    margin: 1rem 0 0.5rem;
+    margin: var(--space-4) 0 var(--space-2);
     font-size: inherit;
     letter-spacing: 0;
     color: var(--text-primary);
@@ -1194,7 +1194,7 @@ h2 {
 }
 
 .counter-form .opts {
-    margin-top: 8px;
+    margin-top: var(--space-2);
 }
 
 .counter-form .label + .opts {
@@ -1202,11 +1202,11 @@ h2 {
 }
 
 .counter-form .opts + .chips {
-    margin-top: 10px;
+    margin-top: var(--space-2);
 }
 
 .counter-form :is(.form-error, .message-error) {
-    margin: 6px 0 0;
+    margin: var(--space-1) 0 0;
     padding: 0;
     font-size: 0.75rem;
     text-align: left;
@@ -1295,8 +1295,8 @@ html[data-wiping] .menu-drawer-body > .menu-rows {
 /* Light and dark in a drawer's header, the current one lit. */
 .modes {
     display: flex;
-    gap: 8px;
-    margin-left: 8px;
+    gap: var(--space-2);
+    margin-left: var(--space-2);
 }
 
 /* ==================
