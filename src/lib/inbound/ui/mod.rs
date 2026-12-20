@@ -14,7 +14,8 @@ use chrono::{Local, NaiveDate, NaiveDateTime};
 use dioxus::prelude::*;
 use dioxus_primitives::toast::{ToastOptions, Toasts};
 use orangui::{
-    APP_CSS, COMPONENTS_CSS, DialogHostView, THEMES_CSS, TOAST_CSS, ToastStack, use_dialog_host,
+    APP_CSS, COMPONENTS_CSS, DialogHostView, MORE_MENU_CSS, THEMES_CSS, TOAST_CSS, ToastStack,
+    use_dialog_host,
 };
 use router::Route;
 
@@ -325,10 +326,11 @@ pub fn App() -> Element {
         document::Meta { name: "darkreader-lock" }
         // Both faces ship in the kit's bundle, @font-face and all.
         orangui::FontFaces {}
-        // Order matters: themes -> components -> the shared app sheet ->
-        // cairn's, so later rules override earlier ones at equal specificity.
+        // Order matters: themes -> components -> the more options menu ->
+        // the shared app sheet -> cairn's, so later rules override earlier ones at equal specificity.
         document::Style { {THEMES_CSS} }
         document::Style { {COMPONENTS_CSS} }
+        document::Style { {MORE_MENU_CSS} }
         document::Style { {APP_CSS} }
         document::Stylesheet { href: MAIN_CSS }
         document::Style { {TOAST_CSS} }

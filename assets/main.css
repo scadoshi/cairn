@@ -1248,20 +1248,6 @@ h2 {
     min-height: 60px;
 }
 
-/* An App icon row is plain, as a Themes row is: no frame and no fill until
-   it is hovered or picked. */
-.sheet-form-drawer .pref-row:has(.app-icon-tile):not(.selected) {
-    border-color: transparent;
-    background: none;
-    color: var(--text-primary);
-}
-
-@media (hover: hover) {
-    .sheet-form-drawer .pref-row:has(.app-icon-tile):not(.selected, :disabled):hover {
-        background: color-mix(in srgb, var(--text-primary) 8%, transparent);
-    }
-}
-
 /* A hint from the menu's icon row (the ! and the i) opens on its own once
    the menu has closed: one card in the menu's place, at a drawer's top and
    16px in from both screen edges, whatever spot the kit's placing script
