@@ -286,7 +286,7 @@ fn FormHint(open: Signal<bool>) -> Element {
     rsx! {
         HintDialog { open, title: "Counter",
             HintBullets {
-                HintBullet { "Name names the counter and its CSV export" }
+                HintBullet { "Name: what the counter is called, here and in its CSV export" }
                 HintBullet { "Goal is optional. Changing it leaves logged days alone" }
                 HintBullet { HintKey { "Per day" } " " HintKey { "Per week" } " " HintKey { "Per year" } " say what the goal counts; today's share follows from it" }
                 HintBullet { "Step is how much one tap adds, and minus takes off" }
