@@ -1018,67 +1018,70 @@ h2 {
       settings
  ==================== */
 
-/* A group is a feed section; its rows have no frames or rules, the label
-   and ? on one left edge and the control on one right edge. */
+/* A group is a feed section: its bold heading over even rows, groups on the
+   kit's spacing scale. Rows have no frames, rules or hover; only their
+   buttons answer a press. */
 .grp {
-    padding: 22px 8px 18px;
+    padding: var(--space-5) var(--space-4) 0;
+}
+
+.grp:last-child {
+    padding-bottom: var(--space-5);
 }
 
 .grp h2 {
-    padding: 0 8px;
-    margin-bottom: 8px;
+    margin: 0 0 var(--space-2);
 }
 
 .grp > .list {
-    max-width: 44rem;
+    max-width: 37.5rem;
 }
 
 .srow {
-    padding: 8px;
-    border-radius: var(--sq);
+    padding: var(--space-2) 0;
 }
 
-@media (hover: hover) {
-    .srow:hover {
-        background: var(--fill-faint);
-    }
-}
-
-/* Label and control share the line whenever both fit. A control group
-   wider than what is left wraps whole onto a second line, on the right
-   edge, the same way on every row. */
+/* One label-row style, as zwipe's Settings: the label small, bold (Cairn
+   ships no semibold face) and muted, its ? and control each 8px after it, nothing pinned to the right
+   edge. A control that doesn't fit wraps whole to the next line, from the
+   left. */
 .srow > .line {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 8px;
+    gap: var(--space-2);
     min-height: var(--control-md);
+}
+
+/* The line's gap already sets the ? 8px after its label. */
+.line > .info-button {
+    margin-left: 0;
 }
 
 .line > .lab {
     white-space: nowrap;
+    color: var(--ink-text-muted, var(--text-muted));
+    font-size: 0.8125rem;
+    font-weight: 700;
 }
 
 .line > .ctl {
-    margin-left: auto;
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: var(--space-2);
 }
 
-/* A second control sits under the line, on the right edge. */
+/* A second control sits under the line, from the left edge. */
 .srow > .under {
     display: flex;
-    justify-content: flex-end;
-    margin-top: 8px;
+    margin-top: var(--space-2);
 }
 
 .chs,
 .font-choice {
     display: flex;
     flex-wrap: wrap;
-    justify-content: flex-end;
-    gap: 8px;
+    gap: var(--space-2);
 }
 
 .chs .opt,
@@ -1104,11 +1107,10 @@ h2 {
     margin-right: 2px;
 }
 
-/* What a file action did, right under its row: a path breaks wherever it
-   must. */
+/* What a file action did, right under its row from its left edge: a path
+   breaks wherever it must. */
 .srow > .note {
-    margin: 2px 8px 6px;
-    text-align: right;
+    margin: var(--space-1) 0 0;
     overflow-wrap: anywhere;
 }
 

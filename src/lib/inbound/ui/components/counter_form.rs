@@ -321,11 +321,21 @@ fn CounterDrawer(
             BottomSheet { open, title: mode.title(), hint: Some(hint), closable: true,
                 CounterForm { state: form, on_enter: move |()| save.call(()) }
                 ActionDock { place: DockPlace::Sheet,
-                    DockAction { label: "Save", icon: icons::CHECK, onclick: move |()| save.call(()) }
+                    SaveAction { name: form.name, save }
                 }
             }
         }
         FormHint { open: hint }
+    }
+}
+
+/// The drawer's Save check, disabled until the name holds text. Its own
+/// component, so typing the name re-renders only the check, not the form.
+#[component]
+fn SaveAction(name: Signal<String>, save: Callback<()>) -> Element {
+    let blank = name.read().trim().is_empty();
+    rsx! {
+        DockAction { label: "Save", icon: icons::CHECK, disabled: blank, onclick: move |()| save.call(()) }
     }
 }
 

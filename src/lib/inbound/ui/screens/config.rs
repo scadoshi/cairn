@@ -1,5 +1,5 @@
-//! Settings: every preference as a row in four groups, its label and `?` on
-//! the left and its control on the right. Short pickers sit in the row as
+//! Settings: every preference as a row in four groups, its label, its `?`
+//! and then its control, all from the left. Short pickers sit in the row as
 //! separate buttons, the current one lit; a set too long for the line drops
 //! under the label. Theme and App icon open their drawers. The Data rows'
 //! results are a note under the row that made them.
@@ -213,10 +213,9 @@ fn Group(title: &'static str, children: Element) -> Element {
     }
 }
 
-/// One setting: its label and `?` on the left, `control` on the right
-/// (wrapping whole to a right-aligned second line only when it does not fit
-/// beside the label), `under` on a line of its own below, and `note` under
-/// that.
+/// One setting: its label, its `?` and then `control`, all from the left
+/// (`control` wraps whole to a second line only when it does not fit beside
+/// the label), `under` on a line of its own below, and `note` under that.
 #[component]
 fn Row(
     label: &'static str,
