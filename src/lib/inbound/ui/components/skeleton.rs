@@ -84,6 +84,7 @@ pub fn CounterSkeleton() -> Element {
             div { class: "h",
                 h2 { GhostText { chars: 12 } }
                 span { class: "btn-action btn-icon ghost-box" }
+                span { class: "btn-action btn-icon ghost-box" }
             }
             SkeletonRows { labels: vec!["lifetime", "this year", "today"] }
             SkeletonSteps {}
@@ -201,8 +202,8 @@ mod tests {
         );
         assert_eq!(
             html.matches("ghost-box").count(),
-            5,
-            "the pencil and four empty steps: {html}"
+            6,
+            "the pencil, Open and four empty steps: {html}"
         );
     }
 
