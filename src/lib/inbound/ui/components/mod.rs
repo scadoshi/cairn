@@ -11,7 +11,6 @@ pub mod counter_list;
 pub mod counter_sections;
 pub mod goal_chips;
 pub mod heatmap;
-pub mod help;
 pub mod icon_drawer;
 pub mod icons;
 pub mod line_chart;

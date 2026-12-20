@@ -300,6 +300,7 @@ pub fn App() -> Element {
     let dialogs = use_dialog_host();
     use_context_provider(|| dialogs);
     orangui::use_screen_hint_slot();
+    components::navigation::screen_menu::use_screen_menu_slot();
     let celebrations = components::celebration::CelebrationHost(use_signal(Vec::new));
     use_context_provider(|| celebrations);
 
@@ -408,6 +409,7 @@ pub fn Shell() -> Element {
     // Only screens that registered one get a "?", so the title stands alone
     // rather than offering a dialog with nothing in it.
     let hint = use_context::<orangui::ScreenHint>();
+    let more = use_context::<components::navigation::screen_menu::ScreenMenu>();
 
     // Every screen below Home shows the back arrow: the previous screen, or
     // Home when the app opened here.
@@ -426,6 +428,7 @@ pub fn Shell() -> Element {
             components::navigation::screen_header::ScreenHeader {
                 title,
                 hint: hint.opener(),
+                more: more.items(),
                 back,
             }
             Outlet::<Route> {}

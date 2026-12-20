@@ -5,7 +5,8 @@
 
 use dioxus::prelude::*;
 use orangui::{
-    HintDialog, HintKey, HintLine, ModeIcon, SheetFrame, SheetWide, ThemeConfig, ThemeSheet,
+    HintDialog, HintKey, HintLine, ModeIcon, ModeSquare, SheetFrame, SheetWide, ThemeConfig,
+    ThemeSheet,
 };
 
 use crate::domain::preferences::{AppIcon, Preferences};
@@ -38,10 +39,9 @@ pub fn follow_icon(prefs: &Preferences, kept: &ThemeConfig) -> Result<Option<The
     app_icon::show(kept).map(|()| Some(kept.clone()))
 }
 
-/// Light and dark as two squares in a drawer's header, the one `dark` names
-/// lit. `on_pick` hears whether dark was picked. For a theme with no light
-/// mode (`dark_only`) dark is lit and light is disabled, as the kit's pair
-/// draws it.
+/// Light and dark as the kit's two mode squares in a drawer's header, the
+/// one `dark` names lit. `on_pick` hears whether dark was picked. For a theme
+/// with no light mode (`dark_only`) dark is lit and light is disabled.
 #[component]
 pub fn Modes(
     dark: bool,
@@ -51,15 +51,13 @@ pub fn Modes(
     let dark = dark || dark_only;
     rsx! {
         span { class: "modes",
-            for (is_dark, label) in [(false, "Light"), (true, "Dark")] {
-                button {
-                    class: if dark == is_dark { "mode fill sq on" } else { "mode fill sq" },
-                    r#type: "button",
-                    aria_label: label,
-                    "aria-pressed": if dark == is_dark { "true" } else { "false" },
-                    disabled: dark_only && !is_dark,
-                    onclick: move |_| on_pick.call(is_dark),
-                    ModeIcon { dark: is_dark }
+            for is_dark in [false, true] {
+                ModeSquare {
+                    key: "{is_dark}",
+                    dark: is_dark,
+                    lit: dark == is_dark,
+                    dark_only,
+                    on_press: move |d| on_pick.call(d),
                 }
             }
         }
@@ -199,7 +197,7 @@ mod tests {
             "{html}"
         );
         assert!(
-            html.contains(r#"class="mode fill sq on" type="button" aria-label="Dark""#),
+            html.contains(r#"class="btn-action nav-icon active" aria-label="Dark""#),
             "{html}"
         );
         assert_eq!(

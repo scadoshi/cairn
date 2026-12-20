@@ -12,7 +12,7 @@ use dioxus_primitives::toast::{ToastOptions, use_toast};
 use orangui::icons::{self, DockIcon, EditIcon};
 use orangui::{
     ActionButton, AlertDialog, Button, ButtonVariant, DialogAction, HintBullet, HintBullets,
-    HintDialog, HintKey, HintLine, IconButton, ThemeConfig, use_screen_hint,
+    HintDialog, HintKey, HintLine, IconButton, InfoButton, ThemeConfig, use_screen_hint,
 };
 
 use crate::domain::counter::backup::{self, Backup, OnConflict};
@@ -22,7 +22,6 @@ use crate::domain::preferences::{self, AppIcon, Celebration, CounterOrder, Logo,
 use crate::inbound::ui::components::celebration::{self, CelebrationHost};
 use crate::inbound::ui::components::choice::choices;
 use crate::inbound::ui::components::counter_hints::TextHint;
-use crate::inbound::ui::components::help::Help;
 use crate::inbound::ui::components::icon_drawer::{IconDrawer, IconHint};
 use crate::inbound::ui::components::theme_drawer::{ThemeDrawerOpen, ThemeHint};
 use crate::inbound::ui::{
@@ -119,7 +118,7 @@ pub fn Config() -> Element {
                         control: choices("chs", Logo::ALL, |l| l == p.logo, |l| l.label().to_owned(), move |l| pick(Pick::Mark(l))),
                     }
                     Row { label: "Font", topic: Topic::Font, help,
-                        control: rsx! { orangui::FontChoice { font: p.font, on_pick: move |f| pick(Pick::Font(f)), class: "opt fill sq", lit: "on" } },
+                        control: rsx! { orangui::FontChoice { font: p.font, on_pick: move |f| pick(Pick::Font(f)) } },
                     }
                     Row { label: "Dates", topic: Topic::Dates, help,
                         control: choices("chs", DateFormat::ALL, |d| d == date_format(), |d| d.label().to_owned(), move |d| date_format.set(d)),
@@ -229,7 +228,7 @@ fn Row(
         div { class: "srow",
             div { class: "line",
                 span { class: "lab", "{label}" }
-                Help { about: label, onclick: move |()| help.call(topic) }
+                InfoButton { label: "About {label}", onclick: move |_| help.call(topic) }
                 if let Some(control) = control {
                     span { class: "ctl", {control} }
                 }
@@ -447,7 +446,7 @@ mod tests {
         let line = html.find(r#"class="line""#).unwrap();
         let ctl = html.find(r#"class="ctl""#).unwrap();
         assert!(line < ctl && !html.contains("under"), "{html}");
-        assert_eq!(html.matches("opt fill sq").count(), 2, "{html}");
+        assert_eq!(html.matches(r#"class="chip"#).count(), 2, "{html}");
         assert!(html.contains(r#"aria-pressed="true">S<"#), "{html}");
         assert!(html.contains(r#"aria-label="About Mark""#), "{html}");
     }

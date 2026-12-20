@@ -1,14 +1,15 @@
 //! One counter as a feed: the lifetime figure, the periods and today's step
 //! buttons, then a section each for every day, this year, the goal, trends,
-//! bests, the habit and the years, and Delete in its Danger zone. Edit is the
-//! dock's pencil.
+//! bests, the habit and the years. Edit is the dock's pencil; Delete sits in
+//! the header's dots menu beside the counter's name.
 
 use dioxus::prelude::*;
 use dioxus::router::Navigator;
 use dioxus_primitives::toast::{Toasts, use_toast};
-use orangui::icons::{self, EditIcon};
+use orangui::icons::{self, DockIcon, EditIcon};
 use orangui::{
-    ActionDock, DockAction, HintBullet, HintBullets, HintDialog, HintKey, HintLine, use_screen_hint,
+    ActionDock, DockAction, HintBullet, HintBullets, HintDialog, HintKey, HintLine, MORE_DOTS,
+    MoreMenuItem, use_screen_hint,
 };
 
 use crate::domain::counter::{self, CounterId, StoreError};
@@ -18,9 +19,10 @@ use crate::inbound::ui::components::counter_charts::{BestsSection, TrendsSection
 use crate::inbound::ui::components::counter_form::EditDrawer;
 use crate::inbound::ui::components::counter_hints::{CounterHint, CounterHintDialog, SectionHints};
 use crate::inbound::ui::components::counter_sections::{
-    ByYearSection, DangerZone, FeedSection, GoalSection, HabitSection, TopSection, YearSection,
+    ByYearSection, FeedSection, GoalSection, HabitSection, TopSection, YearSection,
 };
 use crate::inbound::ui::components::heatmap::Heatmap;
+use crate::inbound::ui::components::navigation::screen_menu::use_screen_menu;
 use crate::inbound::ui::components::skeleton::CounterScreenSkeleton;
 use crate::inbound::ui::components::stat_rows::NothingLogged;
 use crate::inbound::ui::router::Route;
@@ -149,6 +151,7 @@ pub fn CounterScreen(id: i64) -> Element {
     let mut rename_open = use_signal(|| false);
     let hint_open = use_signal(|| false);
     use_screen_hint(hint_open);
+    let ask_delete = use_callback(move |()| confirm_delete.set(true));
 
     // Read once, the guard dropped before drawing.
     let (loading, counter, entries, events, notice, trend, best) = {
@@ -165,6 +168,15 @@ pub fn CounterScreen(id: i64) -> Element {
     };
     #[cfg(test)]
     tests::SHOWN.with(|shown| shown.set(counter.as_ref().map(|c| c.id)));
+    // Delete waits in the header's dots from the first frame; a missing
+    // counter has nothing to delete, so its header has no dots.
+    let missing = !loading && counter.is_none();
+    let more = if missing {
+        Vec::new()
+    } else {
+        vec![MoreMenuItem::danger("Delete counter", ask_delete)]
+    };
+    use_screen_menu(&more);
 
     if loading {
         return rsx! {
@@ -223,7 +235,6 @@ pub fn CounterScreen(id: i64) -> Element {
                 }
                 HabitSection { summary: summary.clone() }
                 ByYearSection { summary }
-                DangerZone { days: entries.len(), on_delete: move |()| confirm_delete.set(true) }
             }
         }
         // Edit as the action dock's pencil, pinned bottom right.
@@ -237,7 +248,7 @@ pub fn CounterScreen(id: i64) -> Element {
                 HintBullet { "Tap a section's " HintKey { "?" } " for what it shows" }
                 HintBullet { "Subtracting stops at zero" }
                 HintBullet { HintKey { EditIcon {} } " at the bottom right edits the counter" }
-                HintBullet { HintKey { "Delete" } " at the bottom takes the whole history with it" }
+                HintBullet { HintKey { DockIcon { path: MORE_DOTS } } " beside the name deletes the counter and its whole history" }
             }
         }
         EditDrawer { open: rename_open, counter: c.clone(), on_saved: move |()| dispatch.call(Action::Load) }
@@ -332,7 +343,7 @@ mod tests {
             6,
             "every day, year, trends, bests, habit, by year: {html}"
         );
-        assert!(html.contains(">Delete this counter<"), "{html}");
+        assert!(html.contains(">Delete counter<"), "{html}");
 
         store
             .adjust(c.id, today.and_hms_opt(9, 0, 0).unwrap(), today, 1)

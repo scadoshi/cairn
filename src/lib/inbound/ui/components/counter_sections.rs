@@ -1,10 +1,10 @@
 //! The counter screen's sections, top to bottom: the lifetime figure with the
 //! periods and the steps, then every day, this year, the goal, trends, bests,
-//! the habit, the years, and Delete in its Danger zone. The screen wires them
-//! to its model; each draws what it is handed.
+//! the habit and the years. The screen wires them to its model; each draws
+//! what it is handed.
 
 use dioxus::prelude::*;
-use orangui::{Button, ButtonVariant, InfoButton};
+use orangui::InfoButton;
 
 use crate::domain::counter::stats::{Pace, Summary};
 use crate::domain::counter::{self, Counter, DayCount, Goal, format, series};
@@ -265,30 +265,6 @@ pub fn ByYearSection(summary: Summary) -> Element {
                     }
                 }
             }
-            }
-        }
-    }
-}
-
-/// Delete, with how many logged `days` go with the counter; `on_delete`
-/// asks first.
-#[component]
-pub fn DangerZone(days: usize, on_delete: EventHandler<()>) -> Element {
-    rsx! {
-        Reveal { class: "item",
-            h2 { "Danger zone" }
-            div { class: "danger-row",
-                if days == 0 {
-                    p { class: "muted", "Delete this counter" }
-                } else {
-                    p { class: "muted", "Delete this counter and all {days} of its logged days" }
-                }
-                Button {
-                    variant: ButtonVariant::Action,
-                    class: "danger-btn",
-                    onclick: move |_| on_delete.call(()),
-                    "Delete"
-                }
             }
         }
     }

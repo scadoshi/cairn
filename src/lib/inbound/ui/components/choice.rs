@@ -1,24 +1,11 @@
-//! A choice as separate squircle buttons, the current one lit: the trend and
-//! best pickers on the counter screen, every picker on Settings and the
-//! counter form's grids.
+//! A choice as the kit's separate chips, the current one lit in the accent
+//! and announced as pressed: every picker on Settings and the counter form's
+//! grids.
 
 use dioxus::prelude::*;
+use orangui::Chip;
 
-/// One option: lit when `on`, calling `onclick` when pressed.
-#[component]
-pub fn Opt(label: String, on: bool, onclick: EventHandler<()>) -> Element {
-    rsx! {
-        button {
-            class: if on { "opt fill sq on" } else { "opt fill sq" },
-            r#type: "button",
-            "aria-pressed": if on { "true" } else { "false" },
-            onclick: move |_| onclick.call(()),
-            "{label}"
-        }
-    }
-}
-
-/// One option button per value in `all` inside an element of `class`, lit
+/// One kit chip per value in `all` inside an element of `class`, lit
 /// where `on` holds, each calling `set` with its value.
 ///
 /// # Errors
@@ -34,13 +21,14 @@ pub fn choices<T: Copy + 'static>(
     rsx! {
         div { class,
             for v in all {
-                Opt {
-                    label: label(v),
-                    on: on(v),
+                Chip {
+                    selected: on(v),
+                    toggle: true,
                     onclick: {
                         let mut set = set.clone();
-                        move |()| set(v)
+                        move |_| set(v)
                     },
+                    {label(v)}
                 }
             }
         }
@@ -59,14 +47,14 @@ mod tests {
 
     #[test]
     fn the_current_option_is_lit_and_pressed() {
-        let lit = render(|| rsx! { Opt { label: "Day", on: true, onclick: |()| {} } });
+        let lit = render(|| choices("opts", ["Day"], |_| true, str::to_owned, |_| {}));
         assert!(
-            lit.contains("opt fill sq on") && lit.contains(r#"aria-pressed="true""#),
+            lit.contains(r#"class="chip selected""#) && lit.contains(r#"aria-pressed="true""#),
             "{lit}"
         );
-        let off = render(|| rsx! { Opt { label: "Day", on: false, onclick: |()| {} } });
+        let off = render(|| choices("opts", ["Day"], |_| false, str::to_owned, |_| {}));
         assert!(
-            !off.contains(" on\"") && off.contains(r#"aria-pressed="false""#),
+            !off.contains("selected") && off.contains(r#"aria-pressed="false""#),
             "{off}"
         );
     }

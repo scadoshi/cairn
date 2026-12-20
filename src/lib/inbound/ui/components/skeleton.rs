@@ -1,8 +1,8 @@
 //! Skeletons for the two screens that read the store before they can draw:
 //! every section of the loaded screen, in place, built from the kit's shapes.
 //! No words show: each label, heading and figure is a ghost line as wide as
-//! the text it stands for, and each button is its own box with its label
-//! hidden, in the button's own fill.
+//! the text it stands for, and each button or chip is the kit control's own
+//! box, drawn as a plain shape that does nothing.
 
 use dioxus::prelude::*;
 use orangui::{GhostText, HeatGhost, Skeleton, SkeletonBar};
@@ -20,9 +20,6 @@ const HEAT_CAPTION: u16 = 29;
 
 /// The trend chart's note over the line ("Each day of the last 60").
 const CHART_NOTE: u16 = 24;
-
-/// The Danger zone's line, as it wraps beside Delete on a phone.
-const DANGER_LINES: [u16; 2] = [26, 22];
 
 /// The width of `text` in characters, for a ghost that stands in for it.
 fn chars(text: &str) -> u16 {
@@ -43,37 +40,38 @@ pub fn SkeletonRows(labels: Vec<&'static str>) -> Element {
     }
 }
 
-/// The step row with its four buttons empty.
+/// The step row with its four kit buttons as empty boxes.
 #[component]
 fn SkeletonSteps() -> Element {
     rsx! {
         div { class: "steps",
             for i in 0..4 {
-                button { key: "{i}", class: "fill sq ghost-box", r#type: "button", disabled: true }
+                span { key: "{i}", class: "btn-action ghost-box" }
             }
         }
     }
 }
 
-/// A row of choice buttons, each the real button's box with its label hidden.
+/// A row of choices, each the kit chip's box around a ghost as wide as its
+/// label, which the box hides.
 #[component]
 fn SkeletonOpts(labels: Vec<&'static str>) -> Element {
     rsx! {
         div { class: "opts",
             for label in labels {
-                button { key: "{label}", class: "opt fill sq ghost-box", r#type: "button", disabled: true, "{label}" }
+                span { key: "{label}", class: "chip ghost-box", GhostText { chars: chars(label) } }
             }
         }
     }
 }
 
-/// A feed section's heading, `chars` wide, with its `?` as a shape.
+/// A feed section's heading, `chars` wide, with the kit's `?` as a shape.
 #[component]
 fn SkeletonHeading(chars: u16) -> Element {
     rsx! {
         div { class: "h",
             h2 { GhostText { chars } }
-            button { class: "help fill sq ghost-box", r#type: "button", disabled: true }
+            span { class: "info-button ghost-box" }
         }
     }
 }
@@ -85,7 +83,7 @@ pub fn CounterSkeleton() -> Element {
         Skeleton { label: "Loading counters", class: "item",
             div { class: "h",
                 h2 { GhostText { chars: 12 } }
-                button { class: "btn-icon fill sq ghost-box", r#type: "button", disabled: true }
+                span { class: "btn-action btn-icon ghost-box" }
             }
             SkeletonRows { labels: vec!["lifetime", "this year", "today"] }
             SkeletonSteps {}
@@ -149,18 +147,6 @@ pub fn CounterScreenSkeleton() -> Element {
                             }
                         }
                     }
-                }
-            }
-            Skeleton { label: "Loading danger zone", class: "item",
-                h2 { GhostText { chars: chars("Danger zone") } }
-                div { class: "danger-row",
-                    p { class: "muted",
-                        for width in DANGER_LINES {
-                            GhostText { chars: width }
-                            br {}
-                        }
-                    }
-                    button { class: "fill sq danger-btn ghost-box", r#type: "button", disabled: true, "Delete" }
                 }
             }
         }
@@ -244,8 +230,8 @@ mod tests {
         let html = render(|| rsx! { CounterScreenSkeleton {} });
         assert_eq!(
             html.matches(r#"role="status""#).count(),
-            8,
-            "top, every day, year, trends, bests, habit, years, danger zone: {html}"
+            7,
+            "top, every day, year, trends, bests, habit, years: {html}"
         );
         assert!(
             html.contains("heat-plot"),
@@ -256,18 +242,18 @@ mod tests {
             "the chart's box: {html}"
         );
         assert_eq!(
-            html.matches(r#"class="help fill sq ghost-box""#).count(),
+            html.matches(r#"class="info-button ghost-box""#).count(),
             6,
             "each heading's ? as a shape: {html}"
         );
         assert_eq!(
-            html.matches(r#"class="opt fill sq ghost-box""#).count(),
+            html.matches(r#"class="chip ghost-box""#).count(),
             9,
             "the six trends and three bests: {html}"
         );
         assert!(
-            html.contains(r#"class="fill sq danger-btn ghost-box""#),
-            "Delete in its own red: {html}"
+            !html.contains("danger"),
+            "Delete lives in the header's dots, so no Danger zone: {html}"
         );
     }
 }
