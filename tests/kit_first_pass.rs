@@ -107,6 +107,94 @@ const TAGS: [&str; 27] = [
     "td", "tr", "ul",
 ];
 
+/// Guard entries decided as kept, each with why and the cairn/decisions.md line it rests on:
+/// (check, the exact item as the check reports it with its source line number dropped, reason,
+/// decision). An entry matches only that item, and one that no longer matches anything fails, so
+/// a new failure can't hide behind it and the list only shrinks.
+const NAMED_ALLOWS: [(&str, &str, &str, &str); 6] = [
+    (
+        CLICKABLES,
+        "src/lib/inbound/ui/screens/home.rs <pre class=\"logo\">",
+        "Home logo's hidden tap replays its animation",
+        "X4 DECIDED (Scotty, 2026-12-20): the logo keeps its hidden tap",
+    ),
+    (
+        LOCAL_COPIES,
+        "src/lib/inbound/ui/components/navigation/screen_header.rs <header> of its own (the kit's PageHeader)",
+        "Cairn Home's own brand header, like zwipe's Home",
+        "Home header (H01), composer 2026-12-20",
+    ),
+    (
+        HAND_SIZES,
+        "assets/main.css .hero .logo { font-size: 7.5px } (.logo)",
+        "the logo is brand art, not a control",
+        "Guard exceptions (composer, for Scotty's look; 2026-12-20): the logo's 3 size rules",
+    ),
+    (
+        HAND_SIZES,
+        "assets/main.css .logo { font-size: clamp(0.5rem, 2.5vw, 1.4rem) } (.logo)",
+        "the logo is brand art, not a control",
+        "Guard exceptions (composer, for Scotty's look; 2026-12-20): the logo's 3 size rules",
+    ),
+    (
+        HAND_SIZES,
+        "assets/main.css .logo { padding: 1rem } (.logo)",
+        "the logo is brand art, not a control",
+        "Guard exceptions (composer, for Scotty's look; 2026-12-20): the logo's 3 size rules",
+    ),
+    (
+        HAND_SIZES,
+        "assets/main.css .sheet-form-drawer .pref-row:has(.app-icon-tile) { min-height: 60px } (.pref-row)",
+        "the App icon rows are tall enough for the icon thumbs",
+        "Guard exceptions (composer, 2026-12-20): the 60px App icon row (K12, thumbs)",
+    ),
+];
+
+/// The checks a [`NAMED_ALLOWS`] entry names.
+const CLICKABLES: &str = "clickables";
+const HAND_SIZES: &str = "hand sizes";
+const LOCAL_COPIES: &str = "local copies";
+
+/// A reported item with its `path.rs:line` cut to `path.rs`, as [`NAMED_ALLOWS`] names it.
+fn without_line(item: &str) -> String {
+    let Some(at) = item.find(".rs:") else {
+        return item.to_owned();
+    };
+    let digits = item[at + 4..]
+        .chars()
+        .take_while(char::is_ascii_digit)
+        .count();
+    format!("{}{}", &item[..at + 3], &item[at + 4 + digits..])
+}
+
+/// `found` less the items `check`'s named allows keep, plus each of its allows that matched
+/// nothing.
+fn unallowed(check: &str, found: Vec<String>) -> Vec<String> {
+    let allows: Vec<&str> = NAMED_ALLOWS
+        .iter()
+        .filter(|(c, ..)| *c == check)
+        .map(|(_, item, ..)| *item)
+        .collect();
+    let mut used = Vec::new();
+    let mut left: Vec<String> = found
+        .into_iter()
+        .filter(|f| {
+            let item = without_line(f);
+            let hit = allows.iter().any(|a| *a == item);
+            if hit {
+                used.push(item);
+            }
+            !hit
+        })
+        .collect();
+    for stale in allows.iter().filter(|a| !used.iter().any(|u| u == *a)) {
+        left.push(format!(
+            "{stale} is a named allow for {check} but is not reported now: drop it from NAMED_ALLOWS"
+        ));
+    }
+    left
+}
+
 /// A source file with its code split from its strings and comments.
 struct Source {
     path: String,
@@ -504,6 +592,7 @@ fn every_clickable_is_a_kit_button_or_key() {
             }
         }
     }
+    let found = unallowed(CLICKABLES, found);
     report(
         "clickables that are not a kit button or key",
         "use orangui's Button, IconButton, Chip, InfoButton, MenuRow or MenuSquare",
@@ -592,6 +681,7 @@ fn no_control_is_sized_or_cornered_by_hand() {
             "{stale} is listed in NOT_A_CONTROL_SIZE but sizes no control now: drop it from the list"
         ));
     }
+    let found = unallowed(HAND_SIZES, found);
     report(
         "control sizes or corners typed by hand",
         "the kit's button scale sets them: --control-sm/md/lg and its icon, type and padding steps",
@@ -674,6 +764,7 @@ fn cairn_keeps_no_local_copy_of_a_kit_component() {
             }
         }
     }
+    let found = unallowed(LOCAL_COPIES, found);
     report(
         "local copies of kit components",
         "use orangui's component and its own look",
