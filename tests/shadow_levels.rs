@@ -1,13 +1,14 @@
 //! Feed plus floating chrome: content sits flat on the page, and only what floats over it casts the
-//! kit's three-layer shadow, all from one rule; the kit's dialogs cast their own. Buttons cast
-//! the kit's control shadow, and only buttons do. A celebration's sparks glow, which is light, not depth.
+//! kit's three-layer shadow, all from one rule; the kit's dialogs and dock buttons cast their own.
+//! Buttons cast the kit's control shadow, and only buttons do. A celebration's sparks glow, which
+//! is light, not depth.
 
 mod common;
 
 use common::{rules, value};
 
-/// What floats over the page.
-const FLOATING: [&str; 2] = [".action-dock-btn", ".sheet-form-drawer > .bottom-sheet"];
+/// What Cairn floats over the page itself; the dock's buttons float by the kit's own rule.
+const FLOATING: [&str; 1] = [".sheet-form-drawer > .bottom-sheet"];
 
 #[test]
 fn one_rule_floats_every_floating_surface() {
