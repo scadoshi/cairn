@@ -17,7 +17,7 @@ use dioxus_primitives::toast::{Toasts, use_toast};
 use orangui::icons::{self, DockIcon, EditIcon};
 use orangui::{
     ActionDock, Decode, DockAction, HintBullet, HintBullets, HintChip, HintDialog, HintKey,
-    HintLine, use_on_resume, use_screen_hint,
+    use_on_resume, use_screen_hint,
 };
 
 use crate::domain::counter::{Counter, CounterId, format};
@@ -266,8 +266,8 @@ pub fn Home() -> Element {
             DockAction { label: "Create", icon: icons::PLUS, onclick: move |()| driver.dispatch(Action::Create) }
         }
         HintDialog { open: hint_open, title: "Counters",
-            HintLine { HintKey { DockIcon { path: icons::ARROW_RIGHT } } " opens a counter" }
             HintBullets {
+                HintBullet { HintKey { DockIcon { path: icons::ARROW_RIGHT } } " opens a counter" }
                 HintBullet {
                     HintChip { class: "stat-chip-error", "40 to go" }
                     " is what today still owes, and turns into "
