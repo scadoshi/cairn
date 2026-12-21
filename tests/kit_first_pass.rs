@@ -85,7 +85,7 @@ const SIZE_PROPS: [&str; 17] = [
 /// Rules that size something other than a control's box, each with why. An entry that no longer
 /// matches a control fails, so the list only shrinks.
 const NOT_A_CONTROL_SIZE: [(&str, &str); 1] = [(
-    ":is(button, [role=\"button\"], .chip)::after",
+    ":is(button, [role=\"button\"]):not(.chip)::after",
     "the 44px touch target around every control",
 )];
 

@@ -1314,13 +1314,14 @@ html[data-wiping] .menu-drawer-body > .menu-rows {
 /* On a touch screen every control answers a tap 44px across, however small
    it draws: a box centered on it, at least 44px each way, takes the tap
    without changing how it looks. `:where` keeps a control that sets its own
-   position where it is. */
+   position where it is. Chips skip the box: the kit gives them a reach that
+   never lies over a neighboring chip. */
 @media (pointer: coarse) {
     :where(button, [role="button"], .chip) {
         position: relative;
     }
 
-    :is(button, [role="button"], .chip)::after {
+    :is(button, [role="button"]):not(.chip)::after {
         content: "";
         position: absolute;
         top: 50%;
