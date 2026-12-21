@@ -73,6 +73,12 @@ impl Driver {
             })),
             Effect::Adjust { day, delta } => {
                 let written = self.store.read().adjust(self.id, ui::now(), day, delta);
+                if written.is_ok() {
+                    let tally = self.state.peek().tally(delta);
+                    if let Some(tally) = tally {
+                        ui::note(self.toasts, tally);
+                    }
+                }
                 Some(Action::Adjusted(written.map(|_| ()).map_err(text)))
             }
             Effect::AskAllMet { day, prefs } => Some(Action::AllMet(ui::all_goals_met(

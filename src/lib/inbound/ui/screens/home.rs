@@ -72,6 +72,12 @@ impl Driver {
             Effect::LoadCounters => Some(Action::Loaded(load(&self.store.read()))),
             Effect::Adjust { id, day, delta } => {
                 let written = self.store.read().adjust(id, ui::now(), day, delta);
+                if written.is_ok() {
+                    let tally = self.state.peek().tally(id, delta);
+                    if let Some(tally) = tally {
+                        ui::note(self.toasts, tally);
+                    }
+                }
                 Some(Action::Adjusted(
                     written.map(|_| ()).map_err(|e| e.to_string()),
                 ))

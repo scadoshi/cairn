@@ -6,16 +6,16 @@ pub mod rebuild;
 pub mod router;
 pub mod screens;
 
-use std::collections::VecDeque;
+use std::collections::{HashMap, VecDeque};
 use std::sync::Arc;
 use std::time::Duration;
 
 use chrono::{Local, NaiveDate, NaiveDateTime};
 use dioxus::prelude::*;
-use dioxus_primitives::toast::{ToastOptions, Toasts};
+use dioxus_primitives::toast::{ToastOptions, ToastType, Toasts};
 use orangui::{
-    APP_CSS, COMPONENTS_CSS, DialogHostView, MORE_MENU_CSS, THEMES_CSS, TOAST_CSS, ToastStack,
-    use_dialog_host,
+    APP_CSS, COMPONENTS_CSS, DialogHostView, LiveToasts, MORE_MENU_CSS, THEMES_CSS, TOAST_CSS,
+    ToastStack, use_dialog_host,
 };
 use router::Route;
 
@@ -23,6 +23,7 @@ use crate::domain::counter::{self, Counter, CounterId, DayCount, Goal, Store};
 use crate::domain::date_format::DateFormat;
 use crate::domain::preferences::{CounterOrder, Preferences};
 use crate::screens::home;
+use crate::screens::tally::Tally;
 use crate::screens::toast::{Toast, ToastKind};
 
 /// The crate version, which is the release version on the stores.
@@ -143,6 +144,49 @@ pub fn raise(toasts: Toasts, toast: &Toast) {
     }
 }
 
+/// Each counter's running change while its live toast is up, by toast key. Provided by
+/// [`App`].
+#[derive(Clone, Copy)]
+pub struct TallyRun(Signal<HashMap<String, Tally>>);
+
+impl std::fmt::Debug for TallyRun {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_tuple("TallyRun").finish_non_exhaustive()
+    }
+}
+
+/// Notes a tap at once, in its counter's live toast: a tap while that toast is up adds to the
+/// change it shows, its number crossfading, and keeps it up for another full stay.
+pub fn note(toasts: Toasts, tally: Tally) {
+    let (Some(TallyRun(mut run)), Some(live)) = (
+        try_consume_context::<TallyRun>(),
+        try_consume_context::<LiveToasts>(),
+    ) else {
+        raise(toasts, &tally.toast());
+        return;
+    };
+    let key = tally.key();
+    let shown = {
+        let mut runs = run.write();
+        let shown = Tally::after(runs.remove(&key), live.is_showing(&key), tally);
+        runs.insert(key.clone(), shown.clone());
+        shown
+    };
+    let toast = shown.toast();
+    let toast_type = match toast.kind() {
+        ToastKind::Info => ToastType::Info,
+        ToastKind::Success => ToastType::Success,
+        ToastKind::Error => ToastType::Error,
+    };
+    live.show(
+        toasts,
+        &key,
+        toast.text().to_owned(),
+        toast_type,
+        ToastOptions::default().duration(toast.duration()),
+    );
+}
+
 /// Whether every counter that has a goal has met it for `day`.
 ///
 /// Read back from the store rather than from what is on screen, because it
@@ -236,6 +280,9 @@ pub fn App() -> Element {
     // screens.
     use_context_provider(|| components::navigation::menu::MenuOpen(Signal::new(false)));
     use_context_provider(|| StoreVersion(Signal::new(0)));
+    // Above the router, so a run of taps still adds up after the screen it
+    // came from has gone.
+    use_context_provider(|| TallyRun(Signal::new(HashMap::new())));
     // Made once, above the router, so the menu and Settings share it.
     let theme_drawer_open = components::theme_drawer::use_theme_drawer_open();
     // The menu's ! and i hints, which open as the menu closes.

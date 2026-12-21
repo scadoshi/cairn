@@ -13,6 +13,7 @@ use crate::domain::counter::models::{Counter, CounterId, DayCount};
 use crate::domain::counter::stats::{self, Across, CounterDays};
 use crate::domain::preferences::{Celebration, CounterOrder, Preferences};
 use crate::screens::saying::Saying;
+use crate::screens::tally::Tally;
 use crate::screens::tap::{Outcome, Plan, Tap};
 use crate::screens::toast::Toast;
 
@@ -248,6 +249,13 @@ impl State {
     /// Whether the first read is still out.
     pub fn is_loading(&self) -> bool {
         !self.loaded
+    }
+
+    /// The note a tap that changed counter `id` by `applied` leaves: its name and the change.
+    /// `None` when it changed nothing or no row has the id.
+    pub fn tally(&self, id: CounterId, applied: i64) -> Option<Tally> {
+        let row = self.rows.iter().find(|r| r.counter.id == id)?;
+        Tally::new(row.counter.name.as_str(), applied)
     }
 
     /// Why the list last failed to load, if it did.
@@ -628,5 +636,27 @@ mod tests {
                 }
             ]
         );
+    }
+
+    #[test]
+    fn a_tap_notes_its_counter_and_the_change() {
+        let state = loaded(vec![
+            row(1, "Pushups", None, &[]),
+            row(2, "Water", None, &[]),
+        ]);
+        assert_eq!(
+            state.tally(CounterId(2), 1).map(|t| t.text()),
+            Some("Water +1".to_owned())
+        );
+        assert_eq!(
+            state.tally(CounterId(1), -3).map(|t| t.text()),
+            Some("Pushups -3".to_owned())
+        );
+        assert_eq!(
+            state.tally(CounterId(1), 0),
+            None,
+            "a tap that changed nothing"
+        );
+        assert_eq!(state.tally(CounterId(9), 1), None, "no such counter");
     }
 }

@@ -10,6 +10,7 @@ use chrono::NaiveDate;
 use crate::domain::counter::models::{Counter, DayCount, Event};
 use crate::domain::preferences::{Celebration, Preferences};
 use crate::screens::saying::Saying;
+use crate::screens::tally::Tally;
 use crate::screens::tap::{Outcome, Plan, Tap};
 use crate::screens::toast::Toast;
 
@@ -295,6 +296,12 @@ impl State {
     /// The counter, once loaded; `None` when no counter has the id.
     pub fn counter(&self) -> Option<&Counter> {
         self.counter.as_ref()
+    }
+
+    /// The note a tap that changed the counter by `applied` leaves: its name and the change.
+    /// `None` when it changed nothing or the counter is not loaded.
+    pub fn tally(&self, applied: i64) -> Option<Tally> {
+        Tally::new(self.counter.as_ref()?.name.as_str(), applied)
     }
 
     /// Every day the counter has logged.
@@ -583,5 +590,20 @@ mod tests {
         assert_eq!(state.entries().len(), 0, "no entries are drawn");
         assert_eq!(state.notice(), None);
         assert_eq!((state.trend(), state.best()), (Trend::ThisWeek, Best::Day));
+    }
+
+    #[test]
+    fn a_tap_notes_the_counter_and_the_change() {
+        let state = loaded(None, &[]);
+        assert_eq!(
+            state.tally(1).map(|t| t.text()),
+            Some("Pushups +1".to_owned())
+        );
+        assert_eq!(
+            state.tally(-2).map(|t| t.text()),
+            Some("Pushups -2".to_owned())
+        );
+        assert_eq!(state.tally(0), None, "a tap that changed nothing");
+        assert_eq!(State::default().tally(1), None, "not loaded yet");
     }
 }
