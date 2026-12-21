@@ -110,7 +110,19 @@ const TAGS: [&str; 27] = [
 /// (check, the exact item as the check reports it with its source line number dropped, reason,
 /// decision). An entry matches only that item, and one that no longer matches anything fails, so
 /// a new failure can't hide behind it and the list only shrinks.
-const NAMED_ALLOWS: [(&str, &str, &str, &str); 5] = [
+const NAMED_ALLOWS: [(&str, &str, &str, &str); 7] = [
+    (
+        LINES,
+        "assets/main.css .feed > .quote { border-block: 1px solid var(--rule) }",
+        "Home's lines over and under the quote, between the totals and the counters",
+        "Scotty, 2026-12-21: a horizontal rule between the top counter and the quote, and between the quote and the top dashboard",
+    ),
+    (
+        LINES,
+        "assets/main.css .bar:has(> .page-header) { border-bottom: 1px solid var(--border-primary) }",
+        "the full-bleed line under an inner screen's header, as zwipe's",
+        "Scotty, 2026-12-21: inner screens keep the header like zwipe's, with a horizontal rule and the title centered",
+    ),
     (
         CLICKABLES,
         "src/lib/inbound/ui/screens/home.rs <pre class=\"logo\">",
@@ -146,6 +158,7 @@ const NAMED_ALLOWS: [(&str, &str, &str, &str); 5] = [
 /// The checks a [`NAMED_ALLOWS`] entry names.
 const CLICKABLES: &str = "clickables";
 const HAND_SIZES: &str = "hand sizes";
+const LINES: &str = "lines";
 const LOCAL_COPIES: &str = "local copies";
 
 /// A reported item with its `path.rs:line` cut to `path.rs`, as [`NAMED_ALLOWS`] names it.
@@ -637,6 +650,7 @@ fn no_line_but_the_one_between_home_s_counters() {
             "{stale} is listed in NOT_A_RULE but draws no border now: drop it from the list"
         ));
     }
+    let found = unallowed(LINES, found);
     report(
         "lines outside Home's counter list",
         "Scotty 2026-12-19: lines only between counters on Home",

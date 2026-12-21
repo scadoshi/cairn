@@ -193,41 +193,79 @@ button.fill:not(:disabled):active {
     white-space: nowrap;
 }
 
-/* An inner screen's bar holds the kit's PageHeader, laid out as Home's
-   header: back, the title, its ? and dots after it, the menu at the right,
-   with no line under it. */
+/* An inner screen's bar holds the kit's PageHeader, laid out as zwipe's
+   header: back at the left, the title with its ? right after it centered on
+   the bar, the dots and the menu at the right, over a full-bleed line. A long
+   title ends in an ellipsis and never pushes the buttons. */
+.bar:has(> .page-header) {
+    border-bottom: 1px solid var(--border-primary);
+}
+
 .bar > .page-header {
     flex: 1;
     min-width: 0;
     align-self: stretch;
-    justify-content: flex-start;
-    gap: var(--space-2);
+    display: grid;
+    grid-template-columns: 1fr minmax(0, auto) auto 1fr;
+    align-items: center;
+    column-gap: var(--space-2);
     padding: 0;
     border-bottom: none;
 }
 
-.bar .page-header-trailing {
-    position: static;
-    transform: none;
-    flex: 1;
-    gap: var(--space-2);
+.bar > .page-header > .btn-icon {
+    grid-column: 1;
+    justify-self: start;
 }
 
-/* Back and menu are the kit's icon squares; the menu sits at the right. */
-.bar :is(.page-header, .page-header-trailing) > .btn-icon,
+.bar > .page-header > h1 {
+    grid-column: 2;
+    margin: 0;
+}
+
+.bar .page-header-trailing {
+    display: contents;
+}
+
+.bar .page-header-trailing > .info-button {
+    grid-column: 3;
+}
+
+/* The dots and the menu share the right column, the dots one square and a
+   gap in from the menu. */
+.bar .page-header-trailing > :not(.info-button) {
+    grid-column: 4;
+    grid-row: 1;
+    justify-self: end;
+}
+
+.bar .page-header-trailing > .more-menu-button {
+    margin-right: calc(var(--control-md) + var(--space-2));
+}
+
+/* Once the inner header is gone the status bar strip takes its line. */
+.screen::before {
+    box-sizing: border-box;
+    border-bottom: min(1px, env(safe-area-inset-top, 0px)) solid transparent;
+    transition: border-color 0.15s ease;
+}
+
+.screen.header-collapsed:has(> .bar > .page-header)::before {
+    border-bottom-color: var(--border-primary);
+}
+
+/* Home's menu is the kit's icon square at the right. */
 .bar > .btn-icon {
     flex: none;
 }
 
-.bar .page-header-trailing > .btn-icon:last-child,
 .bar > .btn-icon:last-child {
     margin-left: auto;
 }
 
 /* Type scale: h1 21px, h2 18px bold, h3 16px bold, body 14px, small 12px. */
 h1,
-.hero-date,
-.bar .page-header > h1 {
+.hero-date {
     font-size: 1.3125rem;
     line-height: 1.25;
     font-weight: 700;
@@ -351,6 +389,12 @@ h2 {
 
 .item {
     padding: var(--space-5) var(--space-4) var(--space-6);
+}
+
+/* Home's quote sits between full-bleed lines, the counters' own line: one
+   over it under the day's totals, one under it over the first counter. */
+.feed > .quote {
+    border-block: 1px solid var(--rule);
 }
 
 .hero {
