@@ -22,7 +22,7 @@ use crate::inbound::ui::{self, use_prefs};
 use crate::screens::home::Row;
 
 /// The periods each counter shows, innermost ring and first figure first.
-const SHOWN: [Period; 4] = Period::ALL;
+const SHOWN: [Period; 3] = [Period::Day, Period::Month, Period::Year];
 
 /// Every row as a section, in the order given.
 #[component]
