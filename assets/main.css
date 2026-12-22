@@ -428,6 +428,22 @@ h2 {
     white-space: nowrap;
 }
 
+/* A count over its total reads as one figure, "1/2". */
+.dash-over {
+    gap: 0;
+}
+
+/* Room for the totals before anything is logged. */
+.figures-reserved {
+    visibility: hidden;
+    margin-top: var(--space-5);
+}
+
+/* A new user's Home: the way forward, centered over the quote. */
+.empty-home {
+    text-align: center;
+}
+
 /* Read-only chips: the kit's tone on its 12% tint, the sm height. */
 .chips {
     display: flex;
@@ -1098,7 +1114,9 @@ h2 {
     position: absolute;
     inset: 0;
     border: 0.35rem solid var(--tint);
-    border-radius: var(--sq);
+    /* Concentric with the phone's screen corners at the 0.5rem inset. */
+    border-radius: 47px;
+    corner-shape: squircle;
     opacity: 0;
     animation: pulse-ring 700ms ease-out forwards;
 }
@@ -1583,6 +1601,18 @@ html[data-wiping] .menu-drawer-body > .menu-rows {
 /* An empty ring's round caps would still draw a dot at twelve o'clock. */
 .ring-fill.ring-empty {
     stroke-opacity: 0;
+    /* Hidden only once the fill has run back to nothing. */
+    transition: stroke-dashoffset 400ms ease-out, stroke-opacity 0s linear 400ms;
+}
+
+/* With nothing logged, the line stands where the figures will, as tall. */
+.counter-list .empty-line {
+    min-height: 2.75rem;
+    align-content: center;
+}
+
+.ring-stats > .empty-line {
+    margin: 0;
 }
 
 /* The legend: a small dot in the ring's color before each figure's label. */
@@ -1594,7 +1624,8 @@ html[data-wiping] .menu-drawer-body > .menu-rows {
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .ring-fill {
+    .ring-fill,
+    .ring-fill.ring-empty {
         transition: none;
     }
 }

@@ -1,18 +1,20 @@
 //! One radius: every surface you act on is the 14px squircle, `var(--sq)`. A smaller control
 //! takes the kit's sm height and its 10px corner (14/36 of the height), and every corner is
 //! multiplied by the kit's `--corner-scale`, so it cuts as deep where squircles fall back to round. The icon tile and the
-//! confetti, sparks and popper bits keep their own shapes; the Pulse ring takes the squircle.
+//! confetti, sparks and popper bits keep their own shapes, as does the Pulse ring, whose squircle is
+//! concentric with the phone's screen.
 
 mod common;
 
 use common::{rules, value};
 
 /// Rules whose shape is no surface, each keeping its own radius.
-const OUT_OF_SCOPE: [&str; 4] = [
+const OUT_OF_SCOPE: [&str; 5] = [
     ".app-icon-tile",
     ".levelup-spark",
     ".confetti-piece",
     ".popper-bit",
+    ".pulse-ring",
 ];
 
 #[test]

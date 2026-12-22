@@ -56,7 +56,7 @@ pub fn CounterList(
 /// One counter on the home list: name, pencil and goal chips up top, the
 /// figures, and the step buttons that adjust today's count. A goal's chips
 /// show from the first day; until anything is logged, one muted line stands
-/// in for the figures.
+/// in for the figures, beside the goal's empty rings.
 #[component]
 fn CounterSection(
     row: Row,
@@ -138,13 +138,16 @@ fn CounterSection(
                     }
                 }
             }
-            if !summary.has_logged() {
+            if !summary.has_logged() && ring_list.is_none() {
                 NothingLogged {}
             } else {
                 div { class: "ring-stats",
                     if let Some(list) = ring_list.as_ref() {
                         ProgressRings { rings: list.clone() }
                     }
+                    if !summary.has_logged() {
+                        NothingLogged {}
+                    } else {
                     div { class: "ring-figures",
                         for (period, text, key) in figures {
                             div { class: "ring-figure",
@@ -163,6 +166,7 @@ fn CounterSection(
                             span { class: "small muted", "lifetime" }
                             b { Num { text: format::compact(summary.lifetime) } }
                         }
+                    }
                     }
                 }
             }

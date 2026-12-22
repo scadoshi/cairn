@@ -29,6 +29,9 @@ pub struct Stat {
     /// The job that colors the qualifier, or the figure when it is a word
     /// with no qualifier ("goal met"); muted with none.
     pub tone: Option<Tone>,
+    /// Whether `extra` is the total the figure counts toward ("/2"), set
+    /// against it with no gap. The tone then inks the figure.
+    pub over: bool,
 }
 
 /// A job a row's words can take: their ink in the theme's color for it.
@@ -58,6 +61,7 @@ impl Stat {
             value,
             extra: None,
             tone: None,
+            over: false,
         }
     }
 
@@ -70,6 +74,16 @@ impl Stat {
         }
     }
 
+    /// The same row as a count over `total`, "1/2".
+    #[must_use]
+    pub fn over(self, total: usize) -> Self {
+        Self {
+            extra: Some(format!("/{total}")),
+            over: true,
+            ..self
+        }
+    }
+
     /// The same row with its words in a job's color.
     #[must_use]
     pub fn with_tone(self, tone: Tone) -> Self {
@@ -78,6 +92,11 @@ impl Stat {
             ..self
         }
     }
+}
+
+/// The unit after a count of days.
+pub fn days_word(n: u32) -> &'static str {
+    if n == 1 { "day" } else { "days" }
 }
 
 /// What a counter with nothing logged shows in place of its rows.
@@ -124,8 +143,11 @@ pub fn StatFigures(rows: Vec<Stat>) -> Element {
             for row in rows {
                 div { class: "ring-figure",
                     span { class: "small muted", "{row.label}" }
-                    span { class: "dash-figure",
-                        if let Some(extra) = row.extra {
+                    span { class: if row.over { "dash-figure dash-over" } else { "dash-figure" },
+                        if let Some(extra) = row.extra.as_ref().filter(|_| row.over) {
+                            b { class: row.tone.map(Tone::class), Num { text: row.value } }
+                            span { class: "small muted", "{extra}" }
+                        } else if let Some(extra) = row.extra {
                             b { Num { text: row.value } }
                             if let Some(tone) = row.tone {
                                 span { class: "small {tone.class()}", "{extra}" }

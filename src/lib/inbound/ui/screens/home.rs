@@ -28,7 +28,7 @@ use crate::inbound::ui::components::counter_list::CounterList;
 use crate::inbound::ui::components::quote_card::QuoteCard;
 use crate::inbound::ui::components::reveal::Reveal;
 use crate::inbound::ui::components::skeleton::{CounterSkeleton, SkeletonFigures};
-use crate::inbound::ui::components::stat_rows::{Num, Stat, StatFigures, Tone};
+use crate::inbound::ui::components::stat_rows::{Num, Stat, StatFigures, Tone, days_word};
 use crate::inbound::ui::router::Route;
 use crate::inbound::ui::{self, SharedStore, use_date_format, use_prefs, use_store};
 use crate::screens::home::{Action, Effect, Row, State};
@@ -192,6 +192,7 @@ pub fn Home() -> Element {
         )
     };
 
+    let has_counters = !rows.is_empty();
     let date = format!("{} {}", now.format("%a"), date_format().date(now));
     let day = now.ordinal();
     let week = prefs().week_number(now);
@@ -232,28 +233,34 @@ pub fn Home() -> Element {
                                 } else {
                                     {
                                         let met = Stat::new("goals met", across.goals_met.to_string())
-                                            .with_extra(format!("of {}", across.with_goals));
+                                            .over(across.with_goals);
                                         if across.goals_met >= across.with_goals { met.with_tone(Tone::Success) } else { met }
                                     }
                                 },
                                 Stat::new("lifetime", format::compact(across.lifetime)),
-                                Stat::new("streak", format::compact(across.streak)).with_extra("days".into()),
+                                Stat::new("streak", format::compact(across.streak)).with_extra(days_word(across.streak).into()),
                             ],
+                        }
+                    } else if has_counters {
+                        // The totals' room, held empty until something is
+                        // logged so the first tap moves nothing.
+                        div { class: "figures-reserved",
+                            SkeletonFigures { labels: vec!["logged today", "goals met", "lifetime", "streak"] }
                         }
                     }
                 }
-                QuoteCard {}
-                if let Some(e) = error {
-                    p { class: "item form-error", "{e}" }
-                }
                 if empty {
-                    section { class: "item",
+                    section { class: "item empty-home",
                         h2 { "No counters yet" }
                         p { class: "muted empty-line",
                             "Create one with "
                             HintKey { DockIcon { path: icons::PLUS } }
                         }
                     }
+                }
+                QuoteCard {}
+                if let Some(e) = error {
+                    p { class: "item form-error", "{e}" }
                 }
                 if loading {
                     CounterSkeleton {}
@@ -276,15 +283,22 @@ pub fn Home() -> Element {
         }
         HintDialog { open: hint_open, title: "Counters",
             HintBullets {
-                HintBullet { HintKey { DockIcon { path: icons::ARROW_RIGHT } } " opens a counter" }
-                HintBullet {
-                    HintChip { class: "stat-chip-progress", "40 to go" }
-                    " is what today still owes, and turns into "
-                    HintChip { class: "stat-chip-success", "goal met" }
+                if empty {
+                    HintBullet { HintKey { DockIcon { path: icons::PLUS } } " at the bottom right starts a counter" }
+                    HintBullet { "Give it a goal and its rings fill as you count" }
+                    HintBullet { "Up top adds every counter together once you log something" }
+                } else {
+                    HintBullet { HintKey { DockIcon { path: icons::ARROW_RIGHT } } " opens a counter" }
+                    HintBullet { "Rings fill toward the goal for today, this month and this year" }
+                    HintBullet {
+                        HintChip { class: "stat-chip-progress", "40 to go" }
+                        " is what today still owes, and turns into "
+                        HintChip { class: "stat-chip-success", "goal met" }
+                    }
+                    HintBullet { HintKey { EditIcon {} } " after a name edits that counter" }
+                    HintBullet { "Up top is every counter added together" }
+                    HintBullet { HintKey { DockIcon { path: icons::PLUS } } " at the bottom right starts a counter" }
                 }
-                HintBullet { HintKey { EditIcon {} } " after a name edits that counter" }
-                HintBullet { "Up top is every counter added together" }
-                HintBullet { HintKey { DockIcon { path: icons::PLUS } } " at the bottom right starts a counter" }
             }
         }
         CreateDrawer { open: create_open, on_saved: reload }

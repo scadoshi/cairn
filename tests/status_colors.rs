@@ -1,9 +1,9 @@
 //! Status colors mean an outcome. Decoration draws from the palette slots. Every
 //! status reference in the stylesheet must be one of these selectors: an
-//! error line. Nothing is red at rest; a confirm dialog's red button is the
+//! error line, or a ring that reached its target. Nothing is red at rest; a confirm dialog's red button is the
 //! kit's.
 
-const ALLOWED: [&str; 1] = [".form-error"];
+const ALLOWED: [&str; 2] = [".form-error", ".ring-met"];
 
 #[test]
 fn status_colors_only_where_they_mean_something() {

@@ -224,9 +224,10 @@ pub fn HabitSection(summary: Summary) -> Element {
         n => format!("{n} days ago"),
     });
     let mut rows = vec![
-        Stat::new("streak", format::compact(summary.streak)).with_extra("days".into()),
+        Stat::new("streak", format::compact(summary.streak))
+            .with_extra(stat_rows::days_word(summary.streak).into()),
         Stat::new("longest streak", format::compact(summary.longest_streak))
-            .with_extra("days".into()),
+            .with_extra(stat_rows::days_word(summary.longest_streak).into()),
         Stat::new(
             "consistency",
             format!("{:.0}%", summary.consistency * 100.0),
@@ -267,7 +268,10 @@ pub fn ByYearSection(summary: Summary) -> Element {
                             td { "{y.year}" }
                             td { Num { text: format::thousands(y.total) } }
                             td { Num { text: stat_rows::rate(y.per_day) } }
-                            td { Num { text: y.active_days.to_string() } " / " Num { text: y.days_counted.to_string() } }
+                            td {
+                                Num { text: y.active_days.to_string() }
+                                span { class: "small muted", "/" Num { text: y.days_counted.to_string() } }
+                            }
                         }
                     }
                 }
