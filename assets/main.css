@@ -428,6 +428,11 @@ h2 {
     white-space: nowrap;
 }
 
+/* A label's ghost is as tall as its line, so the totals' room is exact. */
+.dash-figures .ring-figure > .small {
+    min-height: 1lh;
+}
+
 /* A count over its total reads as one figure, "1/2". */
 .dash-over {
     gap: 0;
