@@ -16,8 +16,8 @@ use dioxus::router::Navigator;
 use dioxus_primitives::toast::{Toasts, use_toast};
 use orangui::icons::{self, DockIcon, EditIcon};
 use orangui::{
-    ActionDock, Decode, DockAction, HintBullet, HintBullets, HintChip, HintDialog, HintKey,
-    use_on_resume, use_screen_hint,
+    ActionDock, Button, ButtonVariant, Decode, DockAction, HintBullet, HintBullets, HintChip,
+    HintDialog, HintKey, use_on_resume, use_screen_hint,
 };
 
 use crate::domain::counter::{Counter, CounterId, format};
@@ -252,9 +252,12 @@ pub fn Home() -> Element {
                 if empty {
                     section { class: "item empty-home",
                         h2 { "No counters yet" }
-                        p { class: "muted empty-line",
-                            "Create one with "
-                            HintKey { DockIcon { path: icons::PLUS } }
+                        div { class: "empty-line",
+                            Button {
+                                variant: ButtonVariant::Action,
+                                onclick: move |_| driver.dispatch(Action::Create),
+                                "Create new counter"
+                            }
                         }
                     }
                 }
