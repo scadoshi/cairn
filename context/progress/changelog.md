@@ -6,7 +6,17 @@ Every entry added here also goes into portfolio's `src/changelog.rs` in the same
 
 ## Unreleased
 
+- A new look built on the same kit as zwipe, with each counter on Home a full-width section of the screen and new buttons, chips, drawers and menu.
 - Goals, dates and pace have their own colors in every theme, and the Every day grid uses the theme's accent.
+- A counter opens from the arrow button beside its name.
+- Delete sits in the dots menu beside a counter's name.
+- Settings has a Font option, JetBrains Mono or Iosevka Aile.
+- Cairn opens straight to Home, with no splash screen.
+- A new counter's pace counts from the day it was made, not January 1.
+- Today's share of a goal is due today, so pace shows it as behind until you log it.
+- A counter made partway through the year celebrates goal marks against its own target.
+- The ! and i close the menu and open their hint on its own.
+- A tap between two chips picks the nearer one.
 - Seven new quotes from ultra runner Mark Dowdle.
 - The This week chart shows Monday's count.
 
