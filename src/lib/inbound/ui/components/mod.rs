@@ -15,6 +15,7 @@ pub mod icon_drawer;
 pub mod icons;
 pub mod line_chart;
 pub mod navigation;
+pub mod progress_rings;
 pub mod quote_card;
 pub mod reveal;
 pub mod skeleton;

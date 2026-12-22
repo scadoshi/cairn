@@ -11,13 +11,18 @@ use chrono::Datelike;
 use dioxus::prelude::*;
 use orangui::{IconButton, icons};
 
+use crate::domain::counter::rings::{self, Period};
 use crate::domain::counter::{self, CounterId, format};
 use crate::inbound::ui::components::goal_chips::GoalChips;
+use crate::inbound::ui::components::progress_rings::ProgressRings;
 use crate::inbound::ui::components::reveal::Reveal;
-use crate::inbound::ui::components::stat_rows::{self, NothingLogged, Num, Stat, StatRows};
+use crate::inbound::ui::components::stat_rows::{NothingLogged, Num};
 use crate::inbound::ui::components::steps::Steps;
 use crate::inbound::ui::{self, use_prefs};
 use crate::screens::home::Row;
+
+/// The periods each counter shows, innermost ring and first figure first.
+const SHOWN: [Period; 4] = Period::ALL;
 
 /// Every row as a section, in the order given.
 #[component]
@@ -89,6 +94,28 @@ fn CounterSection(
         .map(|p| counter::stats::pace_remaining_today(p, summary.today))
         .filter(|left| *left > 0 && Some(*left) != left_today);
     let big = counter.big_step.map(|b| i64::from(b.get()));
+    let year_target = |g: counter::Goal| {
+        summary
+            .this_year
+            .pace
+            .as_ref()
+            .map_or_else(|| g.yearly(days), |p| p.goal)
+    };
+    let ring_list = counter
+        .goal
+        .map(|g| rings::rings(row.entries(), g, year_target(g), shown, &prefs, &SHOWN));
+    let figures = SHOWN.iter().map(|&p| {
+        let count = rings::period_count(row.entries(), p, shown, &prefs);
+        let key = match ring_list
+            .as_ref()
+            .and_then(|l| l.iter().find(|r| r.period == p))
+        {
+            Some(r) if r.is_met() => format!("ring-key ring-{} ring-met", p.key()),
+            Some(_) => format!("ring-key ring-{}", p.key()),
+            None => String::new(),
+        };
+        (p, format::compact(count), key)
+    });
     let bump = on_tap;
 
     rsx! {
@@ -114,13 +141,29 @@ fn CounterSection(
             if !summary.has_logged() {
                 NothingLogged {}
             } else {
-                StatRows {
-                    rows: vec![
-                        Stat::new("lifetime", format::compact(summary.lifetime)),
-                        Stat::new("this year", format::compact(summary.this_year.total))
-                            .with_extra(format!("{}/day", stat_rows::rate(summary.this_year.per_day))),
-                        Stat::new("today", format::compact(summary.today)),
-                    ],
+                div { class: "ring-stats",
+                    if let Some(list) = ring_list.as_ref() {
+                        ProgressRings { rings: list.clone() }
+                    }
+                    div { class: "ring-figures",
+                        for (period, text, key) in figures {
+                            div { class: "ring-figure",
+                                span { class: "small muted",
+                                    if !key.is_empty() {
+                                        svg { class: "{key}", view_box: "0 0 2 2", "aria-hidden": "true",
+                                            circle { cx: "1", cy: "1", r: "1" }
+                                        }
+                                    }
+                                    "{period.label()}"
+                                }
+                                b { Num { text } }
+                            }
+                        }
+                        div { class: "ring-figure",
+                            span { class: "small muted", "lifetime" }
+                            b { Num { text: format::compact(summary.lifetime) } }
+                        }
+                    }
                 }
             }
             Steps { name: counter.name.to_string(), step, big, confirm_minus, on_tap: bump }

@@ -7,6 +7,7 @@ pub mod heat;
 pub mod models;
 pub mod names;
 pub mod ports;
+pub mod rings;
 pub mod stats;
 
 pub use models::{

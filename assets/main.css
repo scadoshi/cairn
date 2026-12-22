@@ -1497,3 +1497,94 @@ html[data-wiping] .menu-drawer-body > .menu-rows {
         transform: translate(-50%, -50%);
     }
 }
+
+/* ==================
+     counter rings
+ ==================== */
+
+/* Home's counters: the goal's rings on the left, the period figures in one
+   row of columns to their right, so the section's width carries them. */
+.ring-stats {
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+    margin-top: var(--space-3);
+}
+
+.rings {
+    flex: none;
+    width: 96px;
+    height: 96px;
+}
+
+.ring-figures {
+    flex: 1;
+    display: flex;
+    justify-content: space-between;
+    gap: var(--space-2);
+    min-width: 0;
+}
+
+.ring-figure {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+}
+
+.ring-figure > .small {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    white-space: nowrap;
+}
+
+.ring-figure b {
+    font-size: 1.25rem;
+    font-weight: 700;
+    color: var(--text-primary);
+    font-variant-numeric: tabular-nums;
+}
+
+/* Each period's own color: day the progress job, week orange, month
+   purple, year blue, each falling back to an accent the theme has. A ring
+   that reaches its target, and its key, turn to success. */
+.ring-day { --ring: var(--color-progress); }
+.ring-week { --ring: var(--hue-orange, var(--accent-secondary)); }
+.ring-month { --ring: var(--hue-purple, var(--accent-tertiary)); }
+.ring-year { --ring: var(--hue-blue, var(--accent-primary)); }
+.ring-met { --ring: var(--ink-color-success, var(--color-success)); }
+
+.ring-track,
+.ring-fill {
+    fill: none;
+    stroke: var(--ring);
+}
+
+.ring-track {
+    stroke-opacity: 0.18;
+}
+
+.ring-fill {
+    stroke-linecap: round;
+    stroke-dasharray: 100 100;
+    transition: stroke-dashoffset 400ms ease-out, stroke 400ms ease-out;
+}
+
+/* An empty ring's round caps would still draw a dot at twelve o'clock. */
+.ring-fill.ring-empty {
+    stroke-opacity: 0;
+}
+
+/* The legend: a small dot in the ring's color before each figure's label. */
+.ring-key {
+    flex: none;
+    width: 8px;
+    height: 8px;
+    fill: var(--ring);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .ring-fill {
+        transition: none;
+    }
+}
