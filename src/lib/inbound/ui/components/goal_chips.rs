@@ -23,7 +23,7 @@ pub fn GoalChips(
     rsx! {
         div { class: "chips",
             for part in parts {
-                span { class: "stat-chip stat-chip-fact", "{part}" }
+                span { class: "stat-chip stat-chip-info", "{part}" }
             }
             {children}
         }

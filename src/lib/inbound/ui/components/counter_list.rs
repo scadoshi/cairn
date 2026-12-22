@@ -100,14 +100,14 @@ fn CounterSection(
             }
             if let Some(goal) = counter.goal {
                 GoalChips { goal, days, target: summary.this_year.pace.as_ref().map(|p| p.goal),
-                    // Red until the day's share is logged, green after.
+                    // Progress until the day's share is logged, green after.
                     if let Some(left) = left_today {
-                        span { class: "stat-chip stat-chip-error", Num { text: format::thousands(left) } " to go" }
+                        span { class: "stat-chip stat-chip-progress", Num { text: format::thousands(left) } " to go" }
                     } else {
                         span { class: "stat-chip stat-chip-success", "goal met" }
                     }
                     if let Some(left) = pace_today {
-                        span { class: "stat-chip stat-chip-fact", Num { text: format::thousands(left) } " to pace" }
+                        span { class: "stat-chip stat-chip-warning", Num { text: format::thousands(left) } " to pace" }
                     }
                 }
             }

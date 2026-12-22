@@ -65,9 +65,8 @@ input {
     --fill-soft: color-mix(in srgb, var(--text-primary) 8%, transparent);
     --fill-firm: color-mix(in srgb, var(--text-primary) 14%, transparent);
     --rule: color-mix(in srgb, var(--text-primary) 16%, transparent);
-    /* The heatmap in each theme's sixth palette slot (Gruvbox's aqua), a
-       12px day on a 14px pitch as near as the kit's 11 on 13 scales. */
-    --heat-color: var(--palette-6);
+    /* The heatmap keeps the kit's accent, as zwipe's does, on a 14px
+       pitch: a 12px day as near as the kit's 11 on 13 scales. */
     --heat-pitch: 14;
 }
 
@@ -433,6 +432,50 @@ h2 {
     /* A flex row drops the space between the figure and its words, so
        the gap puts it back at the regular step. */
     column-gap: var(--space-2);
+}
+
+/* What is left to log today: the theme's progress job, aqua where it has
+   one. */
+.stat-chip-progress {
+    --tone: var(--color-progress);
+    --tone-ink: var(--ink-color-progress, var(--color-progress));
+}
+
+/* Themes whose jobs would share one hue spread them over hues they already
+   have, so info, progress and success read apart. Rose Pine's success is its
+   foam, so progress takes its rose. Protanopia's success is its gold and
+   needs attention its orange, so progress takes the blue farthest from the
+   page, a lightness step off info's middle blue. Rose Pine's light inks miss
+   4.5:1 already, so only its dark variant moves. */
+.theme-rose-pine-dark {
+    --color-progress: var(--palette-5);
+    --ink-color-progress: var(--ink-palette-5, var(--palette-5));
+}
+
+.theme-protanopia-dark,
+.theme-protanopia-light {
+    --color-progress: var(--palette-2);
+    --ink-color-progress: var(--ink-palette-2, var(--palette-2));
+}
+
+/* Info is the theme's blue. Dracula has none and its accent is pink, and Rose
+   Pine's blue sits by its foam, so both take their purple. */
+:is(.theme-rose-pine-dark, .theme-dracula-dark, .theme-dracula-light) .stat-chip-info {
+    --tone: var(--hue-purple);
+    --tone-ink: var(--ink-hue-purple, var(--hue-purple));
+}
+
+/* A row's words in their job's color: met, ahead or up in success, behind in
+   needs attention. A figure in a stat row is a b, so the inks name it too to
+   beat the text color the figures take. */
+.ink-success,
+.stats b.ink-success {
+    color: var(--ink-color-success, var(--color-success));
+}
+
+.ink-warning,
+.stats b.ink-warning {
+    color: var(--ink-color-warning, var(--color-warning));
 }
 
 /* Label and count rows: label, figure, qualifier, every figure on one edge. */
@@ -852,11 +895,11 @@ h2 {
     animation-fill-mode: forwards;
 }
 
-/* The theme's own colors, so confetti follows the palette. */
-.confetti-color-0 { background-color: var(--palette-1); }
-.confetti-color-1 { background-color: var(--palette-2); }
-.confetti-color-2 { background-color: var(--palette-3); }
-.confetti-color-3 { background-color: var(--palette-4); }
+/* The theme's own hues, each falling back to the accent. */
+.confetti-color-0 { background-color: var(--hue-blue, var(--accent-primary)); }
+.confetti-color-1 { background-color: var(--hue-orange, var(--accent-primary)); }
+.confetti-color-2 { background-color: var(--hue-green, var(--accent-primary)); }
+.confetti-color-3 { background-color: var(--hue-purple, var(--accent-primary)); }
 
 @keyframes confetti-fall {
     from {
@@ -958,19 +1001,19 @@ h2 {
     }
 }
 
-/* One of three palette colors per celebration, so repeated goals do
+/* One of three theme colors per celebration, so repeated goals do
    not all look like the same effect. Confetti and poppers already spread
    across all four colors of their own. */
 .tint-0 {
-    --tint: var(--palette-1);
+    --tint: var(--hue-blue, var(--accent-primary));
 }
 
 .tint-1 {
-    --tint: var(--palette-4);
+    --tint: var(--hue-purple, var(--accent-primary));
 }
 
 .tint-2 {
-    --tint: var(--palette-6);
+    --tint: var(--color-progress);
 }
 
 /* The quiet one: the screen edge lights up and lets go. */
@@ -1166,13 +1209,16 @@ h2 {
     font-size: 8px;
 }
 
-/* The kit's .chart-line draws the line; cairn's is finer. */
+/* The kit's .chart-line draws the line; cairn's is finer, and in the
+   theme's progress color. */
 .chart-line {
+    --chart-series: var(--color-progress);
     stroke-width: 1.6;
 }
 
 .chart-overlay {
-    color: var(--palette-4);
+    --chart-series: currentColor;
+    color: var(--hue-purple, var(--accent-primary));
     stroke-width: 2.2;
     animation-duration: 1.3s;
     animation-delay: 0.15s;
@@ -1193,7 +1239,7 @@ h2 {
 }
 
 .chart-trend {
-    stroke: var(--palette-2);
+    stroke: var(--hue-blue, var(--accent-primary));
     stroke-width: 1.4;
     stroke-dasharray: 5 4;
     opacity: 0.9;

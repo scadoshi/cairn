@@ -28,7 +28,7 @@ use crate::inbound::ui::components::counter_list::CounterList;
 use crate::inbound::ui::components::quote_card::QuoteCard;
 use crate::inbound::ui::components::reveal::Reveal;
 use crate::inbound::ui::components::skeleton::{CounterSkeleton, SkeletonRows};
-use crate::inbound::ui::components::stat_rows::{Num, Stat, StatRows};
+use crate::inbound::ui::components::stat_rows::{Num, Stat, StatRows, Tone};
 use crate::inbound::ui::router::Route;
 use crate::inbound::ui::{self, SharedStore, use_date_format, use_prefs, use_store};
 use crate::screens::home::{Action, Effect, Row, State};
@@ -216,8 +216,8 @@ pub fn Home() -> Element {
                         div {
                             p { class: "hero-date", "{date}" }
                             div { class: "chips",
-                                span { class: "stat-chip stat-chip-fact", "day " Num { text: day.to_string() } }
-                                span { class: "stat-chip stat-chip-fact", "week " Num { text: week.to_string() } }
+                                span { class: "stat-chip stat-chip-info", "day " Num { text: day.to_string() } }
+                                span { class: "stat-chip stat-chip-info", "week " Num { text: week.to_string() } }
                             }
                         }
                     }
@@ -230,8 +230,11 @@ pub fn Home() -> Element {
                                 if across.with_goals == 0 {
                                     Stat::new("goals met", "0".into()).with_extra("no goals set".into())
                                 } else {
-                                    Stat::new("goals met", across.goals_met.to_string())
-                                        .with_extra(format!("of {}", across.with_goals))
+                                    {
+                                        let met = Stat::new("goals met", across.goals_met.to_string())
+                                            .with_extra(format!("of {}", across.with_goals));
+                                        if across.goals_met >= across.with_goals { met.with_tone(Tone::Success) } else { met }
+                                    }
                                 },
                                 Stat::new("lifetime", format::compact(across.lifetime)),
                                 Stat::new("streak", format::compact(across.streak)).with_extra("days".into()),
@@ -275,7 +278,7 @@ pub fn Home() -> Element {
             HintBullets {
                 HintBullet { HintKey { DockIcon { path: icons::ARROW_RIGHT } } " opens a counter" }
                 HintBullet {
-                    HintChip { class: "stat-chip-error", "40 to go" }
+                    HintChip { class: "stat-chip-progress", "40 to go" }
                     " is what today still owes, and turns into "
                     HintChip { class: "stat-chip-success", "goal met" }
                 }

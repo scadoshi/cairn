@@ -98,7 +98,7 @@ pub fn Heatmap(entries: Vec<DayCount>) -> Element {
             tags,
             rest: Vec::new(),
             label,
-            chip_class: "stat-chip",
+            chip_class: "stat-chip stat-chip-info",
         }
         p { class: "small muted heat-caption", "{caption}" }
     }

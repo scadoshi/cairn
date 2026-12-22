@@ -254,10 +254,10 @@ pub fn CounterForm(state: CounterFormState, on_enter: EventHandler<()>) -> Eleme
             {choices("opts", [GoalUnit::Day, GoalUnit::Week, GoalUnit::Year], |u| u == unit(), |u| u.label().to_owned(), move |u| unit.set(u))}
             if let Some(parts) = preview {
                 div { class: "chips",
-                    // Every part is a plain fact, the typed one and the two
-                    // worked out from it alike.
+                    // The same info chips the counter shows, the typed one
+                    // and the two worked out from it alike.
                     for (text, _) in parts {
-                        span { class: "stat-chip stat-chip-fact", "{text}" }
+                        span { class: "stat-chip stat-chip-info", "{text}" }
                     }
                 }
             }

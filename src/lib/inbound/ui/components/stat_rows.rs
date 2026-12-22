@@ -26,6 +26,28 @@ pub struct Stat {
     pub value: String,
     /// The small muted qualifier after the figure, if any.
     pub extra: Option<String>,
+    /// The job that colors the qualifier, or the figure when it is a word
+    /// with no qualifier ("goal met"); muted with none.
+    pub tone: Option<Tone>,
+}
+
+/// A job a row's words can take: their ink in the theme's color for it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Tone {
+    /// Met, ahead or up: the theme's success ink.
+    Success,
+    /// Behind: the theme's needs-attention ink.
+    Warning,
+}
+
+impl Tone {
+    /// The class that inks the words.
+    fn class(self) -> &'static str {
+        match self {
+            Self::Success => "ink-success",
+            Self::Warning => "ink-warning",
+        }
+    }
 }
 
 impl Stat {
@@ -35,6 +57,7 @@ impl Stat {
             label,
             value,
             extra: None,
+            tone: None,
         }
     }
 
@@ -43,6 +66,15 @@ impl Stat {
     pub fn with_extra(self, extra: String) -> Self {
         Self {
             extra: Some(extra),
+            ..self
+        }
+    }
+
+    /// The same row with its words in a job's color.
+    #[must_use]
+    pub fn with_tone(self, tone: Tone) -> Self {
+        Self {
+            tone: Some(tone),
             ..self
         }
     }
@@ -67,7 +99,13 @@ pub fn StatRows(rows: Vec<Stat>) -> Element {
                 span { class: "muted", "{row.label}" }
                 if let Some(extra) = row.extra {
                     b { Num { text: row.value } }
-                    span { class: "small muted", "{extra}" }
+                    if let Some(tone) = row.tone {
+                        span { class: "small {tone.class()}", "{extra}" }
+                    } else {
+                        span { class: "small muted", "{extra}" }
+                    }
+                } else if let Some(tone) = row.tone {
+                    b { class: tone.class(), Num { text: row.value } }
                 } else {
                     b { Num { text: row.value } }
                 }

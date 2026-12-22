@@ -11,7 +11,7 @@ use crate::domain::counter::{self, Counter, DayCount, Goal, format, series};
 use crate::inbound::ui::components::counter_hints::{CounterHint, SectionHints};
 use crate::inbound::ui::components::goal_chips::GoalChips;
 use crate::inbound::ui::components::reveal::Reveal;
-use crate::inbound::ui::components::stat_rows::{self, NothingLogged, Num, Stat, StatRows};
+use crate::inbound::ui::components::stat_rows::{self, NothingLogged, Num, Stat, StatRows, Tone};
 use crate::inbound::ui::components::steps::Steps;
 use crate::inbound::ui::{self, use_date_format, use_prefs};
 
@@ -77,8 +77,11 @@ pub fn TopSection(
             StatRows {
                 rows: vec![
                     Stat::new("this month", format::compact(summary.this_month)),
-                    Stat::new("this week", format::compact(week_total))
-                        .with_extra(week_delta(week_total, last_week_total)),
+                    {
+                        let week = Stat::new("this week", format::compact(week_total))
+                            .with_extra(week_delta(week_total, last_week_total));
+                        if week_total > last_week_total { week.with_tone(Tone::Success) } else { week }
+                    },
                     Stat::new("today", format::compact(summary.today)),
                 ],
             }
@@ -151,12 +154,14 @@ fn remaining_row(pace: &Pace) -> (&'static str, String) {
 /// The pace row: how far ahead of or behind the goal's line the year is, in
 /// plain numbers with the direction after them; on the line, "on pace".
 fn pace_row(pace: &Pace) -> Stat {
-    let extra = match pace.delta.cmp(&0) {
-        std::cmp::Ordering::Greater => "ahead",
-        std::cmp::Ordering::Less => "behind",
-        std::cmp::Ordering::Equal => "on pace",
+    let (extra, tone) = match pace.delta.cmp(&0) {
+        std::cmp::Ordering::Greater => ("ahead", Tone::Success),
+        std::cmp::Ordering::Less => ("behind", Tone::Warning),
+        std::cmp::Ordering::Equal => ("on pace", Tone::Success),
     };
-    Stat::new("pace", format::compact_i64(pace.delta.saturating_abs())).with_extra(extra.into())
+    Stat::new("pace", format::compact_i64(pace.delta.saturating_abs()))
+        .with_extra(extra.into())
+        .with_tone(tone)
 }
 
 /// The needed per day row's value and qualifier: the rate that lands on the
@@ -186,6 +191,8 @@ pub fn GoalSection(summary: Summary, goal: Goal) -> Element {
     let mut needed = Stat::new("needed per day", needed_value);
     if let Some(h) = needed_hint {
         needed = needed.with_extra(h);
+    } else {
+        needed = needed.with_tone(Tone::Success);
     }
     rsx! {
         FeedSection { title: "Goal", hint: CounterHint::Goal,
