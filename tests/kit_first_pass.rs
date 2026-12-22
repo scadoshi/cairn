@@ -110,7 +110,7 @@ const TAGS: [&str; 27] = [
 /// (check, the exact item as the check reports it with its source line number dropped, reason,
 /// decision). An entry matches only that item, and one that no longer matches anything fails, so
 /// a new failure can't hide behind it and the list only shrinks.
-const NAMED_ALLOWS: [(&str, &str, &str, &str); 7] = [
+const NAMED_ALLOWS: [(&str, &str, &str, &str); 6] = [
     (
         LINES,
         "assets/main.css .feed > .quote { border-block: 1px solid var(--rule) }",
@@ -128,12 +128,6 @@ const NAMED_ALLOWS: [(&str, &str, &str, &str); 7] = [
         "src/lib/inbound/ui/screens/home.rs <pre class=\"logo\">",
         "Home logo's hidden tap replays its animation",
         "X4 DECIDED (Scotty, 2026-12-20): the logo keeps its hidden tap",
-    ),
-    (
-        LOCAL_COPIES,
-        "src/lib/inbound/ui/components/navigation/home_header.rs <header> of its own (the kit's PageHeader)",
-        "Cairn Home's own brand header, like zwipe's Home",
-        "Home header (H01), composer 2026-12-20",
     ),
     (
         HAND_SIZES,

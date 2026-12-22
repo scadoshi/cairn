@@ -192,7 +192,7 @@ button.fill:not(:disabled):active {
     white-space: nowrap;
 }
 
-/* An inner screen's bar holds the kit's PageHeader, laid out as zwipe's
+/* The bar holds the kit's PageHeader, laid out as zwipe's
    header: back at the left, the title with its ? right after it centered on
    the bar, the dots and the menu at the right, over a full-bleed line. A long
    title ends in an ellipsis and never pushes the buttons. */
@@ -242,7 +242,7 @@ button.fill:not(:disabled):active {
     margin-right: calc(var(--control-md) + var(--space-2));
 }
 
-/* Once the inner header is gone the status bar strip takes its line. */
+/* Once the header is gone the status bar strip takes its line. */
 .screen::before {
     box-sizing: border-box;
     border-bottom: min(1px, env(safe-area-inset-top, 0px)) solid transparent;
@@ -251,15 +251,6 @@ button.fill:not(:disabled):active {
 
 .screen.header-collapsed:has(> .bar > .page-header)::before {
     border-bottom-color: var(--border-primary);
-}
-
-/* Home's menu is the kit's icon square at the right. */
-.bar > .btn-icon {
-    flex: none;
-}
-
-.bar > .btn-icon:last-child {
-    margin-left: auto;
 }
 
 /* Type scale: h1 21px, h2 18px bold, h3 16px bold, body 14px, small 12px. */

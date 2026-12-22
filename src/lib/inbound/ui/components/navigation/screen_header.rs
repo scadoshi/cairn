@@ -1,14 +1,13 @@
 //! The screen header: the screen's title with its `?` and its more options
 //! dots after it, and the menu square at the right, which opens the
-//! [main menu](super::menu) drawer. Home draws its own brand header; every
-//! screen below it is the kit's `PageHeader` with a back square in front.
+//! [main menu](super::menu) drawer. It is the kit's `PageHeader` on every screen,
+//! with a back square in front on each one below Home.
 //! The kit's `HEADER_HIDE_JS` slides the bar away as the content scrolls down
 //! and back on a scroll up.
 
 use dioxus::prelude::*;
 use orangui::{IconButton, InfoButton, MoreMenu, MoreMenuItem, PageHeader};
 
-use super::home_header::HomeHeader;
 use super::menu::{Menu, MenuOpen};
 use crate::inbound::ui::components::icons::{BACK, MENU};
 use crate::inbound::ui::router::Route;
@@ -47,20 +46,18 @@ pub fn ScreenHeader(
     };
 
     rsx! {
-        if let Some(back) = back {
-            // The kit's HEADER_HIDE_JS hides a `.header-hides` child of the
-            // screen, and PageHeader takes no class, so a bar holds it.
-            div { class: "bar header-hides",
-                PageHeader {
-                    title,
-                    leading: rsx! {
+        // The kit's HEADER_HIDE_JS hides a `.header-hides` child of the
+        // screen, and PageHeader takes no class, so a bar holds it.
+        div { class: "bar header-hides",
+            PageHeader {
+                title,
+                leading: rsx! {
+                    if let Some(back) = back {
                         IconButton { label: "Back", path: BACK, onclick: move |_| back.call(()) }
-                    },
-                    trailing: buttons,
-                }
+                    }
+                },
+                trailing: buttons,
             }
-        } else {
-            HomeHeader { title, buttons }
         }
         Menu { open, route }
     }
