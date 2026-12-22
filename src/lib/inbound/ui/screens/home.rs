@@ -249,6 +249,7 @@ pub fn Home() -> Element {
                         }
                     }
                 }
+                QuoteCard {}
                 if empty {
                     section { class: "item empty-home",
                         h2 { "No counters yet" }
@@ -261,7 +262,6 @@ pub fn Home() -> Element {
                         }
                     }
                 }
-                QuoteCard {}
                 if let Some(e) = error {
                     p { class: "item form-error", "{e}" }
                 }

@@ -437,7 +437,7 @@ h2 {
     margin-top: var(--space-5);
 }
 
-/* A new user's Home: the way forward, centered over the quote. */
+/* A new user's Home: the way forward, centered under the quote. */
 .empty-home {
     text-align: center;
 }
