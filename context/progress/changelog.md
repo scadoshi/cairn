@@ -7,6 +7,7 @@ Every entry added here also goes into portfolio's `src/changelog.rs` in the same
 ## Unreleased
 
 - Goals, dates and pace have their own colors in every theme, and the Every day grid uses the theme's accent.
+- Seven new quotes from ultra runner Mark Dowdle.
 
 ## 1.5.1, 2026-12-02
 

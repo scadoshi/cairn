@@ -470,6 +470,41 @@ pub const QUOTES: &[Quote] = &[
         author: "Apollo Creed",
         source: "Rocky III",
     },
+    Quote {
+        text: "Every step is evidence that the story in your mind is not true. Forward. Forward.",
+        author: "Mark Dowdle",
+        source: "Last Soul Ultra, 2026",
+    },
+    Quote {
+        text: "Most people don't quit when it's painful. They quit when it's comfortable enough to justify stopping.",
+        author: "Mark Dowdle",
+        source: "markdowdle.com",
+    },
+    Quote {
+        text: "All of the ways in which I didn't keep the promises that I made to myself will show up on hour 60.",
+        author: "Mark Dowdle",
+        source: "For The Long Run",
+    },
+    Quote {
+        text: "It's important to make the hard decision in the hard moment.",
+        author: "Mark Dowdle",
+        source: "For The Long Run",
+    },
+    Quote {
+        text: "I'm taking action with the pain that I feel and the doubts that I feel, and I'm doing something with it.",
+        author: "Mark Dowdle",
+        source: "For The Long Run",
+    },
+    Quote {
+        text: "Did you give everything you had? ... No, I still have more to give.",
+        author: "Mark Dowdle",
+        source: "For The Long Run",
+    },
+    Quote {
+        text: "If I can stay strong and continue to combat those doubts, then I'm still in the fight.",
+        author: "Mark Dowdle",
+        source: "Human Performance Outdoors 481",
+    },
 ];
 
 #[cfg(test)]
@@ -579,5 +614,24 @@ mod tests {
             ));
         }
         assert_eq!(seen.len(), QUOTES.len(), "some quote never shows at 8am");
+    }
+
+    #[test]
+    fn mark_dowdles_seven_quotes_are_in_word_for_word() {
+        let picked = [
+            "Every step is evidence that the story in your mind is not true. Forward. Forward.",
+            "Most people don't quit when it's painful. They quit when it's comfortable enough to justify stopping.",
+            "All of the ways in which I didn't keep the promises that I made to myself will show up on hour 60.",
+            "It's important to make the hard decision in the hard moment.",
+            "I'm taking action with the pain that I feel and the doubts that I feel, and I'm doing something with it.",
+            "Did you give everything you had? ... No, I still have more to give.",
+            "If I can stay strong and continue to combat those doubts, then I'm still in the fight.",
+        ];
+        let dowdle: Vec<&str> = QUOTES
+            .iter()
+            .filter(|q| q.author == "Mark Dowdle")
+            .map(|q| q.text)
+            .collect();
+        assert_eq!(dowdle, picked, "the picked quotes, in order, word for word");
     }
 }
