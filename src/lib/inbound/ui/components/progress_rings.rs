@@ -32,15 +32,23 @@ fn offset(ring: &Ring) -> f64 {
 /// squarer than the legend's mark.
 const INNERMOST: i32 = 5;
 
+/// Points on a ring's path. iOS `WebKit` ignores the dashes of a path with
+/// segments much shorter than these, and draws every ring full.
+const RING_STEPS: u32 = 184;
+
 /// A closed path about (`c`, `c`), from twelve o'clock clockwise: the
 /// superellipse of half-width `r` and the given degree, moved out along its
 /// normals by `grow`. Paths that differ only in `grow` are parallel, the same
 /// distance apart all the way round.
 fn squircle(c: f64, r: f64, degree: i32, grow: f64) -> String {
-    const STEPS: u32 = 368;
+    squircle_in(368, c, r, degree, grow)
+}
+
+/// [`squircle`] drawn through `steps` points.
+fn squircle_in(steps: u32, c: f64, r: f64, degree: i32, grow: f64) -> String {
     let mut d = String::new();
-    for i in 0..STEPS {
-        let (sin, cos) = (TAU * f64::from(i) / f64::from(STEPS)).sin_cos();
+    for i in 0..steps {
+        let (sin, cos) = (TAU * f64::from(i) / f64::from(steps)).sin_cos();
         let reach =
             r / (sin.abs().powi(degree) + cos.abs().powi(degree)).powf(f64::from(degree).recip());
         let across = sin.abs().powi(degree.saturating_sub(1)).copysign(sin);
@@ -132,12 +140,12 @@ pub fn ProgressRings(rings: Vec<Ring>, shape: RingShape) -> Element {
                 } else {
                     path {
                         class: "ring-track ring-{ring.period.key()}",
-                        d: squircle(half, innermost, INNERMOST, radius - innermost),
+                        d: squircle_in(RING_STEPS, half, innermost, INNERMOST, radius - innermost),
                         stroke_width: "{stroke}",
                     }
                     path {
                         class: "{fill}",
-                        d: squircle(half, innermost, INNERMOST, radius - innermost),
+                        d: squircle_in(RING_STEPS, half, innermost, INNERMOST, radius - innermost),
                         stroke_width: "{stroke}",
                         "pathLength": "100",
                         style: "stroke-dashoffset: {offset(&ring):.2}",
