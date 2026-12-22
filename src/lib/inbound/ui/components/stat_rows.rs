@@ -143,11 +143,11 @@ pub fn StatFigures(rows: Vec<Stat>) -> Element {
             for row in rows {
                 div { class: "ring-figure",
                     span { class: "small muted", "{row.label}" }
-                    span { class: if row.over { "dash-figure dash-over" } else { "dash-figure" },
-                        if let Some(extra) = row.extra.as_ref().filter(|_| row.over) {
-                            b { class: row.tone.map(Tone::class), Num { text: row.value } }
-                            span { class: "small muted", "{extra}" }
-                        } else if let Some(extra) = row.extra {
+                    if let Some(extra) = row.extra.as_ref().filter(|_| row.over) {
+                        OverTotal { count: row.value, total: extra.clone(), tone: row.tone }
+                    } else {
+                    span { class: "dash-figure",
+                        if let Some(extra) = row.extra {
                             b { Num { text: row.value } }
                             if let Some(tone) = row.tone {
                                 span { class: "small {tone.class()}", "{extra}" }
@@ -160,8 +160,22 @@ pub fn StatFigures(rows: Vec<Stat>) -> Element {
                             b { Num { text: row.value } }
                         }
                     }
+                    }
                 }
             }
+        }
+    }
+}
+
+/// A count over its total as one figure, "1/2": the count big, `total`
+/// ("/2") small and muted against it. `tone` inks the count. Where the column
+/// is too narrow for both, the total drops under the count.
+#[component]
+pub fn OverTotal(count: String, total: String, tone: Option<Tone>) -> Element {
+    rsx! {
+        span { class: "dash-figure dash-over",
+            b { class: tone.map(Tone::class), Num { text: count } }
+            span { class: "small muted", "{total}" }
         }
     }
 }

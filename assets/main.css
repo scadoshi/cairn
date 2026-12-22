@@ -433,8 +433,10 @@ h2 {
     min-height: 1lh;
 }
 
-/* A count over its total reads as one figure, "1/2". */
+/* A count over its total reads as one figure, "1/2". In a column too
+   narrow for both, the total drops under the count. */
 .dash-over {
+    flex-wrap: wrap;
     gap: 0;
 }
 
@@ -1550,15 +1552,34 @@ html[data-wiping] .menu-drawer-body > .menu-rows {
     height: 88px;
 }
 
+/* The columns spread across the room, at least a small gap apart. Short of
+   room, a column narrows first (its total drops under the count); only when
+   that still won't fit does the last column move to a second line, rather
+   than run into the padding. */
 .ring-figures {
     flex: 1;
     display: flex;
+    flex-wrap: wrap;
     justify-content: space-between;
     gap: var(--space-3);
     min-width: 0;
 }
 
+/* A small phone keeps the four columns on one line for counts into the
+   thousands. */
+@media (max-width: 400px) {
+    .ring-stats {
+        gap: var(--space-3);
+    }
+
+    .ring-figures {
+        column-gap: var(--space-2);
+    }
+}
+
 .ring-figure {
+    flex: 1 1 0;
+    max-width: max-content;
     display: flex;
     flex-direction: column;
     gap: var(--space-1);

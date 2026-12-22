@@ -16,7 +16,7 @@ use crate::domain::counter::{self, CounterId, format};
 use crate::inbound::ui::components::goal_chips::GoalChips;
 use crate::inbound::ui::components::progress_rings::ProgressRings;
 use crate::inbound::ui::components::reveal::Reveal;
-use crate::inbound::ui::components::stat_rows::{NothingLogged, Num};
+use crate::inbound::ui::components::stat_rows::{NothingLogged, Num, OverTotal};
 use crate::inbound::ui::components::steps::Steps;
 use crate::inbound::ui::{self, use_prefs};
 use crate::screens::home::Row;
@@ -104,17 +104,20 @@ fn CounterSection(
     let ring_list = counter
         .goal
         .map(|g| rings::rings(row.entries(), g, year_target(g), shown, &prefs, &SHOWN));
+    // Each figure reads against its ring's full fill, "4/10"; with no goal,
+    // and so no ring, it is the plain count.
     let figures = SHOWN.iter().map(|&p| {
         let count = rings::period_count(row.entries(), p, shown, &prefs);
-        let key = match ring_list
+        let ring = ring_list
             .as_ref()
-            .and_then(|l| l.iter().find(|r| r.period == p))
-        {
+            .and_then(|l| l.iter().find(|r| r.period == p));
+        let key = match ring {
             Some(r) if r.is_met() => format!("ring-key ring-{} ring-met", p.key()),
             Some(_) => format!("ring-key ring-{}", p.key()),
             None => String::new(),
         };
-        (p, format::compact(count), key)
+        let total = ring.map(|r| format!("/{}", format::compact(r.target)));
+        (p, format::compact(count), total, key)
     });
     let bump = on_tap;
 
@@ -149,7 +152,7 @@ fn CounterSection(
                         NothingLogged {}
                     } else {
                     div { class: "ring-figures",
-                        for (period, text, key) in figures {
+                        for (period, text, total, key) in figures {
                             div { class: "ring-figure",
                                 span { class: "small muted",
                                     if !key.is_empty() {
@@ -159,7 +162,11 @@ fn CounterSection(
                                     }
                                     "{period.label()}"
                                 }
-                                b { Num { text } }
+                                if let Some(total) = total {
+                                    OverTotal { count: text, total, tone: None }
+                                } else {
+                                    b { Num { text } }
+                                }
                             }
                         }
                         div { class: "ring-figure",
