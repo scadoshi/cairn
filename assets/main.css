@@ -680,6 +680,7 @@ h2 {
 
 .reveal-pending .chart-line,
 .reveal-pending .chart-overlay,
+.reveal-pending .chart-dot,
 .reveal-pending .heat-cell,
 .reveal-pending .heat-halo {
     animation-play-state: paused;
@@ -1239,6 +1240,10 @@ h2 {
        charts
  ==================== */
 
+.line-chart-frame {
+    position: relative;
+}
+
 .line-chart {
     display: block;
     width: 100%;
@@ -1267,6 +1272,24 @@ h2 {
 .chart-line {
     --chart-series: var(--color-progress);
     stroke-width: 1.6;
+}
+
+/* A point with no neighbor to join, drawn as a dot in the line's color. It
+   sits over the chart's svg in one of its own, since the chart stretches to
+   the width and would squash a circle. */
+.chart-dot {
+    position: absolute;
+    width: 6px;
+    height: 6px;
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+}
+
+.chart-dot > svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+    fill: var(--color-progress);
 }
 
 .chart-overlay {

@@ -3,7 +3,7 @@
 //!
 //! No chart library: a polyline over a viewBox, styled by the theme
 //! variables. `pathLength` pins the line's length to 1 so the kit's
-//! `chart-draw` keyframe draws any line end to end. The svg is keyed on a
+//! `chart-draw` keyframe draws any line end to end. The chart is keyed on a
 //! hash of the data, so a change remounts it and replays the draw, which is
 //! what makes a +1 on the counter visibly move the trend.
 
@@ -103,6 +103,21 @@ impl Plot {
         out
     }
 
+    /// The points with no value on either side, as a dot's left and top in
+    /// percent of the chart. A run of one has no line to draw, so it shows as
+    /// a dot instead: a week on its first day is one point. Percentages, so
+    /// the dot draws in its own svg outside the stretched viewBox and stays
+    /// round.
+    fn dots(self, values: &[Option<f64>]) -> Vec<(f64, f64)> {
+        let at = |i: Option<usize>| i.and_then(|i| values.get(i)).copied().flatten();
+        values
+            .iter()
+            .enumerate()
+            .filter(|&(i, _)| at(i.checked_sub(1)).is_none() && at(i.checked_add(1)).is_none())
+            .filter_map(|(i, v)| v.map(|v| (self.x(i) / W * 100.0, self.y(v) / H * 100.0)))
+            .collect()
+    }
+
     /// The bottom labels: every `every`th point, widened until the widest
     /// label has a character of room, or with `every` at zero the first, the
     /// middle and the last, each as its x, text and `text-anchor`. The ends
@@ -195,7 +210,9 @@ pub fn LineChart(
     label_every: usize,
 ) -> Element {
     let plot = Plot::new(&points, &overlay);
-    let line_segments = plot.segments(points.iter().map(|p| p.value));
+    let values: Vec<Option<f64>> = points.iter().map(|p| p.value).collect();
+    let line_segments = plot.segments(values.iter().copied());
+    let line_dots = plot.dots(&values);
     let overlay_segments = plot.segments(overlay.iter().copied());
     let ticks = plot.ticks(&points, label_every);
     let (baseline, top, max) = (plot.y(0.0), plot.y(plot.max), plot.max);
@@ -215,45 +232,53 @@ pub fn LineChart(
     let key = hasher.finish();
 
     rsx! {
-        svg {
-            key: "{key}",
-            class: "line-chart",
-            view_box: "0 0 {W} {H}",
-            preserve_aspect_ratio: "none",
-            role: "img",
-            // axis
-            line { class: "chart-axis", x1: "{PAD_L}", y1: "{baseline}", x2: "{W - PAD_R}", y2: "{baseline}" }
-            line { class: "chart-axis chart-axis-faint", x1: "{PAD_L}", y1: "{top}", x2: "{W - PAD_R}", y2: "{top}" }
-            text { class: "chart-tick font-fixed", x: "{PAD_L - 4.0}", y: "{top + 3.0}", text_anchor: "end", "{max:.0}{unit}" }
-            text { class: "chart-tick font-fixed", x: "{PAD_L - 4.0}", y: "{baseline + 3.0}", text_anchor: "end", "0" }
-            for (x, label, anchor) in ticks.iter() {
-                text {
-                    class: "chart-tick font-fixed",
-                    x: "{x}",
-                    y: "{H - 6.0}",
-                    text_anchor: "{anchor}",
-                    "{label}"
+        div { key: "{key}", class: "line-chart-frame",
+            svg {
+                class: "line-chart",
+                view_box: "0 0 {W} {H}",
+                preserve_aspect_ratio: "none",
+                role: "img",
+                // axis
+                line { class: "chart-axis", x1: "{PAD_L}", y1: "{baseline}", x2: "{W - PAD_R}", y2: "{baseline}" }
+                line { class: "chart-axis chart-axis-faint", x1: "{PAD_L}", y1: "{top}", x2: "{W - PAD_R}", y2: "{top}" }
+                text { class: "chart-tick font-fixed", x: "{PAD_L - 4.0}", y: "{top + 3.0}", text_anchor: "end", "{max:.0}{unit}" }
+                text { class: "chart-tick font-fixed", x: "{PAD_L - 4.0}", y: "{baseline + 3.0}", text_anchor: "end", "0" }
+                for (x, label, anchor) in ticks.iter() {
+                    text {
+                        class: "chart-tick font-fixed",
+                        x: "{x}",
+                        y: "{H - 6.0}",
+                        text_anchor: "{anchor}",
+                        "{label}"
+                    }
+                }
+                // Drawn first so the data reads over the top of them.
+                if let Some((y, height, mean_y)) = band {
+                    rect {
+                        class: "chart-band",
+                        x: "{PAD_L}",
+                        y: "{y}",
+                        width: "{W - PAD_L - PAD_R}",
+                        height: "{height}",
+                    }
+                    line { class: "chart-mean", x1: "{PAD_L}", y1: "{mean_y}", x2: "{W - PAD_R}", y2: "{mean_y}" }
+                }
+                if let Some((y1, y2)) = trend_line {
+                    line { class: "chart-trend", x1: "{PAD_L}", y1: "{y1}", x2: "{W - PAD_R}", y2: "{y2}" }
+                }
+                for seg in line_segments.iter() {
+                    path { class: "chart-line", d: "{seg}", path_length: "1" }
+                }
+                for seg in overlay_segments.iter() {
+                    path { class: "chart-line chart-overlay", d: "{seg}", path_length: "1" }
                 }
             }
-            // Drawn first so the data reads over the top of them.
-            if let Some((y, height, mean_y)) = band {
-                rect {
-                    class: "chart-band",
-                    x: "{PAD_L}",
-                    y: "{y}",
-                    width: "{W - PAD_L - PAD_R}",
-                    height: "{height}",
+            for (left, top) in line_dots.iter() {
+                span { class: "chart-dot chart-value", style: "left: {left}%; top: {top}%",
+                    svg { view_box: "0 0 2 2",
+                        circle { cx: "1", cy: "1", r: "1" }
+                    }
                 }
-                line { class: "chart-mean", x1: "{PAD_L}", y1: "{mean_y}", x2: "{W - PAD_R}", y2: "{mean_y}" }
-            }
-            if let Some((y1, y2)) = trend_line {
-                line { class: "chart-trend", x1: "{PAD_L}", y1: "{y1}", x2: "{W - PAD_R}", y2: "{y2}" }
-            }
-            for seg in line_segments.iter() {
-                path { class: "chart-line", d: "{seg}", path_length: "1" }
-            }
-            for seg in overlay_segments.iter() {
-                path { class: "chart-line chart-overlay", d: "{seg}", path_length: "1" }
             }
         }
     }
@@ -316,6 +341,37 @@ mod tests {
             "five-character labels with room: {gap}"
         );
         assert_eq!(anchors(ticks).last(), Some(&"end"));
+    }
+
+    #[test]
+    fn a_point_with_no_neighbor_shows_as_a_dot() {
+        let render = |values: &[Option<f64>]| {
+            let props = LineChartProps::builder().points(points(values)).build();
+            let mut dom = VirtualDom::new_with_props(LineChart, props);
+            dom.rebuild_in_place();
+            dioxus_ssr::render(&dom)
+        };
+        let monday = [Some(6.0), None, None, None, None, None, None];
+        let html = render(&monday);
+        let plot = Plot::new(&points(&monday), &[]);
+        let dot = format!(
+            "left: {}%; top: {}%",
+            PAD_L / W * 100.0,
+            plot.y(6.0) / H * 100.0
+        );
+        assert_eq!(html.matches("chart-dot").count(), 1, "{html}");
+        assert!(html.contains(&dot), "Monday's dot at {dot}: {html}");
+        let tuesday = [Some(6.0), Some(4.0), None, None, None, None, None];
+        assert!(
+            !render(&tuesday).contains("chart-dot"),
+            "two points draw a line, no dot"
+        );
+        let runs = [Some(1.0), None, Some(2.0), Some(3.0), None, Some(4.0)];
+        assert_eq!(
+            render(&runs).matches("chart-dot").count(),
+            2,
+            "each lone point between gaps"
+        );
     }
 
     #[test]
