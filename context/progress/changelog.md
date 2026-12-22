@@ -23,7 +23,7 @@ Every entry added here also goes into portfolio's `src/changelog.rs` in the same
 - Home's totals sit in one row, with goals met as a count over its total.
 - A new counter's rings show from the start, and the first tap no longer pushes Home down.
 - With no counters yet, Home centers a Create new counter button above the quote.
-- Home's title is centered over a line, like the other screens'.
+- Home's title is centered over a line, as on the other screens.
 - A streak of one reads 1 day.
 - The Pulse celebration's rings round like the phone's screen.
 - Today, this month and this year read as a count over the ring's target.
