@@ -25,6 +25,7 @@ Every entry added here also goes into portfolio's `src/changelog.rs` in the same
 - With no counters yet, Home centers the way to make one above the quote.
 - A streak of one reads 1 day.
 - The Pulse celebration's rings round like the phone's screen.
+- Today, this month and this year read as a count over the ring's target.
 
 ## 1.5.1, 2026-12-02
 
