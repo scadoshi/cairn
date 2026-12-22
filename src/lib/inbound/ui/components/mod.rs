@@ -19,6 +19,7 @@ pub mod navigation;
 pub mod progress_rings;
 pub mod quote_card;
 pub mod reveal;
+pub mod ring_preview;
 pub mod ring_stats;
 pub mod skeleton;
 pub mod stat_rows;

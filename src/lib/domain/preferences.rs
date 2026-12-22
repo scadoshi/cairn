@@ -79,11 +79,13 @@ pub enum RingShape {
     Squircle,
     /// Plain circles.
     Circle,
+    /// Squares with sharp corners.
+    Square,
 }
 
 impl RingShape {
     /// Every option, in the order Settings shows them.
-    pub const ALL: [Self; 2] = [Self::Squircle, Self::Circle];
+    pub const ALL: [Self; 3] = [Self::Squircle, Self::Circle, Self::Square];
 
     /// Short label.
     #[must_use]
@@ -91,6 +93,7 @@ impl RingShape {
         match self {
             Self::Squircle => "Squircle",
             Self::Circle => "Circle",
+            Self::Square => "Square",
         }
     }
 }

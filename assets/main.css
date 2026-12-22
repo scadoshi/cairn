@@ -1707,6 +1707,12 @@ html[data-wiping] .menu-drawer-body > .menu-rows {
 .ring-year { --ring: var(--hue-blue, var(--accent-primary)); }
 .ring-met { --ring: var(--ink-color-success, var(--color-success)); }
 
+/* Settings' sample of the picked shape. Its points move frame by frame, so
+   the fill follows them at once rather than easing behind. */
+.ring-preview .ring-fill {
+    transition: none;
+}
+
 .ring-track,
 .ring-fill {
     fill: none;

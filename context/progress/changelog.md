@@ -8,7 +8,7 @@ Every entry added here also goes into portfolio's `src/changelog.rs` in the same
 
 - A counter's screen draws its figures as rings and bars in place of rows of numbers.
 - A yellow tag on Home says how far behind pace the year is.
-- Goal rings and their color marks are squircles, and Settings has a Ring shape option for circles.
+- Goal rings and their color marks are squircles, and Settings has a Ring shape option for circles or squares, with a preview that morphs between them.
 - A new look built on the same kit as zwipe, with each counter on Home a full-width section of the screen and new buttons, chips, drawers and menu.
 - Goals, dates and pace have their own colors in every theme, and the Every day grid uses the theme's accent.
 - A counter opens from the arrow button beside its name.

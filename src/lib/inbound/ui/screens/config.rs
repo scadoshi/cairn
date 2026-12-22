@@ -25,6 +25,7 @@ use crate::inbound::ui::components::celebration::{self, CelebrationHost};
 use crate::inbound::ui::components::choice::choices;
 use crate::inbound::ui::components::counter_hints::TextHint;
 use crate::inbound::ui::components::icon_drawer::{IconDrawer, IconHint};
+use crate::inbound::ui::components::ring_preview::RingPreview;
 use crate::inbound::ui::components::theme_drawer::{ThemeDrawerOpen, ThemeHint};
 use crate::inbound::ui::{
     self, SaveError, SharedStore, TOAST_LIFE, bump_store_version, use_date_format, use_prefs,
@@ -124,6 +125,7 @@ pub fn Config() -> Element {
                     }
                     Row { label: "Ring shape", topic: Topic::RingShape, help,
                         control: choices("chs", RingShape::ALL, |s| s == p.ring_shape, |s| s.label().to_owned(), move |s| pick(Pick::RingShape(s))),
+                        under: rsx! { RingPreview { shape: p.ring_shape } },
                     }
                     Row { label: "Dates", topic: Topic::Dates, help,
                         control: choices("chs", DateFormat::ALL, |d| d == date_format(), |d| d.label().to_owned(), move |d| date_format.set(d)),
@@ -381,7 +383,7 @@ fn ConfigHintDialog(open: Signal<bool>, which: Option<Topic>) -> Element {
             rsx! { TextHint { open, title: "Font", lines: &["The typeface every word is set in", "The mark keeps its own, since it is drawn from that font's blocks"] } }
         }
         Topic::RingShape => {
-            rsx! { TextHint { open, title: "Ring shape", lines: &["The outline of each counter's goal rings on Home, and of the marks beside their figures", "They fill the same way in either"] } }
+            rsx! { TextHint { open, title: "Ring shape", lines: &["The outline of each counter's goal rings on Home, and of the marks beside their figures", "They fill the same way in every shape"] } }
         }
         Topic::Celebration => rsx! {
             HintDialog { open, title: "Goal animation",

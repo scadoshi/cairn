@@ -2,8 +2,9 @@
 //! track with the period's share filled over it from twelve o'clock,
 //! clockwise. A ring that reaches its target turns to the success color.
 //! The fill eases to a new value, so a tap grows the ring rather than
-//! jumping it. The rings are squircles or circles, as set; squircles are
-//! drawn as paths, since iOS `WebKit` has no `corner-shape`.
+//! jumping it. The rings are squircles, circles or squares, as set; squircles
+//! are drawn as paths, since iOS `WebKit` has no `corner-shape`, and so are
+//! squares, so that all three fill from twelve o'clock.
 
 use std::f64::consts::TAU;
 use std::fmt::Write as _;
@@ -69,8 +70,13 @@ fn squircle(c: f64, r: f64, degree: i32, grow: f64) -> String {
 
 /// [`squircle`] drawn through `steps` points.
 fn squircle_in(steps: u32, c: f64, r: f64, degree: i32, grow: f64) -> String {
+    path_d(squircle_points(steps, c, r, degree, grow))
+}
+
+/// The closed path through `points`, in order.
+fn path_d(points: impl Iterator<Item = (f64, f64)>) -> String {
     let mut d = String::new();
-    for (i, (x, y)) in squircle_points(steps, c, r, degree, grow).enumerate() {
+    for (i, (x, y)) in points.enumerate() {
         let command = if i == 0 { 'M' } else { 'L' };
         // Writing into a `String` cannot fail.
         let _ = write!(d, "{command}{x:.2} {y:.2}");
@@ -101,9 +107,47 @@ fn squircle_points(
     })
 }
 
+/// The `steps` points of a square of half-width `r` about (`c`, `c`), taken
+/// at the same angles as a squircle's, so one shape can be blended into the
+/// other point by point. A count of steps divisible by eight lands on the
+/// corners.
+fn square_points(steps: u32, c: f64, r: f64) -> impl Iterator<Item = (f64, f64)> {
+    (0..steps).map(move |i| {
+        let (sin, cos) = (TAU * f64::from(i) / f64::from(steps)).sin_cos();
+        let reach = r / sin.abs().max(cos.abs());
+        (c + reach * sin, c - reach * cos)
+    })
+}
+
+/// The points of a ring of `shape` and radius (or half-width) `radius`, from
+/// twelve o'clock clockwise, in a set whose smallest ring is `innermost`.
+pub(crate) fn outline(shape: RingShape, radius: f64, innermost: f64) -> Vec<(f64, f64)> {
+    let half = BOX / 2.0;
+    match shape {
+        RingShape::Squircle => {
+            squircle_points(RING_STEPS, half, innermost, INNERMOST, radius - innermost).collect()
+        }
+        // A superellipse of degree two is a circle.
+        RingShape::Circle => squircle_points(RING_STEPS, half, radius, 2, 0.0).collect(),
+        RingShape::Square => square_points(RING_STEPS, half, radius).collect(),
+    }
+}
+
+/// The stroke, the gap and each radius, outermost first, of a set of `n` rings.
+///
+/// The outer ring's radius is fixed by the box, and each one inside it is a
+/// stroke and a gap smaller.
+pub(crate) fn layout(n: usize) -> (f64, f64, Vec<f64>) {
+    let (stroke, gap) = stroke_and_gap(n);
+    let outermost = BOX / 2.0 - stroke / 2.0;
+    let radii = std::iter::successors(Some(outermost), |r| Some(r - stroke - gap))
+        .take(n)
+        .collect();
+    (stroke, gap, radii)
+}
+
 /// How far it is round the closed line through `points`.
-fn perimeter(points: impl Iterator<Item = (f64, f64)>) -> f64 {
-    let points: Vec<(f64, f64)> = points.collect();
+fn perimeter(points: &[(f64, f64)]) -> f64 {
     points
         .iter()
         .zip(points.iter().cycle().skip(1))
@@ -111,17 +155,57 @@ fn perimeter(points: impl Iterator<Item = (f64, f64)>) -> f64 {
         .sum()
 }
 
-/// The legend mark before a ring's figure: a small solid squircle or dot, as
-/// the rings are set.
+/// The legend mark before a ring's figure: a small solid squircle, dot or
+/// square, as the rings are set.
 #[component]
 pub fn RingKey(class: String, shape: RingShape) -> Element {
     rsx! {
         svg { class, view_box: "0 0 2 2", "aria-hidden": "true",
-            if shape == RingShape::Circle {
-                circle { cx: "1", cy: "1", r: "1" }
-            } else {
-                path { d: squircle(1.0, 1.0, MARK_DEGREE, 0.0) }
+            match shape {
+                RingShape::Squircle => rsx! { path { d: squircle(1.0, 1.0, MARK_DEGREE, 0.0) } },
+                RingShape::Circle => rsx! { circle { cx: "1", cy: "1", r: "1" } },
+                RingShape::Square => rsx! { rect { width: "2", height: "2" } },
             }
+        }
+    }
+}
+
+/// The classes of a ring's fill: its period's color, the success color once
+/// met, and hidden while nothing is logged.
+fn fill_class(ring: Ring) -> String {
+    let key = ring.period.key();
+    let state = if ring.is_met() {
+        " ring-met"
+    } else if ring.count == 0 {
+        " ring-empty"
+    } else {
+        ""
+    };
+    format!("ring-fill ring-{key}{state}")
+}
+
+/// How much of a ring's 100-long dash is shifted out of sight.
+fn offset(ring: Ring, stroke: f64, gap: f64, length: f64) -> f64 {
+    100.0 - dash(ring.fraction(), stroke, gap, length)
+}
+
+/// One ring drawn as a path through `points`: its faint track and its fill.
+#[component]
+pub(crate) fn PathRing(points: Vec<(f64, f64)>, stroke: f64, gap: f64, ring: Ring) -> Element {
+    let offset = offset(ring, stroke, gap, perimeter(&points));
+    let d = path_d(points.into_iter());
+    rsx! {
+        path {
+            class: "ring-track ring-{ring.period.key()}",
+            d: "{d}",
+            stroke_width: "{stroke}",
+        }
+        path {
+            class: fill_class(ring),
+            d: "{d}",
+            stroke_width: "{stroke}",
+            "pathLength": "100",
+            style: "stroke-dashoffset: {offset:.2}",
         }
     }
 }
@@ -129,51 +213,17 @@ pub fn RingKey(class: String, shape: RingShape) -> Element {
 /// The rings, innermost first in `rings`.
 #[component]
 pub fn ProgressRings(rings: Vec<Ring>, shape: RingShape) -> Element {
-    let (stroke, gap) = stroke_and_gap(rings.len());
+    let (stroke, gap, radii) = layout(rings.len());
     let half = BOX / 2.0;
-    #[expect(
-        clippy::as_conversions,
-        clippy::cast_precision_loss,
-        reason = "at most four rings, so the count is exact as an f64"
-    )]
-    let inside = rings.len().saturating_sub(1) as f64;
-    let innermost = half - stroke / 2.0 - inside * (stroke + gap);
-    // Outermost first in the drawing, so the outer ring's radius is fixed.
-    let drawn = rings.iter().rev().enumerate().map(|(i, r)| {
-        #[expect(
-            clippy::as_conversions,
-            clippy::cast_precision_loss,
-            reason = "at most four rings, so the index is exact as an f64"
-        )]
-        let step = i as f64;
-        let key = r.period.key();
-        let state = if r.is_met() {
-            " ring-met"
-        } else if r.count == 0 {
-            " ring-empty"
-        } else {
-            ""
-        };
-        let class = format!("ring-fill ring-{key}{state}");
-        let radius = half - stroke / 2.0 - step * (stroke + gap);
-        let grow = radius - innermost;
-        let length = if shape == RingShape::Circle {
-            TAU * radius
-        } else {
-            perimeter(squircle_points(
-                RING_STEPS, half, innermost, INNERMOST, grow,
-            ))
-        };
-        // How much of the 100-long dash is shifted out of sight.
-        let offset = 100.0 - dash(r.fraction(), stroke, gap, length);
-        (radius, offset, *r, class)
-    });
+    let innermost = radii.last().copied().unwrap_or(half);
+    // Outermost first, as the radii are.
+    let drawn = radii.into_iter().zip(rings.iter().rev().copied());
     rsx! {
         svg {
             class: "rings rings-{rings.len()}",
             view_box: "0 0 {BOX} {BOX}",
             "aria-hidden": "true",
-            for (radius, offset, ring, fill) in drawn {
+            for (radius, ring) in drawn {
                 if shape == RingShape::Circle {
                     circle {
                         class: "ring-track ring-{ring.period.key()}",
@@ -183,27 +233,21 @@ pub fn ProgressRings(rings: Vec<Ring>, shape: RingShape) -> Element {
                         stroke_width: "{stroke}",
                     }
                     circle {
-                        class: "{fill}",
+                        class: fill_class(ring),
                         cx: "{half}",
                         cy: "{half}",
                         r: "{radius}",
                         stroke_width: "{stroke}",
                         "pathLength": "100",
                         transform: "rotate(-90 {half} {half})",
-                        style: "stroke-dashoffset: {offset:.2}",
+                        style: "stroke-dashoffset: {offset(ring, stroke, gap, TAU * radius):.2}",
                     }
                 } else {
-                    path {
-                        class: "ring-track ring-{ring.period.key()}",
-                        d: squircle_in(RING_STEPS, half, innermost, INNERMOST, radius - innermost),
-                        stroke_width: "{stroke}",
-                    }
-                    path {
-                        class: "{fill}",
-                        d: squircle_in(RING_STEPS, half, innermost, INNERMOST, radius - innermost),
-                        stroke_width: "{stroke}",
-                        "pathLength": "100",
-                        style: "stroke-dashoffset: {offset:.2}",
+                    PathRing {
+                        points: outline(shape, radius, innermost),
+                        stroke,
+                        gap,
+                        ring,
                     }
                 }
             }
@@ -273,6 +317,40 @@ mod tests {
             for at in [0, 46] {
                 let between = distance(*outer.get(at).unwrap(), inner) - stroke;
                 assert!((between - gap).abs() < 0.05, "point {at}: gap {between}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_square_starts_at_twelve_and_has_sharp_corners() {
+        let points = outline(RingShape::Square, 40.0, 13.0);
+        for (at, want) in [
+            (0, (50.0, 10.0)),
+            (23, (90.0, 10.0)),
+            (69, (90.0, 90.0)),
+            (115, (10.0, 90.0)),
+            (161, (10.0, 10.0)),
+        ] {
+            let got = *points.get(at).unwrap();
+            assert!(
+                (got.0 - want.0).hypot(got.1 - want.1) < 1e-9,
+                "{at}: {got:?}"
+            );
+        }
+        assert!((perimeter(&points) - 320.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn neighboring_square_rings_are_a_gap_apart() {
+        let (stroke, gap, radii) = layout(3);
+        let rings: Vec<_> = radii
+            .iter()
+            .map(|&r| outline(RingShape::Square, r, 0.0))
+            .collect();
+        for (outer, inner) in rings.iter().zip(rings.iter().skip(1)) {
+            for &p in inner {
+                let between = distance(p, outer) - stroke;
+                assert!((between - gap).abs() < 1e-9, "{between}");
             }
         }
     }
