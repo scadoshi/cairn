@@ -116,8 +116,8 @@ fn CounterSection(
             Some(_) => format!("ring-key ring-{}", p.key()),
             None => String::new(),
         };
-        let total = ring.map(|r| format!("/{}", format::brief(r.target)));
-        (p, format::brief(count), total, key)
+        let total = ring.map(|r| format!("/{}", format::thousands(r.target)));
+        (p, format::thousands(count), total, key)
     });
     let bump = on_tap;
 
@@ -151,7 +151,7 @@ fn CounterSection(
                     if !summary.has_logged() {
                         NothingLogged {}
                     } else {
-                    div { class: "ring-figures",
+                    div { class: if ring_list.is_some() { "ring-figures ring-grid" } else { "ring-figures" },
                         for (period, text, total, key) in figures {
                             div { class: "ring-figure",
                                 span { class: "small muted",
@@ -171,7 +171,7 @@ fn CounterSection(
                         }
                         div { class: "ring-figure",
                             span { class: "small muted", "lifetime" }
-                            b { Num { text: format::brief(summary.lifetime) } }
+                            b { Num { text: format::thousands(summary.lifetime) } }
                         }
                     }
                     }

@@ -26,7 +26,8 @@ Every entry added here also goes into portfolio's `src/changelog.rs` in the same
 - A streak of one reads 1 day.
 - The Pulse celebration's rings round like the phone's screen.
 - Today, this month and this year read as a count over the ring's target.
-- Home shortens big numbers from 1,000 up, so 1,125 reads 1.12k.
+- Home's top totals shorten big numbers from 1,000 up, so 1,125 reads 1.12k.
+- A goal counter on Home sets its figures in two rows of two beside the rings, with full numbers.
 
 ## 1.5.1, 2026-12-02
 

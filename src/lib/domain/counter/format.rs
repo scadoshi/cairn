@@ -49,7 +49,7 @@ pub fn compact(n: u32) -> String {
     format!("{text}{suffix}")
 }
 
-/// Home's short form: below a thousand the plain count, then "1k", "1.4k",
+/// The short form for Home's top totals: below a thousand the plain count, then "1k", "1.4k",
 /// "1.12k", "999.99k", "1M", "1.2B". At most two decimals with trailing zeros
 /// dropped, and truncated rather than rounded, so 7,299 of 7,300 reads 7.29k
 /// and never looks done.

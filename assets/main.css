@@ -1565,6 +1565,19 @@ html[data-wiping] .menu-drawer-body > .menu-rows {
     min-width: 0;
 }
 
+/* A counter's figures as two rows of two, today and month over year and
+   lifetime, so full numbers fit beside the rings. */
+.ring-grid {
+    display: grid;
+    grid-template-columns: repeat(2, auto);
+    justify-content: start;
+    gap: var(--space-3) var(--space-5);
+}
+
+.ring-grid > .ring-figure {
+    max-width: none;
+}
+
 /* A small phone keeps the four columns on one line for counts into the
    thousands. */
 @media (max-width: 400px) {
@@ -1574,6 +1587,10 @@ html[data-wiping] .menu-drawer-body > .menu-rows {
 
     .ring-figures {
         column-gap: var(--space-2);
+    }
+
+    .ring-grid {
+        column-gap: var(--space-3);
     }
 }
 
