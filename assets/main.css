@@ -445,9 +445,12 @@ h2 {
    have, so info, progress and success read apart. Rose Pine's success is its
    foam, so progress takes its rose. Protanopia's success is its gold and
    needs attention its orange, so progress takes the blue farthest from the
-   page, a lightness step off info's middle blue. Rose Pine's light inks miss
-   4.5:1 already, so only its dark variant moves. */
-.theme-rose-pine-dark {
+   page, a lightness step off info's middle blue. Deuteranopia's success is
+   its blue and Tritanopia's its aqua, so progress takes the same hue's step
+   farthest from the page, and info the other hue's, off needs attention in
+   Deuteranopia and off the error red in Tritanopia. */
+.theme-rose-pine-dark,
+.theme-rose-pine-light {
     --color-progress: var(--palette-5);
     --ink-color-progress: var(--ink-palette-5, var(--palette-5));
 }
@@ -458,11 +461,59 @@ h2 {
     --ink-color-progress: var(--ink-palette-2, var(--palette-2));
 }
 
+.theme-deuteranopia-dark,
+.theme-deuteranopia-light,
+.theme-tritanopia-dark,
+.theme-tritanopia-light {
+    --color-progress: var(--palette-1);
+    --ink-color-progress: var(--ink-palette-1, var(--palette-1));
+}
+
 /* Info is the theme's blue. Dracula has none and its accent is pink, and Rose
    Pine's blue sits by its foam, so both take their purple. */
-:is(.theme-rose-pine-dark, .theme-dracula-dark, .theme-dracula-light) .stat-chip-info {
+:is(.theme-rose-pine-dark, .theme-rose-pine-light, .theme-dracula-dark, .theme-dracula-light) .stat-chip-info {
     --tone: var(--hue-purple);
     --tone-ink: var(--ink-hue-purple, var(--hue-purple));
+}
+
+:is(.theme-deuteranopia-dark, .theme-deuteranopia-light, .theme-tritanopia-dark, .theme-tritanopia-light) .stat-chip-info {
+    --tone: var(--palette-2);
+    --tone-ink: var(--ink-palette-2, var(--palette-2));
+}
+
+/* Light themes whose own hues read under 4.5:1 as text keep each role's hue
+   and darken its ink toward black, by the share of the hue each theme can
+   keep and still read on the chip's tint. */
+.theme-ayu-light {
+    --role-ink-keep: 59%;
+}
+
+.theme-catppuccin-light {
+    --role-ink-keep: 63%;
+}
+
+.theme-everforest-light {
+    --role-ink-keep: 58%;
+}
+
+.theme-rose-pine-light {
+    --role-ink-keep: 60%;
+}
+
+.theme-solarized-light {
+    --role-ink-keep: 71%;
+}
+
+.theme-tokyo-night-light {
+    --role-ink-keep: 72%;
+}
+
+:is(.theme-ayu-light, .theme-catppuccin-light, .theme-everforest-light, .theme-rose-pine-light, .theme-solarized-light, .theme-tokyo-night-light) :is(.stat-chip-info, .stat-chip-progress, .stat-chip-success, .stat-chip-warning) {
+    --tone-ink: color-mix(in srgb, var(--tone) var(--role-ink-keep), black);
+}
+
+:is(.theme-ayu-light, .theme-catppuccin-light, .theme-everforest-light, .theme-rose-pine-light, .theme-solarized-light, .theme-tokyo-night-light) :is(.ink-success, .ink-warning) {
+    --role-ink: color-mix(in srgb, var(--role) var(--role-ink-keep), black);
 }
 
 /* A row's words in their job's color: met, ahead or up in success, behind in
@@ -470,12 +521,14 @@ h2 {
    beat the text color the figures take. */
 .ink-success,
 .stats b.ink-success {
-    color: var(--ink-color-success, var(--color-success));
+    --role: var(--ink-color-success, var(--color-success));
+    color: var(--role-ink, var(--role));
 }
 
 .ink-warning,
 .stats b.ink-warning {
-    color: var(--ink-color-warning, var(--color-warning));
+    --role: var(--ink-color-warning, var(--color-warning));
+    color: var(--role-ink, var(--role));
 }
 
 /* Label and count rows: label, figure, qualifier, every figure on one edge. */
