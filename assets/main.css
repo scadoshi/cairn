@@ -1649,7 +1649,7 @@ html[data-wiping] .menu-drawer-body > .menu-rows {
     margin: 0;
 }
 
-/* The legend: a small dot in the ring's color before each figure's label. */
+/* The legend: a small mark in the ring's color and shape before each figure's label. */
 .ring-key {
     flex: none;
     width: 8px;

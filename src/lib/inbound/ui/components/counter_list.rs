@@ -14,7 +14,7 @@ use orangui::{IconButton, icons};
 use crate::domain::counter::rings::{self, Period};
 use crate::domain::counter::{self, CounterId, format};
 use crate::inbound::ui::components::goal_chips::GoalChips;
-use crate::inbound::ui::components::progress_rings::ProgressRings;
+use crate::inbound::ui::components::progress_rings::{ProgressRings, RingKey};
 use crate::inbound::ui::components::reveal::Reveal;
 use crate::inbound::ui::components::stat_rows::{NothingLogged, Num, OverTotal};
 use crate::inbound::ui::components::steps::Steps;
@@ -146,7 +146,7 @@ fn CounterSection(
             } else {
                 div { class: "ring-stats",
                     if let Some(list) = ring_list.as_ref() {
-                        ProgressRings { rings: list.clone() }
+                        ProgressRings { rings: list.clone(), shape: prefs.ring_shape }
                     }
                     if !summary.has_logged() {
                         NothingLogged {}
@@ -156,9 +156,7 @@ fn CounterSection(
                             div { class: "ring-figure",
                                 span { class: "small muted",
                                     if !key.is_empty() {
-                                        svg { class: "{key}", view_box: "0 0 2 2", "aria-hidden": "true",
-                                            circle { cx: "1", cy: "1", r: "1" }
-                                        }
+                                        RingKey { class: key, shape: prefs.ring_shape }
                                     }
                                     "{period.label()}"
                                 }

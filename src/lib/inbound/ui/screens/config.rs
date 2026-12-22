@@ -18,7 +18,9 @@ use orangui::{
 use crate::domain::counter::backup::{self, Backup, OnConflict};
 use crate::domain::counter::{CounterStore, csv};
 use crate::domain::date_format::DateFormat;
-use crate::domain::preferences::{self, AppIcon, Celebration, CounterOrder, Logo, Preferences};
+use crate::domain::preferences::{
+    self, AppIcon, Celebration, CounterOrder, Logo, Preferences, RingShape,
+};
 use crate::inbound::ui::components::celebration::{self, CelebrationHost};
 use crate::inbound::ui::components::choice::choices;
 use crate::inbound::ui::components::counter_hints::TextHint;
@@ -119,6 +121,9 @@ pub fn Config() -> Element {
                     }
                     Row { label: "Font", topic: Topic::Font, help,
                         control: rsx! { orangui::FontChoice { font: p.font, on_pick: move |f| pick(Pick::Font(f)) } },
+                    }
+                    Row { label: "Ring shape", topic: Topic::RingShape, help,
+                        control: choices("chs", RingShape::ALL, |s| s == p.ring_shape, |s| s.label().to_owned(), move |s| pick(Pick::RingShape(s))),
                     }
                     Row { label: "Dates", topic: Topic::Dates, help,
                         control: choices("chs", DateFormat::ALL, |d| d == date_format(), |d| d.label().to_owned(), move |d| date_format.set(d)),
@@ -374,6 +379,9 @@ fn ConfigHintDialog(open: Signal<bool>, which: Option<Topic>) -> Element {
         }
         Topic::Font => {
             rsx! { TextHint { open, title: "Font", lines: &["The typeface every word is set in", "The mark keeps its own, since it is drawn from that font's blocks"] } }
+        }
+        Topic::RingShape => {
+            rsx! { TextHint { open, title: "Ring shape", lines: &["The outline of each counter's goal rings on Home, and of the marks beside their figures", "They fill the same way in either"] } }
         }
         Topic::Celebration => rsx! {
             HintDialog { open, title: "Goal animation",

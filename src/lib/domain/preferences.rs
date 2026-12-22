@@ -71,6 +71,30 @@ impl Logo {
     }
 }
 
+/// The outline a goal's rings are drawn in.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub enum RingShape {
+    /// The kit's corner curve, carried all the way round.
+    #[default]
+    Squircle,
+    /// Plain circles.
+    Circle,
+}
+
+impl RingShape {
+    /// Every option, in the order Settings shows them.
+    pub const ALL: [Self; 2] = [Self::Squircle, Self::Circle];
+
+    /// Short label.
+    #[must_use]
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Squircle => "Squircle",
+            Self::Circle => "Circle",
+        }
+    }
+}
+
 /// The typeface the app's words are set in: the kit's, so zwipe offers the same two.
 pub use orangui_core::font::Font;
 
@@ -326,6 +350,9 @@ pub struct Preferences {
     /// The typeface the app's words are set in.
     #[serde(deserialize_with = "known_or_default")]
     pub font: Font,
+    /// The outline of the goal rings.
+    #[serde(deserialize_with = "known_or_default")]
+    pub ring_shape: RingShape,
 }
 
 /// Reads a stored choice, falling back to its default for anything this
@@ -366,6 +393,7 @@ impl Default for Preferences {
             celebration: Celebration::LevelUp,
             app_icon: AppIcon::Picked,
             font: Font::JetBrainsMono,
+            ring_shape: RingShape::Squircle,
         }
     }
 }

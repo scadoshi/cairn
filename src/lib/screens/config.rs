@@ -13,7 +13,9 @@ use chrono::Weekday;
 
 use crate::domain::counter::CounterName;
 use crate::domain::counter::backup::{Backup, OnConflict, Restored};
-use crate::domain::preferences::{self, Celebration, CounterOrder, Font, Logo, Preferences};
+use crate::domain::preferences::{
+    self, Celebration, CounterOrder, Font, Logo, Preferences, RingShape,
+};
 
 /// What Replace and Keep mine do, under the conflict dialog's names.
 pub const CONFLICT_BODY: &str = "Replace swaps yours, and their history, for the backup's. Keep mine leaves yours and imports the rest.";
@@ -26,6 +28,7 @@ pub enum Topic {
     AppIcon,
     Mark,
     Font,
+    RingShape,
     Celebration,
     Dates,
     DayStarts,
@@ -44,6 +47,8 @@ pub enum Pick {
     Mark(Logo),
     /// Font: the typeface.
     Font(Font),
+    /// Ring shape: the outline of the goal rings.
+    RingShape(RingShape),
     /// Day starts: the rollover hour.
     DayStarts(u32),
     /// Week starts: Monday or Sunday.
@@ -66,6 +71,7 @@ pub fn picked(prefs: Preferences, pick: Pick) -> Preferences {
     match pick {
         Pick::Mark(logo) => next.logo = logo,
         Pick::Font(font) => next.font = font,
+        Pick::RingShape(shape) => next.ring_shape = shape,
         Pick::DayStarts(hour) => next.rollover_hour = hour,
         Pick::WeekStarts(day) => next.week_start = day,
         Pick::RestDay(day) => next.rest_days = preferences::rest_mask_toggled(prefs.rest_days, day),
