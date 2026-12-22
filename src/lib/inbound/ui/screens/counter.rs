@@ -1,7 +1,7 @@
-//! One counter as a feed: the lifetime figure, the periods and today's step
-//! buttons, then a section each for every day, this year, the goal, trends,
-//! bests, the habit and the years. Edit is the dock's pencil; Delete sits in
-//! the header's dots menu beside the counter's name.
+//! One counter as a feed: the lifetime figure, the rings and today's step
+//! buttons, then a section each for every day, this year, trends, bests and,
+//! from the second year on, the years. Edit is the dock's pencil; Delete sits
+//! in the header's dots menu beside the counter's name.
 
 use dioxus::prelude::*;
 use dioxus::router::Navigator;
@@ -19,15 +19,14 @@ use crate::inbound::ui::components::counter_charts::{BestsSection, TrendsSection
 use crate::inbound::ui::components::counter_form::EditDrawer;
 use crate::inbound::ui::components::counter_hints::{CounterHint, CounterHintDialog, SectionHints};
 use crate::inbound::ui::components::counter_sections::{
-    ByYearSection, FeedSection, GoalSection, HabitSection, TopSection, YearSection,
+    ByYearSection, DaysSection, FeedSection, TopSection, YearSection,
 };
-use crate::inbound::ui::components::heatmap::Heatmap;
 use crate::inbound::ui::components::navigation::screen_menu::use_screen_menu;
 use crate::inbound::ui::components::skeleton::CounterScreenSkeleton;
 use crate::inbound::ui::components::stat_rows::NothingLogged;
 use crate::inbound::ui::router::Route;
 use crate::inbound::ui::{self, SharedStore, use_prefs, use_store};
-use crate::screens::counter::{Action, Best, Effect, Loaded, State, Trend};
+use crate::screens::counter::{Action, Effect, Loaded, State, Trend};
 use crate::screens::tap::Outcome;
 
 /// Deleting a counter takes its whole history, so the confirm waits this
@@ -160,7 +159,7 @@ pub fn CounterScreen(id: i64) -> Element {
     let ask_delete = use_callback(move |()| confirm_delete.set(true));
 
     // Read once, the guard dropped before drawing.
-    let (loading, counter, entries, events, notice, trend, best) = {
+    let (loading, counter, entries, events, notice, trend) = {
         let model = driver.state.read();
         (
             model.is_loading(),
@@ -169,7 +168,6 @@ pub fn CounterScreen(id: i64) -> Element {
             model.events().to_vec(),
             model.notice().map(str::to_owned),
             model.trend(),
-            model.best(),
         )
     };
     #[cfg(test)]
@@ -212,17 +210,8 @@ pub fn CounterScreen(id: i64) -> Element {
                     summary: summary.clone(),
                     on_tap: adjust,
                 }
-                FeedSection { title: "Every day", hint: CounterHint::Days,
-                    if summary.has_logged() {
-                        Heatmap { entries: entries.clone() }
-                    } else {
-                        NothingLogged {}
-                    }
-                }
+                DaysSection { entries: entries.clone(), summary: summary.clone() }
                 YearSection { summary: summary.clone() }
-                if let Some(g) = c.goal {
-                    GoalSection { summary: summary.clone(), goal: g }
-                }
                 if summary.has_logged() {
                     TrendsSection {
                         entries: entries.clone(),
@@ -233,13 +222,7 @@ pub fn CounterScreen(id: i64) -> Element {
                 } else {
                     FeedSection { title: "Trends", hint: CounterHint::Trends, NothingLogged {} }
                 }
-                BestsSection {
-                    entries: entries.clone(),
-                    summary: summary.clone(),
-                    best,
-                    on_pick: move |b: Best| dispatch.call(Action::PickBest(b)),
-                }
-                HabitSection { summary: summary.clone() }
+                BestsSection { entries: entries.clone(), summary: summary.clone() }
                 ByYearSection { summary }
             }
         }
@@ -338,7 +321,7 @@ mod tests {
         let html = draw_at(&store, &screen);
         assert!(html.contains("odometer"), "the big 0 stays: {html}");
         assert!(!html.contains("this month"), "no zero rows up top: {html}");
-        for title in ["Every day", "Trends", "Bests", "Habit", "By year"] {
+        for title in ["Every day", "Trends", "Bests"] {
             let part = section(&html, title);
             assert!(part.contains(line), "{title}: {part}");
         }
@@ -346,8 +329,8 @@ mod tests {
         assert!(!html.contains("logged, 0 of"), "no zero caption: {html}");
         assert_eq!(
             html.matches(line).count(),
-            6,
-            "every day, year, trends, bests, habit, by year: {html}"
+            4,
+            "every day, year, trends, bests: {html}"
         );
         assert!(html.contains(">Delete counter<"), "{html}");
 
@@ -360,7 +343,7 @@ mod tests {
         let html = draw_at(&store, &screen);
         assert!(!html.contains(line), "{html}");
         assert!(
-            html.contains("this month") && html.contains("per day"),
+            html.contains("month") && html.contains("/day so far"),
             "{html}"
         );
     }

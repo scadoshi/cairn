@@ -541,16 +541,13 @@ h2 {
 }
 
 /* A row's words in their job's color: met, ahead or up in success, behind in
-   needs attention. A figure in a stat row is a b, so the inks name it too to
-   beat the text color the figures take. */
-.ink-success,
-.stats b.ink-success {
+   needs attention. */
+.ink-success {
     --role: var(--ink-color-success, var(--color-success));
     color: var(--role-ink, var(--role));
 }
 
-.ink-warning,
-.stats b.ink-warning {
+.ink-warning {
     --role: var(--ink-color-warning, var(--color-warning));
     color: var(--role-ink, var(--role));
 }
@@ -676,14 +673,6 @@ h2 {
     margin-top: var(--space-2);
 }
 
-.chart-note {
-    margin: var(--space-3) 0 var(--space-1);
-}
-
-.chart-legend {
-    margin-top: var(--space-2);
-}
-
 /* ==================
        misc
  ==================== */
@@ -789,30 +778,6 @@ h2 {
 .message-error {
     font-size: 0.85rem;
     letter-spacing: normal;
-}
-
-/* ==================
-        tables
- ==================== */
-
-.year-table {
-    width: 100%;
-    border-collapse: collapse;
-    font-variant-numeric: tabular-nums;
-}
-
-.year-table th,
-.year-table td {
-    padding: var(--space-1) 0;
-    text-align: right;
-}
-
-.year-table :is(th, td):first-child {
-    text-align: left;
-}
-
-.year-table th {
-    font-weight: 400;
 }
 
 /* ==================
@@ -1270,6 +1235,10 @@ h2 {
     position: relative;
 }
 
+.opts + .line-chart-frame {
+    margin-top: var(--space-3);
+}
+
 .line-chart {
     display: block;
     width: 100%;
@@ -1326,6 +1295,13 @@ h2 {
     animation-delay: 0.15s;
 }
 
+/* Last week behind this week: there to compare against, not to read. */
+.chart-faint {
+    color: var(--ink-text-muted, var(--text-muted));
+    stroke-width: 1.6;
+    opacity: 0.55;
+}
+
 /* The average and the spread around it, drawn behind the data. Muted on
    purpose: they are background for the line, not a second line. */
 .chart-band {
@@ -1345,6 +1321,109 @@ h2 {
     stroke-width: 1.4;
     stroke-dasharray: 5 4;
     opacity: 0.9;
+}
+
+/* ==================
+        meters
+ ==================== */
+
+/* A bar over its faint track, the fill colored by --ring as the rings are. */
+.meter {
+    --ring: var(--color-progress);
+    position: relative;
+    height: 10px;
+    border-radius: var(--sq);
+    background: color-mix(in srgb, var(--text-muted) 18%, transparent);
+}
+
+.meter-progress { --ring: var(--color-progress); }
+.meter-behind { --ring: var(--ink-color-warning, var(--color-warning)); }
+
+.meter-fill,
+.meter-ghost {
+    position: absolute;
+    inset: 0 auto 0 0;
+    border-radius: var(--sq);
+    transition: width 400ms ease-out;
+}
+
+.meter-fill {
+    background: var(--ring);
+}
+
+/* Where this pace is headed: a dashed line out past the fill. */
+.meter-ghost {
+    background: repeating-linear-gradient(90deg, var(--ring) 0 4px, transparent 4px 8px) left center / 100% 2px no-repeat;
+}
+
+.meter-mark {
+    position: absolute;
+    top: -4px;
+    bottom: -4px;
+    width: 2px;
+    margin-left: -1px;
+    background: var(--text-primary);
+}
+
+/* The words at the mark: the span slides back by its own share of the bar. */
+.meter-label {
+    position: relative;
+    height: 1lh;
+    margin-top: var(--space-2);
+}
+
+.meter-label > span {
+    position: absolute;
+    white-space: nowrap;
+}
+
+.meter-caption {
+    margin-top: var(--space-2);
+}
+
+/* Bars in rows: label, bar, figure, and a muted line under the bar. */
+.meter-rows {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr) max-content;
+    column-gap: var(--space-3);
+    align-items: center;
+}
+
+.h + .meter,
+.h + .meter-rows {
+    margin-top: var(--space-4);
+}
+
+.meter-figure {
+    text-align: right;
+}
+
+.meter-figure .dash-over {
+    flex-wrap: nowrap;
+}
+
+.meter-figure b {
+    font-size: 1.25rem;
+    font-weight: 700;
+    color: var(--text-primary);
+    font-variant-numeric: tabular-nums;
+}
+
+.meter-figure b.ink-success {
+    color: var(--role-ink, var(--role));
+}
+
+.meter-under {
+    grid-column: 2 / -1;
+    min-height: 1lh;
+    margin-bottom: var(--space-3);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .meter-fill,
+    .meter-ghost {
+        transition: none;
+    }
 }
 
 /* ==================

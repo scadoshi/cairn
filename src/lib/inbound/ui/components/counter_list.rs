@@ -7,22 +7,17 @@
 //! A section draws the row it is handed and reads nothing from the store; its
 //! taps go to Home's model (`screens::home`), which decides what they do.
 
-use chrono::Datelike;
 use dioxus::prelude::*;
 use orangui::{IconButton, icons};
 
-use crate::domain::counter::rings::{self, Period};
-use crate::domain::counter::{self, CounterId, format};
-use crate::inbound::ui::components::goal_chips::GoalChips;
-use crate::inbound::ui::components::progress_rings::{ProgressRings, RingKey};
+use crate::domain::counter::{self, CounterId};
+use crate::inbound::ui::components::goal_chips::StandingChips;
 use crate::inbound::ui::components::reveal::Reveal;
-use crate::inbound::ui::components::stat_rows::{NothingLogged, Num, OverTotal};
+use crate::inbound::ui::components::ring_stats::RingStats;
+use crate::inbound::ui::components::stat_rows::NothingLogged;
 use crate::inbound::ui::components::steps::Steps;
 use crate::inbound::ui::{self, use_prefs};
 use crate::screens::home::Row;
-
-/// The periods each counter shows, innermost ring and first figure first.
-const SHOWN: [Period; 3] = [Period::Day, Period::Month, Period::Year];
 
 /// Every row as a section, in the order given.
 #[component]
@@ -77,46 +72,7 @@ fn CounterSection(
     let id = counter.id;
     let step = i64::from(counter.step.get());
     let confirm_minus = prefs.confirm_minus;
-    let days = counter::stats::days_in_year(shown.year());
-    // `None` once the day is done, so the tag has two states and no zero.
-    let left_today = counter
-        .goal
-        .map(|g| counter::stats::remaining_today(g, summary.today, days))
-        .filter(|left| *left > 0);
-    // How far the year is behind the goal's line, the counter page's pace
-    // row. `None` on the line or ahead of it; a met day leaves it standing.
-    let behind = summary
-        .this_year
-        .pace
-        .as_ref()
-        .filter(|p| p.delta < 0)
-        .map(|p| format::thousands_i64(p.delta.saturating_abs()));
     let big = counter.big_step.map(|b| i64::from(b.get()));
-    let year_target = |g: counter::Goal| {
-        summary
-            .this_year
-            .pace
-            .as_ref()
-            .map_or_else(|| g.yearly(days), |p| p.goal)
-    };
-    let ring_list = counter
-        .goal
-        .map(|g| rings::rings(row.entries(), g, year_target(g), shown, &prefs, &SHOWN));
-    // Each figure reads against its ring's full fill, "4/10"; with no goal,
-    // and so no ring, it is the plain count.
-    let figures = SHOWN.iter().map(|&p| {
-        let count = rings::period_count(row.entries(), p, shown, &prefs);
-        let ring = ring_list
-            .as_ref()
-            .and_then(|l| l.iter().find(|r| r.period == p));
-        let key = match ring {
-            Some(r) if r.is_met() => format!("ring-key ring-{} ring-met", p.key()),
-            Some(_) => format!("ring-key ring-{}", p.key()),
-            None => String::new(),
-        };
-        let total = ring.map(|r| format!("/{}", format::thousands(r.target)));
-        (p, format::thousands(count), total, key)
-    });
     let bump = on_tap;
 
     rsx! {
@@ -127,51 +83,12 @@ fn CounterSection(
                 IconButton { label: "Open", path: icons::ARROW_RIGHT, onclick: move |_| on_open.call(id.0) }
             }
             if let Some(goal) = counter.goal {
-                GoalChips { goal, days, target: summary.this_year.pace.as_ref().map(|p| p.goal),
-                    // Progress until the day's share is logged, green after.
-                    if let Some(left) = left_today {
-                        span { class: "stat-chip stat-chip-progress", Num { text: format::thousands(left) } " to go" }
-                    } else {
-                        span { class: "stat-chip stat-chip-success", "goal met" }
-                    }
-                    if let Some(text) = behind {
-                        span { class: "stat-chip stat-chip-warning", Num { text } " behind" }
-                    }
-                }
+                StandingChips { goal, summary: summary.clone() }
             }
-            if !summary.has_logged() && ring_list.is_none() {
+            if !summary.has_logged() && counter.goal.is_none() {
                 NothingLogged {}
             } else {
-                div { class: "ring-stats",
-                    if let Some(list) = ring_list.as_ref() {
-                        ProgressRings { rings: list.clone(), shape: prefs.ring_shape }
-                    }
-                    if !summary.has_logged() {
-                        NothingLogged {}
-                    } else {
-                    div { class: if ring_list.is_some() { "ring-figures ring-grid" } else { "ring-figures" },
-                        for (period, text, total, key) in figures {
-                            div { class: "ring-figure",
-                                span { class: "small muted",
-                                    if !key.is_empty() {
-                                        RingKey { class: key, shape: prefs.ring_shape }
-                                    }
-                                    "{period.label()}"
-                                }
-                                if let Some(total) = total {
-                                    OverTotal { count: text, total, tone: None }
-                                } else {
-                                    b { Num { text } }
-                                }
-                            }
-                        }
-                        div { class: "ring-figure",
-                            span { class: "small muted", "lifetime" }
-                            b { Num { text: format::thousands(summary.lifetime) } }
-                        }
-                    }
-                    }
-                }
+                RingStats { counter: counter.clone(), entries: row.entries().to_vec(), summary, lifetime: true }
             }
             Steps { name: counter.name.to_string(), step, big, confirm_minus, on_tap: bump }
         }

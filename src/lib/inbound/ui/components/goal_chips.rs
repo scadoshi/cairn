@@ -3,9 +3,13 @@
 //! For a counter made this year the year chip is its own target
 //! ("1,840 this year"), the one its remaining counts down from.
 
+use chrono::Datelike;
 use dioxus::prelude::*;
 
-use crate::domain::counter::Goal;
+use crate::domain::counter::stats::{self, Summary};
+use crate::domain::counter::{Goal, format};
+use crate::inbound::ui;
+use crate::inbound::ui::components::stat_rows::Num;
 
 /// The chips for `goal` over a year of `days`, then `children`. `target`
 /// is this year's target from the counter's pace, when it has one.
@@ -26,6 +30,35 @@ pub fn GoalChips(
                 span { class: "stat-chip stat-chip-info", "{part}" }
             }
             {children}
+        }
+    }
+}
+
+/// The goal's chips with where the counter stands: what is left of today or
+/// goal met, then how far the year is behind, when it is.
+#[component]
+pub fn StandingChips(goal: Goal, summary: Summary) -> Element {
+    let days = stats::days_in_year(ui::shown_day().year());
+    // `None` once the day is done, so the tag has two states and no zero.
+    let left_today =
+        Some(stats::remaining_today(goal, summary.today, days)).filter(|left| *left > 0);
+    let pace = summary.this_year.pace.as_ref();
+    // How far the year is behind the goal's line. `None` on the line or ahead
+    // of it; a met day leaves it standing.
+    let behind = pace
+        .filter(|p| p.delta < 0)
+        .map(|p| format::thousands_i64(p.delta.saturating_abs()));
+    rsx! {
+        GoalChips { goal, days, target: pace.map(|p| p.goal),
+            // Progress until the day's share is logged, green after.
+            if let Some(left) = left_today {
+                span { class: "stat-chip stat-chip-progress", Num { text: format::thousands(left) } " to go" }
+            } else {
+                span { class: "stat-chip stat-chip-success", "goal met" }
+            }
+            if let Some(text) = behind {
+                span { class: "stat-chip stat-chip-warning", Num { text } " behind" }
+            }
         }
     }
 }

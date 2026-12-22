@@ -1,6 +1,8 @@
 //! Series behind the trend charts. Pure functions over entries and events,
 //! with `today` or a year passed in; the UI picks which to draw.
 
+use std::collections::BTreeMap;
+
 use chrono::{Datelike, Duration, NaiveDate, Timelike, Weekday};
 
 use super::{DayCount, Event};
@@ -76,6 +78,33 @@ pub fn window_total(entries: &[DayCount], end: NaiveDate, days: i64) -> u32 {
         .iter()
         .filter(|e| e.day >= start && e.day <= end)
         .fold(0u32, |acc, e| acc.saturating_add(e.count))
+}
+
+/// The biggest week of all time, keyed by its first day; `None` with nothing
+/// logged.
+pub fn best_week(entries: &[DayCount], prefs: &Preferences) -> Option<DayCount> {
+    biggest_by(entries, |day| week_start(day, prefs))
+}
+
+/// The biggest calendar month of all time, keyed by its first day; `None`
+/// with nothing logged.
+pub fn best_month(entries: &[DayCount]) -> Option<DayCount> {
+    biggest_by(entries, |day| day.with_day(1).unwrap_or(day))
+}
+
+/// The biggest total over the stretches `start_of` sorts the days into, the
+/// latest of them on a tie.
+fn biggest_by(entries: &[DayCount], start_of: impl Fn(NaiveDate) -> NaiveDate) -> Option<DayCount> {
+    let mut totals: BTreeMap<NaiveDate, u32> = BTreeMap::new();
+    for e in entries {
+        let total = totals.entry(start_of(e.day)).or_default();
+        *total = total.saturating_add(e.count);
+    }
+    totals
+        .into_iter()
+        .filter(|&(_, count)| count > 0)
+        .max_by_key(|&(_, count)| count)
+        .map(|(day, count)| DayCount { day, count })
 }
 
 /// Average count per active day for each weekday, Monday first, over all
@@ -391,6 +420,20 @@ mod tests {
         );
         assert_eq!(w[0], Some(9));
         assert_eq!(w[1], Some(5));
+    }
+
+    #[test]
+    fn the_best_week_and_month_are_all_time() {
+        let entries = [
+            e(2025, 3, 2, 40),
+            e(2025, 3, 30, 30),
+            e(2026, 9, 14, 20),
+            e(2026, 9, 16, 25),
+        ];
+        let p = Preferences::default();
+        assert_eq!(best_week(&entries, &p), Some(e(2026, 9, 14, 45)));
+        assert_eq!(best_month(&entries), Some(e(2025, 3, 1, 70)));
+        assert_eq!(best_month(&[e(2026, 1, 1, 0)]), None);
     }
 
     #[test]

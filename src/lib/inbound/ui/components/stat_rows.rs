@@ -1,7 +1,5 @@
-//! Label and count rows: a muted label, the figure in the stat color, and an
-//! optional small qualifier after it, on one grid so every figure in a block
-//! lines up. Home's hero, each counter on Home and the counter screen's
-//! sections all draw their numbers this way, biggest first.
+//! A label and its figure with an optional small qualifier, and the pieces
+//! Home and the counter screen draw figures with.
 
 use dioxus::prelude::*;
 
@@ -108,31 +106,6 @@ pub fn NothingLogged() -> Element {
     rsx! { p { class: "muted empty-line", "{NOTHING_LOGGED}" } }
 }
 
-/// The rows, in the order given. A row with no qualifier lets its figure
-/// take the qualifier's column too.
-#[component]
-pub fn StatRows(rows: Vec<Stat>) -> Element {
-    rsx! {
-        div { class: "stats",
-            for row in rows {
-                span { class: "muted", "{row.label}" }
-                if let Some(extra) = row.extra {
-                    b { Num { text: row.value } }
-                    if let Some(tone) = row.tone {
-                        span { class: "small {tone.class()}", "{extra}" }
-                    } else {
-                        span { class: "small muted", "{extra}" }
-                    }
-                } else if let Some(tone) = row.tone {
-                    b { class: tone.class(), Num { text: row.value } }
-                } else {
-                    b { Num { text: row.value } }
-                }
-            }
-        }
-    }
-}
-
 /// The rows as one row of columns: a small muted label over each figure, the
 /// qualifier small after it. Home's top draws its totals this way, the same
 /// figure row each counter uses beside its rings.
@@ -177,36 +150,5 @@ pub fn OverTotal(count: String, total: String, tone: Option<Tone>) -> Element {
             b { class: tone.map(Tone::class), Num { text: count } }
             span { class: "small muted", "{total}" }
         }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn every_row_draws_its_label_figure_and_qualifier_in_order() {
-        fn app() -> Element {
-            rsx! {
-                StatRows {
-                    rows: vec![
-                        Stat::new("lifetime", "6,475".into()),
-                        Stat::new("this year", "5,400".into()).with_extra("15.8/day".into()),
-                    ],
-                }
-            }
-        }
-        let mut dom = VirtualDom::new(app);
-        dom.rebuild_in_place();
-        let html = dioxus_ssr::render(&dom);
-        let order =
-            ["lifetime", "6,475", "this year", "5,400", "15.8/day"].map(|word| html.find(word));
-        assert!(order.iter().all(Option::is_some), "{html}");
-        assert!(order.windows(2).all(|w| w[0] < w[1]), "{html}");
-        assert_eq!(
-            html.matches("small muted").count(),
-            1,
-            "one qualifier: {html}"
-        );
     }
 }

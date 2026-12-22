@@ -1,5 +1,5 @@
-//! One counter's screen: its load, the Trends and Bests picks, the step
-//! buttons and Delete.
+//! One counter's screen: its load, the Trends pick, the step buttons and
+//! Delete.
 //!
 //! The counter, its entries and its events load once per
 //! [`Effect::LoadCounter`]; the sections draw from what the model holds, and a
@@ -30,18 +30,6 @@ pub enum Trend {
     Weekday,
     /// The shape of a day.
     Hourly,
-}
-
-/// Which best the Bests section shows.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum Best {
-    /// The biggest day.
-    #[default]
-    Day,
-    /// The biggest week.
-    Week,
-    /// The biggest month.
-    Month,
 }
 
 /// The toast after a delete.
@@ -79,7 +67,6 @@ pub struct State {
     events: Vec<Event>,
     notice: Option<String>,
     trend: Trend,
-    best: Best,
     /// The tap waiting on the store. Its entries are [`State::entries`],
     /// which stay as they were before the write until the reload answers.
     pending: Option<Pending>,
@@ -110,8 +97,6 @@ pub enum Action {
     AllMet(bool),
     /// A Trends chip.
     PickTrend(Trend),
-    /// A Bests chip.
-    PickBest(Best),
     /// Delete, confirmed.
     Delete,
     /// The store's answer to [`Effect::DeleteCounter`].
@@ -177,10 +162,6 @@ impl State {
             },
             Action::PickTrend(trend) => {
                 self.trend = trend;
-                Vec::new()
-            }
-            Action::PickBest(best) => {
-                self.best = best;
                 Vec::new()
             }
             Action::Delete if self.counter.is_some() => vec![Effect::DeleteCounter],
@@ -323,11 +304,6 @@ impl State {
     pub fn trend(&self) -> Trend {
         self.trend
     }
-
-    /// The Bests pick.
-    pub fn best(&self) -> Best {
-        self.best
-    }
 }
 
 #[cfg(test)]
@@ -447,10 +423,9 @@ mod tests {
     #[test]
     fn the_pickers_hold_their_pick() {
         let mut state = State::default();
-        assert_eq!((state.trend(), state.best()), (Trend::ThisWeek, Best::Day));
+        assert_eq!(state.trend(), Trend::ThisWeek);
         assert!(state.update(Action::PickTrend(Trend::Hourly)).is_empty());
-        assert!(state.update(Action::PickBest(Best::Month)).is_empty());
-        assert_eq!((state.trend(), state.best()), (Trend::Hourly, Best::Month));
+        assert_eq!(state.trend(), Trend::Hourly);
     }
 
     #[test]
@@ -575,7 +550,6 @@ mod tests {
     fn opening_another_counter_starts_fresh() {
         let mut state = loaded(Some(Goal::PerDay(10)), &[(11, 8, 3)]);
         state.update(Action::PickTrend(Trend::Hourly));
-        state.update(Action::PickBest(Best::Week));
         let failed = Loaded {
             counter: Err("gone".to_owned()),
             entries: Ok(Vec::new()),
@@ -589,7 +563,7 @@ mod tests {
         assert!(state.counter().is_none(), "the last counter is not drawn");
         assert_eq!(state.entries().len(), 0, "no entries are drawn");
         assert_eq!(state.notice(), None);
-        assert_eq!((state.trend(), state.best()), (Trend::ThisWeek, Best::Day));
+        assert_eq!(state.trend(), Trend::ThisWeek);
     }
 
     #[test]

@@ -20,10 +20,8 @@ pub(crate) struct SectionHints {
 pub(crate) enum CounterHint {
     Days,
     Year,
-    Goal,
     Trends,
     Bests,
-    Habit,
     ByYear,
 }
 
@@ -63,16 +61,15 @@ pub(crate) fn CounterHintDialog(open: Signal<bool>, which: Option<CounterHint>) 
             rsx! { TextHint { open, title: "Every day", lines: &["The last year, a column per week, each day shaded by how it ranks against your other logged days", "Tap a day for its count. The grid scrolls; it opens on the newest weeks"] } }
         }
         CounterHint::Year => {
-            rsx! { TextHint { open, title: "This year", lines: &["Totals for the calendar year, and where the current pace lands by December"] } }
-        }
-        CounterHint::Goal => {
-            rsx! { TextHint { open, title: "Goal", lines: &["Where you stand against the target"], keys: &[("day goal", "is what the goal asks of every day"), ("today to pace", "is what today asks given how far ahead or behind you are")] } }
+            rsx! { TextHint { open, title: "This year", lines: &["The bar is this year so far, running to the goal when there is one", "The mark is where the goal says you should be today. The dashed part is where this pace lands by December"] } }
         }
         CounterHint::Trends => rsx! {
             HintDialog { open, title: "Trends",
                 HintLine { "The buttons pick what the line counts" }
                 HintBullets {
                     HintBullet { HintKey { "Total" } " and " HintKey { "Per day" } " on Weeks and Months: the period's sum, or its average active day" }
+                    HintBullet { "This week draws last week faint behind it. 60 days draws each day and its 7-day average" }
+                    HintBullet { "Weekday is the average active day, all time. Hour is the average per hour" }
                     HintBullet { "The dashed line is the direction over the whole series" }
                     HintBullet { "The band is one standard deviation either side of the average, so a narrow band is a steady habit" }
                     HintBullet { "Weekday and Hour have no direction, only a shape" }
@@ -80,15 +77,12 @@ pub(crate) fn CounterHintDialog(open: Signal<bool>, which: Option<CounterHint>) 
             }
         },
         CounterHint::Bests => {
-            rsx! { TextHint { open, title: "Bests", lines: &["The biggest day, week and month you have logged, all time"] } }
-        }
-        CounterHint::Habit => {
-            rsx! { TextHint { open, title: "Habit", lines: &["How often you show up rather than how much", "Rest days set in Settings are stepped over, not counted against you"] } }
+            rsx! { TextHint { open, title: "Bests", lines: &["Today, this week, this month and your streak, each against the best you have logged, all time", "Rest days set in Settings are stepped over, not counted against your streak"] } }
         }
         CounterHint::ByYear => rsx! {
             HintDialog { open, title: "By year",
                 HintLine { "Every year since the first tap" }
-                HintLine { HintKey { "Active" } " is days logged out of days elapsed" }
+                HintLine { "Each bar is a year's total, against your biggest year" }
             }
         },
     }

@@ -191,6 +191,9 @@ pub fn LineChart(
     /// A second, smoother line over the same x positions (a rolling average).
     #[props(default)]
     overlay: Vec<Option<f64>>,
+    /// Draw the overlay faint, as a period to compare against.
+    #[props(default)]
+    faint_overlay: bool,
     /// Unit shown after the axis numbers.
     #[props(default)]
     unit: String,
@@ -270,7 +273,7 @@ pub fn LineChart(
                     path { class: "chart-line", d: "{seg}", path_length: "1" }
                 }
                 for seg in overlay_segments.iter() {
-                    path { class: "chart-line chart-overlay", d: "{seg}", path_length: "1" }
+                    path { class: if faint_overlay { "chart-line chart-overlay chart-faint" } else { "chart-line chart-overlay" }, d: "{seg}", path_length: "1" }
                 }
             }
             for (left, top) in line_dots.iter() {

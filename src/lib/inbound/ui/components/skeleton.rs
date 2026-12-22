@@ -12,14 +12,14 @@ use crate::inbound::ui::components::heatmap::WEEKS;
 /// A figure's ghost, as wide as a four-digit one with its comma.
 const FIGURE: u16 = 5;
 
-/// A year section's heading ("2026, day 343").
-const YEAR_TITLE: u16 = 13;
+/// A year's heading ("2026").
+const YEAR_TITLE: u16 = 4;
 
-/// The line under the heatmap ("1,234 logged, 120 of 371 days").
-const HEAT_CAPTION: u16 = 29;
+/// The line under the heatmap ("140 of 174 days this year").
+const HEAT_CAPTION: u16 = 25;
 
-/// The trend chart's note over the line ("Each day of the last 60").
-const CHART_NOTE: u16 = 24;
+/// The line under the year's bar ("12.7/day so far").
+const YEAR_CAPTION: u16 = 15;
 
 /// The width of `text` in characters, for a ghost that stands in for it.
 fn chars(text: &str) -> u16 {
@@ -108,8 +108,8 @@ pub fn CounterSkeleton() -> Element {
 }
 
 /// The counter screen before its counter is read: every section it always
-/// draws, top to bottom. The goal's section shows only for a counter with a
-/// goal, which is not known yet, so it has no ghost.
+/// draws, top to bottom. The goal's chips and rings show only for a counter
+/// with a goal, and the years only from the second, neither known yet.
 #[component]
 pub fn CounterScreenSkeleton() -> Element {
     rsx! {
@@ -117,9 +117,9 @@ pub fn CounterScreenSkeleton() -> Element {
             Skeleton { label: "Loading counter", class: "item",
                 div { class: "odometer",
                     b { GhostText { chars: FIGURE } }
-                    span { class: "small muted", GhostText { chars: chars("lifetime") } }
+                    span { class: "small muted", GhostText { chars: chars("since 07/01/26") } }
                 }
-                SkeletonRows { labels: vec!["this month", "this week", "today"] }
+                SkeletonFigures { labels: vec!["today", "month", "year"] }
                 SkeletonSteps {}
             }
             Skeleton { label: "Loading every day", class: "item",
@@ -129,39 +129,22 @@ pub fn CounterScreenSkeleton() -> Element {
             }
             Skeleton { label: "Loading this year", class: "item",
                 SkeletonHeading { chars: YEAR_TITLE }
-                SkeletonRows { labels: vec!["total", "per day", "projected"] }
+                SkeletonBar { class: "meter" }
+                p { class: "small muted meter-caption", GhostText { chars: YEAR_CAPTION } }
             }
             Skeleton { label: "Loading trends", class: "item",
                 SkeletonHeading { chars: chars("Trends") }
                 SkeletonOpts { labels: vec!["This week", "60 days", "Weeks", "Months", "Weekday", "Hour"] }
-                p { class: "small muted chart-note", GhostText { chars: CHART_NOTE } }
                 SkeletonBar { class: "line-chart" }
             }
             Skeleton { label: "Loading bests", class: "item",
                 SkeletonHeading { chars: chars("Bests") }
-                SkeletonOpts { labels: vec!["Day", "Week", "Month"] }
-                SkeletonRows { labels: vec!["total", "when"] }
-            }
-            Skeleton { label: "Loading habit", class: "item",
-                SkeletonHeading { chars: chars("Habit") }
-                SkeletonRows { labels: vec!["streak", "longest streak", "consistency", "last logged"] }
-            }
-            Skeleton { label: "Loading years", class: "item",
-                SkeletonHeading { chars: chars("By year") }
-                table { class: "year-table",
-                    thead {
-                        tr {
-                            for head in ["Year", "Total", "Per day", "Active"] {
-                                th { key: "{head}", GhostText { chars: chars(head) } }
-                            }
-                        }
-                    }
-                    tbody {
-                        tr {
-                            for width in [4, FIGURE, 3, 7] {
-                                td { GhostText { chars: width } }
-                            }
-                        }
+                div { class: "meter-rows", aria_hidden: "true",
+                    for label in ["Day", "Week", "Month", "Streak"] {
+                        span { key: "{label}", class: "muted", GhostText { chars: chars(label) } }
+                        SkeletonBar { class: "meter" }
+                        span { class: "meter-figure", GhostText { chars: FIGURE } }
+                        span { class: "small muted meter-under" }
                     }
                 }
             }
@@ -246,8 +229,8 @@ mod tests {
         let html = render(|| rsx! { CounterScreenSkeleton {} });
         assert_eq!(
             html.matches(r#"role="status""#).count(),
-            7,
-            "top, every day, year, trends, bests, habit, years: {html}"
+            5,
+            "top, every day, year, trends, bests: {html}"
         );
         assert!(
             html.contains("heat-plot"),
@@ -259,13 +242,13 @@ mod tests {
         );
         assert_eq!(
             html.matches(r#"class="info-button ghost-box""#).count(),
-            6,
+            4,
             "each heading's ? as a shape: {html}"
         );
         assert_eq!(
             html.matches(r#"class="chip ghost-box""#).count(),
-            9,
-            "the six trends and three bests: {html}"
+            6,
+            "the six trends: {html}"
         );
         assert!(
             !html.contains("danger"),

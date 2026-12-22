@@ -42,14 +42,13 @@ fn odd_weekdays(labels: &[&str]) -> Vec<(usize, String)> {
 }
 
 /// The counter's last year in orangui's heatmap, in Cairn's words: a day's
-/// chip says its count and date and its readout tags the same, with one small
-/// muted line under the grid for the year's total and the days logged.
+/// chip says its count and date and its readout tags the same, with `caption`
+/// as one small muted line under the grid.
 #[component]
-pub fn Heatmap(entries: Vec<DayCount>) -> Element {
+pub fn Heatmap(entries: Vec<DayCount>, caption: String) -> Element {
     let prefs = use_prefs()();
     let df = use_date_format()();
     let grid = heat::heat_grid(&entries, ui::shown_day(), prefs.week_start, WEEKS);
-    let days = grid.cells.len();
     let chips: Vec<String> = grid
         .cells
         .iter()
@@ -65,11 +64,6 @@ pub fn Heatmap(entries: Vec<DayCount>) -> Element {
             ]
         })
         .collect();
-    let caption = format!(
-        "{} logged, {} of {days} days",
-        format::thousands(grid.total),
-        grid.active_days
-    );
     let label = format!("The last year by day: {caption}");
     let cells: Vec<HeatCell> = grid
         .cells
