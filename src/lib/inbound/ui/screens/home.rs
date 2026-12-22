@@ -27,8 +27,8 @@ use crate::inbound::ui::components::counter_form::{CreateDrawer, EditDrawer};
 use crate::inbound::ui::components::counter_list::CounterList;
 use crate::inbound::ui::components::quote_card::QuoteCard;
 use crate::inbound::ui::components::reveal::Reveal;
-use crate::inbound::ui::components::skeleton::{CounterSkeleton, SkeletonRows};
-use crate::inbound::ui::components::stat_rows::{Num, Stat, StatRows, Tone};
+use crate::inbound::ui::components::skeleton::{CounterSkeleton, SkeletonFigures};
+use crate::inbound::ui::components::stat_rows::{Num, Stat, StatFigures, Tone};
 use crate::inbound::ui::router::Route;
 use crate::inbound::ui::{self, SharedStore, use_date_format, use_prefs, use_store};
 use crate::screens::home::{Action, Effect, Row, State};
@@ -222,9 +222,9 @@ pub fn Home() -> Element {
                         }
                     }
                     if loading {
-                        SkeletonRows { labels: vec!["logged today", "goals met", "lifetime", "streak"] }
+                        SkeletonFigures { labels: vec!["logged today", "goals met", "lifetime", "streak"] }
                     } else if let Some(across) = totals {
-                        StatRows {
+                        StatFigures {
                             rows: vec![
                                 Stat::new("logged today", format::compact(across.logged_today)),
                                 if across.with_goals == 0 {

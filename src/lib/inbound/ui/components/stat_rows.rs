@@ -114,6 +114,36 @@ pub fn StatRows(rows: Vec<Stat>) -> Element {
     }
 }
 
+/// The rows as one row of columns: a small muted label over each figure, the
+/// qualifier small after it. Home's top draws its totals this way, the same
+/// figure row each counter uses beside its rings.
+#[component]
+pub fn StatFigures(rows: Vec<Stat>) -> Element {
+    rsx! {
+        div { class: "ring-figures dash-figures",
+            for row in rows {
+                div { class: "ring-figure",
+                    span { class: "small muted", "{row.label}" }
+                    span { class: "dash-figure",
+                        if let Some(extra) = row.extra {
+                            b { Num { text: row.value } }
+                            if let Some(tone) = row.tone {
+                                span { class: "small {tone.class()}", "{extra}" }
+                            } else {
+                                span { class: "small muted", "{extra}" }
+                            }
+                        } else if let Some(tone) = row.tone {
+                            b { class: tone.class(), Num { text: row.value } }
+                        } else {
+                            b { Num { text: row.value } }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

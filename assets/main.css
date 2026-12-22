@@ -414,8 +414,18 @@ h2 {
     margin-top: var(--space-2);
 }
 
-.hero + .stats {
+.hero + .stats,
+.hero + .dash-figures {
     margin-top: var(--space-5);
+}
+
+/* Home's totals: the counters' figure row, the qualifier ("of 3", "days")
+   small after the figure on its baseline. */
+.dash-figure {
+    display: inline-flex;
+    align-items: baseline;
+    gap: var(--space-1);
+    white-space: nowrap;
 }
 
 /* Read-only chips: the kit's tone on its 12% tint, the sm height. */

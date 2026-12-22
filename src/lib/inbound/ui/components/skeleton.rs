@@ -40,6 +40,21 @@ pub fn SkeletonRows(labels: Vec<&'static str>) -> Element {
     }
 }
 
+/// Home's top figures as ghosts: each column's label over its figure.
+#[component]
+pub fn SkeletonFigures(labels: Vec<&'static str>) -> Element {
+    rsx! {
+        div { class: "ring-figures dash-figures", aria_hidden: "true",
+            for label in labels {
+                div { class: "ring-figure",
+                    span { class: "small muted", GhostText { chars: chars(label) } }
+                    b { GhostText { chars: FIGURE } }
+                }
+            }
+        }
+    }
+}
+
 /// The step row with its four kit buttons as empty boxes.
 #[component]
 fn SkeletonSteps() -> Element {
