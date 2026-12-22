@@ -4,6 +4,10 @@ Unreleased entries collect at the top. At cut time they move under a version hea
 
 Every entry added here also goes into portfolio's `src/changelog.rs` in the same sitting, in `UPCOMING` under the next version, reworded to zwipe's rules (one phrase, no period). At cut time the version moves there from `UPCOMING` to the top of `RELEASES`, with the date of its heading here written as `Some(Date::new(year, month, day))`. That file is what scottyfermo.com/projects/cairn/changelog shows, and the app has no other public changelog.
 
+## Unreleased
+
+- Goals, dates and pace have their own colors in every theme, and the Every day grid uses the theme's accent.
+
 ## 1.5.1, 2026-12-02
 
 - Sheets are one color from the title bar down, split only by the line under the title.
