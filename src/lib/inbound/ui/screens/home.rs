@@ -227,7 +227,7 @@ pub fn Home() -> Element {
                     } else if let Some(across) = totals {
                         StatFigures {
                             rows: vec![
-                                Stat::new("logged today", format::compact(across.logged_today)),
+                                Stat::new("logged today", format::brief(across.logged_today)),
                                 if across.with_goals == 0 {
                                     Stat::new("goals met", "0".into()).with_extra("no goals set".into())
                                 } else {
@@ -237,8 +237,8 @@ pub fn Home() -> Element {
                                         if across.goals_met >= across.with_goals { met.with_tone(Tone::Success) } else { met }
                                     }
                                 },
-                                Stat::new("lifetime", format::compact(across.lifetime)),
-                                Stat::new("streak", format::compact(across.streak)).with_extra(days_word(across.streak).into()),
+                                Stat::new("lifetime", format::brief(across.lifetime)),
+                                Stat::new("streak", format::brief(across.streak)).with_extra(days_word(across.streak).into()),
                             ],
                         }
                     } else if has_counters {

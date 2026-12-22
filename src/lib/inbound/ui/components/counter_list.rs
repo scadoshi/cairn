@@ -116,8 +116,8 @@ fn CounterSection(
             Some(_) => format!("ring-key ring-{}", p.key()),
             None => String::new(),
         };
-        let total = ring.map(|r| format!("/{}", format::compact(r.target)));
-        (p, format::compact(count), total, key)
+        let total = ring.map(|r| format!("/{}", format::brief(r.target)));
+        (p, format::brief(count), total, key)
     });
     let bump = on_tap;
 
@@ -171,7 +171,7 @@ fn CounterSection(
                         }
                         div { class: "ring-figure",
                             span { class: "small muted", "lifetime" }
-                            b { Num { text: format::compact(summary.lifetime) } }
+                            b { Num { text: format::brief(summary.lifetime) } }
                         }
                     }
                     }

@@ -1,5 +1,5 @@
 //! Number formatting for display: thousands separators, so 5475 reads as
-//! 5,475 wherever a count appears.
+//! 5,475 wherever a count appears, and the short forms for tight rows.
 
 /// Groups digits in threes with commas.
 pub fn thousands(n: u32) -> String {
@@ -47,6 +47,29 @@ pub fn compact(n: u32) -> String {
         text
     };
     format!("{text}{suffix}")
+}
+
+/// Home's short form: below a thousand the plain count, then "1k", "1.4k",
+/// "1.12k", "999.99k", "1M", "1.2B". At most two decimals with trailing zeros
+/// dropped, and truncated rather than rounded, so 7,299 of 7,300 reads 7.29k
+/// and never looks done.
+pub fn brief(n: u32) -> String {
+    let tiers: [(u32, &str); 3] = [(1_000_000_000, "B"), (1_000_000, "M"), (1_000, "k")];
+    let Some((div, suffix)) = tiers.into_iter().find(|(div, _)| n >= *div) else {
+        return n.to_string();
+    };
+    let whole = n.checked_div(div).unwrap_or_default();
+    let hundredths = n
+        .checked_rem(div)
+        .and_then(|rest| rest.checked_div(div.checked_div(100)?))
+        .unwrap_or_default();
+    if hundredths == 0 {
+        format!("{whole}{suffix}")
+    } else if hundredths.is_multiple_of(10) {
+        format!("{whole}.{}{suffix}", hundredths / 10)
+    } else {
+        format!("{whole}.{hundredths:02}{suffix}")
+    }
 }
 
 /// [`compact`] for a signed value, keeping the sign.
@@ -117,6 +140,21 @@ mod tests {
         assert_eq!(compact(1_000_000), "1M");
         assert_eq!(compact(1_500_000_000), "1.5B");
         assert_eq!(compact_i64(-45_000), "-45k");
+    }
+
+    #[test]
+    fn brief_truncates_to_two_decimals_from_a_thousand() {
+        assert_eq!(brief(0), "0");
+        assert_eq!(brief(999), "999");
+        assert_eq!(brief(1000), "1k");
+        assert_eq!(brief(1125), "1.12k");
+        assert_eq!(brief(1400), "1.4k");
+        assert_eq!(brief(1405), "1.4k");
+        assert_eq!(brief(7299), "7.29k");
+        assert_eq!(brief(999_999), "999.99k");
+        assert_eq!(brief(1_000_000), "1M");
+        assert_eq!(brief(1_234_567), "1.23M");
+        assert_eq!(brief(u32::MAX), "4.29B");
     }
 
     #[test]
