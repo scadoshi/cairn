@@ -1330,9 +1330,13 @@ h2 {
 /* A bar over its faint track, the fill colored by --ring as the rings are. */
 .meter {
     --ring: var(--color-progress);
+    /* The chips' corner scaled to the bar's height, so the ends stay soft
+       squares; the fill and ghost take it too. */
+    --sq: calc(4px * var(--corner-scale, 1));
     position: relative;
     height: 10px;
     border-radius: var(--sq);
+    corner-shape: squircle;
     background: color-mix(in srgb, var(--text-muted) 18%, transparent);
 }
 
@@ -1344,6 +1348,7 @@ h2 {
     position: absolute;
     inset: 0 auto 0 0;
     border-radius: var(--sq);
+    corner-shape: squircle;
     transition: width 400ms ease-out;
 }
 

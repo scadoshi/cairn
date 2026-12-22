@@ -2,7 +2,8 @@
 //! takes the kit's sm height and its 10px corner (14/36 of the height), and every corner is
 //! multiplied by the kit's `--corner-scale`, so it cuts as deep where squircles fall back to round. The icon tile and the
 //! confetti, sparks and popper bits keep their own shapes, as does the Pulse ring, whose squircle is
-//! concentric with the phone's screen.
+//! concentric with the phone's screen. A meter is a bar, not a control, so its 10px height takes a
+//! 4px corner off the scale.
 
 mod common;
 
@@ -56,6 +57,10 @@ fn every_corner_follows_the_kit_scale_and_its_corner_scale() {
             panic!("{}: --sq {sq} does not take --corner-scale", r.selector);
         };
         assert!(px <= 14, "{}: --sq {px}px is over 14px", r.selector);
+        // The one bar with a corner of its own.
+        if r.selector == ".meter" && px == 4 {
+            continue;
+        }
         if let Some(height) = value(&r.body, "height") {
             let corner = SCALE
                 .iter()
