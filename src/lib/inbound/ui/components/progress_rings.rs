@@ -36,12 +36,19 @@ const INNERMOST: i32 = 5;
 /// segments much shorter than these, and draws every ring full.
 const RING_STEPS: u32 = 184;
 
+/// Points on the legend mark's path, which is never dashed, so it takes twice
+/// a ring's and stays smooth.
+const MARK_STEPS: u32 = 368;
+
+/// Degree of the legend mark's superellipse, the kit's squircle corner.
+const MARK_DEGREE: i32 = 4;
+
 /// A closed path about (`c`, `c`), from twelve o'clock clockwise: the
 /// superellipse of half-width `r` and the given degree, moved out along its
 /// normals by `grow`. Paths that differ only in `grow` are parallel, the same
 /// distance apart all the way round.
 fn squircle(c: f64, r: f64, degree: i32, grow: f64) -> String {
-    squircle_in(368, c, r, degree, grow)
+    squircle_in(MARK_STEPS, c, r, degree, grow)
 }
 
 /// [`squircle`] drawn through `steps` points.
@@ -76,7 +83,7 @@ pub fn RingKey(class: String, shape: RingShape) -> Element {
             if shape == RingShape::Circle {
                 circle { cx: "1", cy: "1", r: "1" }
             } else {
-                path { d: squircle(1.0, 1.0, 4, 0.0) }
+                path { d: squircle(1.0, 1.0, MARK_DEGREE, 0.0) }
             }
         }
     }
