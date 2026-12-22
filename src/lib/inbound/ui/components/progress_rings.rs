@@ -22,9 +22,25 @@ fn stroke_and_gap(n: usize) -> (f64, f64) {
     if n >= 4 { (8.5, 2.5) } else { (10.5, 3.0) }
 }
 
-/// How much of a 100-long ring stays undrawn.
-fn offset(ring: &Ring) -> f64 {
-    100.0 - ring.fraction() * 100.0
+/// The shortest dash, on a 100-long ring: a sliver count still draws its two
+/// round caps.
+const SLIVER: f64 = 0.5;
+
+/// The dash, on a 100-long ring, that fills `fraction` of a ring `length` long.
+///
+/// The round caps add a stroke's width to the dash, so the dash is that much
+/// short of the share. A ring short of its target also stays `gap` open, and a
+/// full one is dashed all the way round.
+fn dash(fraction: f64, stroke: f64, gap: f64, length: f64) -> f64 {
+    if fraction >= 1.0 {
+        return 100.0;
+    }
+    if fraction <= 0.0 {
+        return 0.0;
+    }
+    let percent = 100.0 / length;
+    let drawn = (fraction * 100.0).min(100.0 - gap * percent);
+    (drawn - stroke * percent).max(SLIVER)
 }
 
 /// Degree of the superellipse the innermost squircle ring is drawn on. The
@@ -54,24 +70,45 @@ fn squircle(c: f64, r: f64, degree: i32, grow: f64) -> String {
 /// [`squircle`] drawn through `steps` points.
 fn squircle_in(steps: u32, c: f64, r: f64, degree: i32, grow: f64) -> String {
     let mut d = String::new();
-    for i in 0..steps {
+    for (i, (x, y)) in squircle_points(steps, c, r, degree, grow).enumerate() {
+        let command = if i == 0 { 'M' } else { 'L' };
+        // Writing into a `String` cannot fail.
+        let _ = write!(d, "{command}{x:.2} {y:.2}");
+    }
+    d.push('Z');
+    d
+}
+
+/// The `steps` points of a [`squircle`], in order.
+fn squircle_points(
+    steps: u32,
+    c: f64,
+    r: f64,
+    degree: i32,
+    grow: f64,
+) -> impl Iterator<Item = (f64, f64)> {
+    (0..steps).map(move |i| {
         let (sin, cos) = (TAU * f64::from(i) / f64::from(steps)).sin_cos();
         let reach =
             r / (sin.abs().powi(degree) + cos.abs().powi(degree)).powf(f64::from(degree).recip());
         let across = sin.abs().powi(degree.saturating_sub(1)).copysign(sin);
         let up = cos.abs().powi(degree.saturating_sub(1)).copysign(cos);
         let length = across.hypot(up);
-        let command = if i == 0 { 'M' } else { 'L' };
-        // Writing into a `String` cannot fail.
-        let _ = write!(
-            d,
-            "{command}{:.2} {:.2}",
+        (
             c + reach * sin + grow * across / length,
-            c - reach * cos - grow * up / length
-        );
-    }
-    d.push('Z');
-    d
+            c - reach * cos - grow * up / length,
+        )
+    })
+}
+
+/// How far it is round the closed line through `points`.
+fn perimeter(points: impl Iterator<Item = (f64, f64)>) -> f64 {
+    let points: Vec<(f64, f64)> = points.collect();
+    points
+        .iter()
+        .zip(points.iter().cycle().skip(1))
+        .map(|(a, b)| (b.0 - a.0).hypot(b.1 - a.1))
+        .sum()
 }
 
 /// The legend mark before a ring's figure: a small solid squircle or dot, as
@@ -118,14 +155,25 @@ pub fn ProgressRings(rings: Vec<Ring>, shape: RingShape) -> Element {
             ""
         };
         let class = format!("ring-fill ring-{key}{state}");
-        (half - stroke / 2.0 - step * (stroke + gap), *r, class)
+        let radius = half - stroke / 2.0 - step * (stroke + gap);
+        let grow = radius - innermost;
+        let length = if shape == RingShape::Circle {
+            TAU * radius
+        } else {
+            perimeter(squircle_points(
+                RING_STEPS, half, innermost, INNERMOST, grow,
+            ))
+        };
+        // How much of the 100-long dash is shifted out of sight.
+        let offset = 100.0 - dash(r.fraction(), stroke, gap, length);
+        (radius, offset, *r, class)
     });
     rsx! {
         svg {
             class: "rings rings-{rings.len()}",
             view_box: "0 0 {BOX} {BOX}",
             "aria-hidden": "true",
-            for (radius, ring, fill) in drawn {
+            for (radius, offset, ring, fill) in drawn {
                 if shape == RingShape::Circle {
                     circle {
                         class: "ring-track ring-{ring.period.key()}",
@@ -142,7 +190,7 @@ pub fn ProgressRings(rings: Vec<Ring>, shape: RingShape) -> Element {
                         stroke_width: "{stroke}",
                         "pathLength": "100",
                         transform: "rotate(-90 {half} {half})",
-                        style: "stroke-dashoffset: {offset(&ring):.2}",
+                        style: "stroke-dashoffset: {offset:.2}",
                     }
                 } else {
                     path {
@@ -155,7 +203,7 @@ pub fn ProgressRings(rings: Vec<Ring>, shape: RingShape) -> Element {
                         d: squircle_in(RING_STEPS, half, innermost, INNERMOST, radius - innermost),
                         stroke_width: "{stroke}",
                         "pathLength": "100",
-                        style: "stroke-dashoffset: {offset(&ring):.2}",
+                        style: "stroke-dashoffset: {offset:.2}",
                     }
                 }
             }
@@ -186,6 +234,22 @@ mod tests {
                 (p.0 - a.0 - t * dx).hypot(p.1 - a.1 - t * dy)
             })
             .fold(f64::MAX, f64::min)
+    }
+
+    #[test]
+    fn a_fill_and_its_caps_match_the_share_and_only_a_met_ring_closes() {
+        // A ring 120 long with a 12 stroke: the caps take 10 of its 100.
+        let drawn = |fraction| dash(fraction, 12.0, 3.0, 120.0) + 10.0;
+        for share in [0.25, 0.5, 0.92, 0.95] {
+            assert!((drawn(share) - share * 100.0).abs() < 1e-9, "{share}");
+        }
+        // Near full it stops 3 short of closing: 2.5 of the 100.
+        for share in [0.99, 0.999, 0.999_99] {
+            assert!((drawn(share) - 97.5).abs() < 1e-9, "{share}");
+        }
+        assert!((dash(0.01, 12.0, 3.0, 120.0) - SLIVER).abs() < 1e-9);
+        assert!(dash(0.0, 12.0, 3.0, 120.0).abs() < 1e-9);
+        assert!((dash(1.0, 12.0, 3.0, 120.0) - 100.0).abs() < 1e-9);
     }
 
     #[test]
