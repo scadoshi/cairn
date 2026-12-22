@@ -6,9 +6,9 @@ pub mod rebuild;
 pub mod router;
 pub mod screens;
 
-use std::collections::{HashMap, VecDeque};
+use std::collections::VecDeque;
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use chrono::{Local, NaiveDate, NaiveDateTime};
 use dioxus::prelude::*;
@@ -23,7 +23,7 @@ use crate::domain::counter::{self, Counter, CounterId, DayCount, Goal, Store};
 use crate::domain::date_format::DateFormat;
 use crate::domain::preferences::{CounterOrder, Preferences};
 use crate::screens::home;
-use crate::screens::tally::Tally;
+use crate::screens::tally::{Runs, Tally};
 use crate::screens::toast::{Toast, ToastKind};
 
 /// The crate version, which is the release version on the stores.
@@ -144,10 +144,23 @@ pub fn raise(toasts: Toasts, toast: &Toast) {
     }
 }
 
-/// Each counter's running change while its live toast is up, by toast key. Provided by
-/// [`App`].
+/// Each counter's running change while its live toast is up or would still be, by toast key.
+/// Provided by [`App`].
 #[derive(Clone, Copy)]
-pub struct TallyRun(Signal<HashMap<String, Tally>>);
+pub struct TallyRun(Signal<Runs>);
+
+impl TallyRun {
+    /// No runs yet. Made inside a component, as its signal needs the runtime.
+    pub fn new() -> Self {
+        Self(Signal::new(Runs::default()))
+    }
+}
+
+impl Default for TallyRun {
+    fn default() -> Self {
+        Self::new()
+    }
+}
 
 impl std::fmt::Debug for TallyRun {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -155,8 +168,39 @@ impl std::fmt::Debug for TallyRun {
     }
 }
 
+/// The key every celebration's toast shows under. One slot for all of them: a newer celebration
+/// takes the place of the one showing, so celebrations give way and never fill the stack and push
+/// a counter's count toast out of it.
+const CELEBRATION_KEY: &str = "celebration";
+
+/// The library's type for a toast of `kind`.
+fn toast_type(kind: ToastKind) -> ToastType {
+    match kind {
+        ToastKind::Info => ToastType::Info,
+        ToastKind::Success => ToastType::Success,
+        ToastKind::Error => ToastType::Error,
+    }
+}
+
+/// Shows a celebration's toast in the celebrations' one slot, replacing any celebration showing.
+pub fn celebrate(toasts: Toasts, toast: &Toast) {
+    let Some(live) = try_consume_context::<LiveToasts>() else {
+        raise(toasts, toast);
+        return;
+    };
+    live.show(
+        toasts,
+        CELEBRATION_KEY,
+        toast.text().to_owned(),
+        toast_type(toast.kind()),
+        ToastOptions::default().duration(toast.duration()),
+    );
+}
+
 /// Notes a tap at once, in its counter's live toast: a tap while that toast is up adds to the
-/// change it shows, its number crossfading, and keeps it up for another full stay.
+/// change it shows, its number crossfading, and keeps it up for another full stay. The run lasts
+/// that stay even when the toast leaves early, pushed out of a full stack, so the next tap brings
+/// it back with the whole change.
 pub fn note(toasts: Toasts, tally: Tally) {
     let (Some(TallyRun(mut run)), Some(live)) = (
         try_consume_context::<TallyRun>(),
@@ -166,23 +210,16 @@ pub fn note(toasts: Toasts, tally: Tally) {
         return;
     };
     let key = tally.key();
-    let shown = {
-        let mut runs = run.write();
-        let shown = Tally::after(runs.remove(&key), live.is_showing(&key), tally);
-        runs.insert(key.clone(), shown.clone());
-        shown
-    };
+    let stay = tally.toast().duration();
+    let shown = run
+        .write()
+        .tap(tally, live.is_showing(&key), Instant::now(), stay);
     let toast = shown.toast();
-    let toast_type = match toast.kind() {
-        ToastKind::Info => ToastType::Info,
-        ToastKind::Success => ToastType::Success,
-        ToastKind::Error => ToastType::Error,
-    };
     live.show(
         toasts,
         &key,
         toast.text().to_owned(),
-        toast_type,
+        toast_type(toast.kind()),
         ToastOptions::default().duration(toast.duration()),
     );
 }
@@ -282,7 +319,7 @@ pub fn App() -> Element {
     use_context_provider(|| StoreVersion(Signal::new(0)));
     // Above the router, so a run of taps still adds up after the screen it
     // came from has gone.
-    use_context_provider(|| TallyRun(Signal::new(HashMap::new())));
+    use_context_provider(TallyRun::new);
     // Made once, above the router, so the menu and Settings share it.
     let theme_drawer_open = components::theme_drawer::use_theme_drawer_open();
     // The menu's ! and i hints, which open as the menu closes.

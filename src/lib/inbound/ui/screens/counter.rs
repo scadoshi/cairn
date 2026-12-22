@@ -94,7 +94,7 @@ impl Driver {
                 if let Some(toast) =
                     celebration::play(self.host, Outcome::Celebrate { how, saying })
                 {
-                    ui::raise(self.toasts, &toast);
+                    ui::celebrate(self.toasts, &toast);
                 }
                 None
             }

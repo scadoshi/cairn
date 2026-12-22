@@ -4,6 +4,12 @@
 //! A tap shows its note at once, in its counter's own live toast; a tap while
 //! that toast is up adds to the change it shows and keeps it up, so a burst of
 //! taps reads as one toast counting up rather than a stack of them.
+//!
+//! The run outlives its toast: it keeps adding up for as long as the toast would have stayed, so a
+//! toast pushed out of a full stack comes back on the next tap with the whole change still on it.
+
+use std::collections::HashMap;
+use std::time::{Duration, Instant};
 
 use crate::domain::counter::format;
 use crate::screens::toast::Toast;
@@ -67,6 +73,39 @@ impl Tally {
     /// The note as the routine toast it is raised as.
     pub fn toast(&self) -> Toast {
         Toast::info(self.text())
+    }
+}
+
+/// Each counter's running change, by its toast's key, with the moment its toast would leave.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Runs(HashMap<String, Run>);
+
+/// One counter's running change and when its toast's stay, restarted by each tap, runs out.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Run {
+    tally: Tally,
+    until: Instant,
+}
+
+impl Runs {
+    /// The change to show after `tap` at `now`: added to its counter's run while that counter's
+    /// toast is `showing`, or would still be up had nothing pushed it out, which is `life` after
+    /// the run's last tap; `tap` alone once that has passed.
+    pub fn tap(&mut self, tap: Tally, showing: bool, now: Instant, life: Duration) -> Tally {
+        let key = tap.key();
+        let running = self.0.remove(&key);
+        let up = showing || running.as_ref().is_some_and(|run| now < run.until);
+        let shown = Tally::after(running.map(|run| run.tally), up, tap);
+        self.0.retain(|_, run| now < run.until);
+        let until = now.checked_add(life).unwrap_or(now);
+        self.0.insert(
+            key,
+            Run {
+                tally: shown.clone(),
+                until,
+            },
+        );
+        shown
     }
 }
 
