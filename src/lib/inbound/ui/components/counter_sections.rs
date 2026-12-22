@@ -30,6 +30,12 @@ fn week_delta(this_week: u32, last_week: u32) -> String {
     }
 }
 
+/// The week's row: the exact count, and how it stands against last week.
+fn week_row(this_week: u32, last_week: u32) -> Stat {
+    Stat::new("this week", format::thousands(this_week))
+        .with_extra(week_delta(this_week, last_week))
+}
+
 /// The top of the screen: the lifetime figure, this month, this week against
 /// the last and today, then the step buttons, which call `on_tap` with their
 /// delta. Until anything is logged, the figure's 0 and the buttons alone.
@@ -76,13 +82,12 @@ pub fn TopSection(
             if summary.has_logged() {
             StatRows {
                 rows: vec![
-                    Stat::new("this month", format::compact(summary.this_month)),
+                    Stat::new("this month", format::thousands(summary.this_month)),
                     {
-                        let week = Stat::new("this week", format::compact(week_total))
-                            .with_extra(week_delta(week_total, last_week_total));
+                        let week = week_row(week_total, last_week_total);
                         if week_total > last_week_total { week.with_tone(Tone::Success) } else { week }
                     },
-                    Stat::new("today", format::compact(summary.today)),
+                    Stat::new("today", format::thousands(summary.today)),
                 ],
             }
             }
@@ -131,9 +136,9 @@ pub fn YearSection(summary: Summary) -> Element {
             } else {
             StatRows {
                 rows: vec![
-                    Stat::new("total", format::compact(y.total)),
+                    Stat::new("total", format::thousands(y.total)),
                     Stat::new("per day", stat_rows::rate(y.per_day)),
-                    Stat::new("projected", format::compact(summary.projected_year_end))
+                    Stat::new("projected", format::thousands(summary.projected_year_end))
                         .with_extra("by year end at this pace".into()),
                 ],
             }
@@ -146,8 +151,8 @@ pub fn YearSection(summary: Summary) -> Element {
 /// far past it the year is.
 fn remaining_row(pace: &Pace) -> (&'static str, String) {
     match pace.past() {
-        0 => ("remaining", format::compact(pace.left())),
-        past => ("past goal", format!("+{}", format::compact(past))),
+        0 => ("remaining", format::thousands(pace.left())),
+        past => ("past goal", format!("+{}", format::thousands(past))),
     }
 }
 
@@ -159,7 +164,7 @@ fn pace_row(pace: &Pace) -> Stat {
         std::cmp::Ordering::Less => ("behind", Tone::Warning),
         std::cmp::Ordering::Equal => ("on pace", Tone::Success),
     };
-    Stat::new("pace", format::compact_i64(pace.delta.saturating_abs()))
+    Stat::new("pace", format::thousands_i64(pace.delta.saturating_abs()))
         .with_extra(extra.into())
         .with_tone(tone)
 }
@@ -200,11 +205,11 @@ pub fn GoalSection(summary: Summary, goal: Goal) -> Element {
             StatRows {
                 rows: vec![
                     Stat::new(remaining_label, remaining_value),
-                    Stat::new("day goal", format::compact(goal.daily_target(year_len)))
+                    Stat::new("day goal", format::thousands(goal.daily_target(year_len)))
                         .with_extra("every day".into()),
                     Stat::new(
                         "today to pace",
-                        format::compact(counter::stats::pace_remaining_today(&p, summary.today)),
+                        format::thousands(counter::stats::pace_remaining_today(&p, summary.today)),
                     )
                     .with_extra("given where you are".into()),
                     needed,
@@ -224,9 +229,9 @@ pub fn HabitSection(summary: Summary) -> Element {
         n => format!("{n} days ago"),
     });
     let mut rows = vec![
-        Stat::new("streak", format::compact(summary.streak))
+        Stat::new("streak", format::thousands(summary.streak))
             .with_extra(stat_rows::days_word(summary.streak).into()),
-        Stat::new("longest streak", format::compact(summary.longest_streak))
+        Stat::new("longest streak", format::thousands(summary.longest_streak))
             .with_extra(stat_rows::days_word(summary.longest_streak).into()),
         Stat::new(
             "consistency",
@@ -286,6 +291,12 @@ mod tests {
     use chrono::NaiveDate;
 
     use super::*;
+
+    #[test]
+    fn a_count_one_short_of_100_000_reads_exactly() {
+        assert_eq!(week_row(99_999, 0).value, "99,999");
+        assert_eq!(remaining_row(&pace_at(100_999)).1, "+99,999");
+    }
 
     #[test]
     fn the_week_reads_up_down_or_level_against_the_last() {

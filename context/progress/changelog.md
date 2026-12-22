@@ -29,6 +29,7 @@ Every entry added here also goes into portfolio's `src/changelog.rs` in the same
 - Today, this month and this year read as a count over the ring's target.
 - Home's top totals shorten big numbers from 1,000 up, so 1,125 reads 1.12k.
 - A goal counter on Home sets its figures in two rows of two beside the rings, with full numbers.
+- A counter's screen shows exact counts, so 99,999 of 100,000 no longer reads 100k.
 
 ## 1.5.1, 2026-12-02
 
