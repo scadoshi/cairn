@@ -37,7 +37,7 @@ const INNERMOST: i32 = 5;
 /// normals by `grow`. Paths that differ only in `grow` are parallel, the same
 /// distance apart all the way round.
 fn squircle(c: f64, r: f64, degree: i32, grow: f64) -> String {
-    const STEPS: u32 = 184;
+    const STEPS: u32 = 368;
     let mut d = String::new();
     for i in 0..STEPS {
         let (sin, cos) = (TAU * f64::from(i) / f64::from(STEPS)).sin_cos();
@@ -190,8 +190,8 @@ mod tests {
         let rings =
             [0.0, step, 2.0 * step].map(|grow| points(&squircle(50.0, innermost, INNERMOST, grow)));
         for (inner, outer) in rings.iter().zip(rings.iter().skip(1)) {
-            // Twelve o'clock, then 45 degrees: the first point and the 23rd of 184.
-            for at in [0, 23] {
+            // Twelve o'clock, then 45 degrees: the first point and the 46th of 368.
+            for at in [0, 46] {
                 let between = distance(*outer.get(at).unwrap(), inner) - stroke;
                 assert!((between - gap).abs() < 0.05, "point {at}: gap {between}");
             }
