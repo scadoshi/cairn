@@ -83,16 +83,14 @@ fn CounterSection(
         .goal
         .map(|g| counter::stats::remaining_today(g, summary.today, days))
         .filter(|left| *left > 0);
-    // The same question asked of the year rather than of an average day:
-    // what today needs given how far ahead or behind the total is. Only
-    // shown when it disagrees with the flat one, which is the only time it
-    // says anything the tag beside it does not.
-    let pace_today = summary
+    // How far the year is behind the goal's line, the counter page's pace
+    // row. `None` on the line or ahead of it; a met day leaves it standing.
+    let behind = summary
         .this_year
         .pace
         .as_ref()
-        .map(|p| counter::stats::pace_remaining_today(p, summary.today))
-        .filter(|left| *left > 0 && Some(*left) != left_today);
+        .filter(|p| p.delta < 0)
+        .map(|p| format::thousands_i64(p.delta.saturating_abs()));
     let big = counter.big_step.map(|b| i64::from(b.get()));
     let year_target = |g: counter::Goal| {
         summary
@@ -136,8 +134,8 @@ fn CounterSection(
                     } else {
                         span { class: "stat-chip stat-chip-success", "goal met" }
                     }
-                    if let Some(left) = pace_today {
-                        span { class: "stat-chip stat-chip-warning", Num { text: format::thousands(left) } " to pace" }
+                    if let Some(text) = behind {
+                        span { class: "stat-chip stat-chip-warning", Num { text } " behind" }
                     }
                 }
             }
