@@ -1569,6 +1569,18 @@ html[data-wiping] .menu-drawer-body > .menu-rows {
     max-width: none;
 }
 
+/* A figure can't break inside its digits. Columns too wide for the room
+   beside the rings, nine-digit counts on a small phone, move the grid under
+   them, where it has the section's width. */
+.ring-stats:has(> .ring-grid) {
+    flex-wrap: wrap;
+}
+
+.ring-figures.ring-grid {
+    flex-basis: 0;
+    min-width: min-content;
+}
+
 /* A small phone keeps the four columns on one line for counts into the
    thousands. */
 @media (max-width: 400px) {
