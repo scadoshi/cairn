@@ -325,12 +325,6 @@ h2 {
     padding: var(--space-5);
 }
 
-/* The content fills the drawer, so a row can sit at its foot. */
-.bottom-sheet > .sheet-content > .flex-col {
-    flex: 1;
-    min-height: 0;
-}
-
 /* The check rides the keyboard up, as the page's dock does. */
 .bottom-sheet .sheet-dock {
     position: absolute;
@@ -1575,14 +1569,14 @@ h2 {
     text-align: left;
 }
 
-/* Nine steps don't fit one row 8px apart, so they take five columns; the
-   seven goal animations take four. */
+/* Nine steps don't fit one row 8px apart, so they take five columns. The
+   goal animations take up to four, fewer where "Level up" would wrap. */
 .opts.five {
     grid-template-columns: repeat(5, minmax(0, 1fr));
 }
 
 .opts.four {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(4.5rem, 1fr));
 }
 
 /* ==================
