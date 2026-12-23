@@ -1165,6 +1165,14 @@ h2 {
     min-height: var(--control-md);
 }
 
+/* Play's 44px tap area sits 5px to the right, so toward the ? before it the
+   area ends mid-gap and each takes its own half. */
+@media (pointer: coarse) {
+    .btn-test .btn-action.btn-icon::after {
+        left: calc(50% + 5px);
+    }
+}
+
 /* The line's gap already sets the ? 8px after its label. */
 .line > .info-button {
     margin-left: 0;
