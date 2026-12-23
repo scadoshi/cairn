@@ -1,6 +1,6 @@
 //! Settings' sample of the picked ring shape: three part-filled rings that
-//! morph from one shape to the next when the pick changes, so the shapes can
-//! be compared. Under reduced motion they jump.
+//! morph from one shape to the next, ends and all, when the pick changes, so
+//! the shapes can be compared. Under reduced motion they jump.
 
 use std::time::{Duration, Instant};
 
@@ -9,7 +9,7 @@ use dioxus::prelude::*;
 
 use crate::domain::counter::rings::{Period, Ring};
 use crate::domain::preferences::RingShape;
-use crate::inbound::ui::components::progress_rings::{PathRing, layout, outline};
+use crate::inbound::ui::components::progress_rings::{Ends, PathRing, layout, outline};
 
 /// The sample, innermost first: enough of each ring filled to show how the
 /// shape carries a share.
@@ -74,7 +74,7 @@ fn ease(t: f64) -> f64 {
 /// The sample rings in `shape`, morphing to it from whatever they showed.
 #[component]
 pub(crate) fn RingPreview(shape: RingShape) -> Element {
-    let mut shown = use_signal(|| outlines(shape));
+    let mut shown = use_signal(|| (outlines(shape), Ends::of(shape)));
     let mut running = use_signal(|| None::<Task>);
     use_effect(use_reactive!(|shape| {
         // A pick made mid-morph starts from where the last one had got to.
@@ -82,7 +82,7 @@ pub(crate) fn RingPreview(shape: RingShape) -> Element {
             task.cancel();
         }
         let from = shown.peek().clone();
-        let to = outlines(shape);
+        let to = (outlines(shape), Ends::of(shape));
         if from == to {
             return;
         }
@@ -92,7 +92,8 @@ pub(crate) fn RingPreview(shape: RingShape) -> Element {
                 let start = Instant::now();
                 while start.elapsed() < MORPH {
                     let t = start.elapsed().as_secs_f64() / MORPH.as_secs_f64();
-                    shown.set(blend(&from, &to, ease(t.min(1.0))));
+                    let share = ease(t.min(1.0));
+                    shown.set((blend(&from.0, &to.0, share), from.1.blend(to.1, share)));
                     tokio::time::sleep(FRAME).await;
                 }
             }
@@ -102,7 +103,7 @@ pub(crate) fn RingPreview(shape: RingShape) -> Element {
     }));
 
     let (stroke, gap, _) = layout(SAMPLE.len());
-    let points = shown.read().clone();
+    let (points, ends) = shown.read().clone();
     let drawn = points.into_iter().zip(SAMPLE.iter().rev().copied());
     rsx! {
         svg {
@@ -110,7 +111,7 @@ pub(crate) fn RingPreview(shape: RingShape) -> Element {
             view_box: "0 0 100 100",
             "aria-hidden": "true",
             for (points, ring) in drawn {
-                PathRing { points, stroke, gap, ring }
+                PathRing { points, ends, stroke, gap, ring }
             }
         }
     }

@@ -2,9 +2,11 @@
 //! track with the period's share filled over it from twelve o'clock,
 //! clockwise. A ring that reaches its target turns to the success color.
 //! The fill eases to a new value, so a tap grows the ring rather than
-//! jumping it. The rings are squircles, circles or squares, as set; squircles
-//! are drawn as paths, since iOS `WebKit` has no `corner-shape`, and so are
-//! squares, so that all three fill from twelve o'clock.
+//! jumping it. The fill's ends follow the rings' shape: flat on squares, round
+//! on circles, squircle ends between. The rings are squircles, circles or
+//! squares, as set; squircles are drawn as paths, since iOS `WebKit` has no
+//! `corner-shape`, and so are squares, so that all three fill from twelve
+//! o'clock.
 
 use std::f64::consts::TAU;
 use std::fmt::Write as _;
@@ -24,15 +26,15 @@ fn stroke_and_gap(n: usize) -> (f64, f64) {
 }
 
 /// The shortest dash, on a 100-long ring: a sliver count still draws its two
-/// round caps.
+/// caps, or a thin flat bar where the ends have none.
 const SLIVER: f64 = 0.5;
 
 /// The dash, on a 100-long ring, that fills `fraction` of a ring `length` long.
 ///
-/// The round caps add a stroke's width to the dash, so the dash is that much
-/// short of the share. A ring short of its target also stays `gap` open, and a
-/// full one is dashed all the way round.
-fn dash(fraction: f64, stroke: f64, gap: f64, length: f64) -> f64 {
+/// The two caps add `caps` to the dash, a stroke's width when round, so the
+/// dash is that much short of the share. A ring short of its target also stays
+/// `gap` open, and a full one is dashed all the way round.
+fn dash(fraction: f64, caps: f64, gap: f64, length: f64) -> f64 {
     if fraction >= 1.0 {
         return 100.0;
     }
@@ -41,7 +43,155 @@ fn dash(fraction: f64, stroke: f64, gap: f64, length: f64) -> f64 {
     }
     let percent = 100.0 / length;
     let drawn = (fraction * 100.0).min(100.0 - gap * percent);
-    (drawn - stroke * percent).max(SLIVER)
+    (drawn - caps * percent).max(SLIVER)
+}
+
+/// The strokes that trace a fill's end, stacked widest first: each one's width
+/// as a share of the ring's, and the height above the ring's line, as a share
+/// of half its width, at which it meets the end's curve. SVG has only flat and
+/// round line ends, so the curve is drawn as steps, bunched where it turns
+/// hardest. On a squircle end no step is further than 0.03 of half the ring's
+/// width from the curve, half a pixel on a phone.
+const STEPS: [(f64, f64); 7] = [
+    (1.0, 0.995),
+    (0.98, 0.957),
+    (0.927, 0.892),
+    (0.856, 0.825),
+    (0.778, 0.715),
+    (0.633, 0.526),
+    (0.377, 0.0),
+];
+
+/// Degree of the superellipse a squircle ring's fill ends in, the straight
+/// bars' `--bar-ends`.
+const END_DEGREE: i32 = 4;
+
+/// The shape of a fill's two ends: how far each of the [`STEPS`] runs past the
+/// dash, as a share of half the ring's width.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct Ends([f64; STEPS.len()]);
+
+impl Ends {
+    /// The ends of a fill on a ring of `shape`.
+    pub(crate) fn of(shape: RingShape) -> Self {
+        let superellipse = |degree: i32| {
+            STEPS.map(|(_, height)| (1.0 - height.powi(degree)).powf(f64::from(degree).recip()))
+        };
+        Self(match shape {
+            RingShape::Squircle => superellipse(END_DEGREE),
+            RingShape::Circle => superellipse(2),
+            RingShape::Square => [0.0; STEPS.len()],
+        })
+    }
+
+    /// The ends `share` of the way from these to `to`.
+    pub(crate) fn blend(self, to: Self, share: f64) -> Self {
+        let mut mixed = self.0;
+        for (past, end) in mixed.iter_mut().zip(to.0) {
+            *past += (end - *past) * share;
+        }
+        Self(mixed)
+    }
+
+    /// How far the tip runs past the dash.
+    fn depth(self) -> f64 {
+        self.0.into_iter().fold(0.0, f64::max)
+    }
+}
+
+/// One of the strokes a fill is drawn with.
+#[derive(Debug, Clone, PartialEq)]
+struct Stroke {
+    /// The line it follows, from its start before twelve o'clock.
+    line: Vec<(f64, f64)>,
+    /// Its width, in box units.
+    width: f64,
+    /// How long the line counts as, on a 100-long ring.
+    path_length: f64,
+    /// How much of its 100-long dash is shifted out of sight.
+    offset: f64,
+}
+
+/// How far neighboring lines of a square fill overlap, in box units, so no
+/// seam shows between them.
+const OVERLAP: f64 = 0.5;
+
+/// The strokes that fill `fraction` of a square ring of half-width `r`, flat
+/// at both ends wherever it stops.
+///
+/// Each side is a line of its own, and the first to reach a corner fills it.
+/// One line round the corner would leave a notch in an end that stops just
+/// past it. All are dashed by the ring's whole length, so the fill eases from
+/// one to the next.
+fn square_strokes(r: f64, stroke: f64, gap: f64, fraction: f64) -> Vec<Stroke> {
+    let (half, middle) = (stroke / 2.0, BOX / 2.0);
+    let percent = 100.0 / (8.0 * r);
+    let dashed = if fraction >= 1.0 {
+        100.0 + OVERLAP * percent
+    } else {
+        dash(fraction, 0.0, gap, 8.0 * r)
+    };
+    let (near, far) = (middle - r, middle + r);
+    let early = half - OVERLAP;
+    [
+        ((middle, near), (far + half, near)),
+        ((far, near + early), (far, far + half)),
+        ((far - early, far), (near - half, far)),
+        ((near, far - early), (near, near - half)),
+        ((near + early, near), (middle + OVERLAP, near)),
+    ]
+    .into_iter()
+    .zip([0.0, 1.0, 3.0, 5.0, 7.0])
+    .map(|(line, sides)| {
+        let line = vec![line.0, line.1];
+        // Each line after the first starts just short of the corner's end.
+        let start = if sides > 0.0 { sides * r + early } else { 0.0 };
+        Stroke {
+            path_length: span(&line) * percent,
+            line,
+            width: stroke,
+            // Below nothing, the dash would start late.
+            offset: (100.0 - dashed + start * percent).max(0.0),
+        }
+    })
+    .collect()
+}
+
+/// The stacked strokes that fill `fraction` of the closed ring through
+/// `points`, with `ends`.
+///
+/// They follow the ring's own line and are dashed like any fill, so the ends
+/// ease with it and bend round the corners. Each narrower one starts further
+/// before twelve o'clock and stops further on. Their lines run a little past
+/// twelve, so a full ring overlaps itself there and shows no seam.
+fn strokes(points: &[(f64, f64)], ends: Ends, stroke: f64, gap: f64, fraction: f64) -> Vec<Stroke> {
+    let [top, next, ..] = points else {
+        return Vec::new();
+    };
+    let half = stroke / 2.0;
+    let length = perimeter(points);
+    let dashed = dash(fraction, ends.depth() * stroke, gap, length) / 100.0 * length;
+    let mut drawn = Vec::with_capacity(STEPS.len());
+    for ((width, _), past) in STEPS.into_iter().zip(ends.0) {
+        let past = past * half;
+        // Every shape runs level through twelve o'clock.
+        let line: Vec<_> = std::iter::once((top.0 - past, top.1))
+            .chain(points.iter().skip(1).copied())
+            .chain([*top, *next])
+            .collect();
+        let offset = if fraction >= 1.0 {
+            0.0
+        } else {
+            100.0 - (dashed + 2.0 * past) / span(&line) * 100.0
+        };
+        drawn.push(Stroke {
+            line,
+            width: width * stroke,
+            path_length: 100.0,
+            offset,
+        });
+    }
+    drawn
 }
 
 /// Degree of the superellipse the innermost squircle ring is drawn on. The
@@ -75,13 +225,19 @@ fn squircle_in(steps: u32, c: f64, r: f64, degree: i32, grow: f64) -> String {
 
 /// The closed path through `points`, in order.
 fn path_d(points: impl Iterator<Item = (f64, f64)>) -> String {
+    let mut d = line_d(points);
+    d.push('Z');
+    d
+}
+
+/// The open path through `points`, in order.
+fn line_d(points: impl Iterator<Item = (f64, f64)>) -> String {
     let mut d = String::new();
     for (i, (x, y)) in points.enumerate() {
         let command = if i == 0 { 'M' } else { 'L' };
         // Writing into a `String` cannot fail.
         let _ = write!(d, "{command}{x:.2} {y:.2}");
     }
-    d.push('Z');
     d
 }
 
@@ -146,6 +302,15 @@ pub(crate) fn layout(n: usize) -> (f64, f64, Vec<f64>) {
     (stroke, gap, radii)
 }
 
+/// How far it is along the open line through `points`.
+fn span(points: &[(f64, f64)]) -> f64 {
+    points
+        .iter()
+        .zip(points.iter().skip(1))
+        .map(|(a, b)| (b.0 - a.0).hypot(b.1 - a.1))
+        .sum()
+}
+
 /// How far it is round the closed line through `points`.
 fn perimeter(points: &[(f64, f64)]) -> f64 {
     points
@@ -184,15 +349,31 @@ fn fill_class(ring: Ring) -> String {
     format!("ring-fill ring-{key}{state}")
 }
 
-/// How much of a ring's 100-long dash is shifted out of sight.
+/// How much of a round-ended ring's 100-long dash is shifted out of sight.
 fn offset(ring: Ring, stroke: f64, gap: f64, length: f64) -> f64 {
     100.0 - dash(ring.fraction(), stroke, gap, length)
 }
 
-/// One ring drawn as a path through `points`: its faint track and its fill.
+/// One ring drawn as a path through `points`: its faint track and its fill,
+/// which stops in `ends`.
 #[component]
-pub(crate) fn PathRing(points: Vec<(f64, f64)>, stroke: f64, gap: f64, ring: Ring) -> Element {
-    let offset = offset(ring, stroke, gap, perimeter(&points));
+pub(crate) fn PathRing(
+    points: Vec<(f64, f64)>,
+    ends: Ends,
+    stroke: f64,
+    gap: f64,
+    ring: Ring,
+) -> Element {
+    let is_round = ends == Ends::of(RingShape::Circle);
+    let round_offset = offset(ring, stroke, gap, perimeter(&points));
+    let fills = if is_round {
+        Vec::new()
+    } else if ends == Ends::of(RingShape::Square) {
+        let r = points.first().map_or(0.0, |top| BOX / 2.0 - top.1);
+        square_strokes(r, stroke, gap, ring.fraction())
+    } else {
+        strokes(&points, ends, stroke, gap, ring.fraction())
+    };
     let d = path_d(points.into_iter());
     rsx! {
         path {
@@ -200,12 +381,23 @@ pub(crate) fn PathRing(points: Vec<(f64, f64)>, stroke: f64, gap: f64, ring: Rin
             d: "{d}",
             stroke_width: "{stroke}",
         }
-        path {
-            class: fill_class(ring),
-            d: "{d}",
-            stroke_width: "{stroke}",
-            "pathLength": "100",
-            style: "stroke-dashoffset: {offset:.2}",
+        if is_round {
+            path {
+                class: "{fill_class(ring)} ring-round",
+                d: "{d}",
+                stroke_width: "{stroke}",
+                "pathLength": "100",
+                style: "stroke-dashoffset: {round_offset:.2}",
+            }
+        }
+        for fill in fills {
+            path {
+                class: fill_class(ring),
+                d: line_d(fill.line.into_iter()),
+                stroke_width: "{fill.width:.2}",
+                "pathLength": "{fill.path_length:.3}",
+                style: "stroke-dashoffset: {fill.offset:.2}",
+            }
         }
     }
 }
@@ -233,7 +425,7 @@ pub fn ProgressRings(rings: Vec<Ring>, shape: RingShape) -> Element {
                         stroke_width: "{stroke}",
                     }
                     circle {
-                        class: fill_class(ring),
+                        class: "{fill_class(ring)} ring-round",
                         cx: "{half}",
                         cy: "{half}",
                         r: "{radius}",
@@ -245,6 +437,7 @@ pub fn ProgressRings(rings: Vec<Ring>, shape: RingShape) -> Element {
                 } else {
                     PathRing {
                         points: outline(shape, radius, innermost),
+                        ends: Ends::of(shape),
                         stroke,
                         gap,
                         ring,
@@ -294,6 +487,78 @@ mod tests {
         assert!((dash(0.01, 12.0, 3.0, 120.0) - SLIVER).abs() < 1e-9);
         assert!(dash(0.0, 12.0, 3.0, 120.0).abs() < 1e-9);
         assert!((dash(1.0, 12.0, 3.0, 120.0) - 100.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn every_shape_draws_its_share_from_tip_to_tip() {
+        let (stroke, gap, radii) = layout(3);
+        let innermost = *radii.last().unwrap();
+        for &radius in &radii {
+            let length = TAU * radius;
+            for count in [25, 40, 65, 90] {
+                let ring = Ring {
+                    period: crate::domain::counter::rings::Period::Day,
+                    count,
+                    target: 100,
+                };
+                let dashed = 100.0 - offset(ring, stroke, gap, length);
+                let tip_to_tip = dashed / 100.0 * length + stroke;
+                assert!((tip_to_tip - ring.fraction() * length).abs() < 1e-9);
+            }
+        }
+        // How much of a stroke's line is dashed.
+        let drawn = |s: &Stroke| {
+            let on = (100.0 - s.offset).clamp(0.0, s.path_length) / s.path_length;
+            span(&s.line) * on
+        };
+        for &radius in &radii {
+            let squircle = outline(RingShape::Squircle, radius, innermost);
+            let ends = Ends::of(RingShape::Squircle);
+            for share in [0.25, 0.36, 0.4, 0.65, 0.9] {
+                let tip_to_tip = strokes(&squircle, ends, stroke, gap, share)
+                    .iter()
+                    .map(drawn)
+                    .fold(0.0, f64::max);
+                let want = share * perimeter(&squircle);
+                assert!((tip_to_tip - want).abs() < 1e-9, "squircle at {share}");
+
+                let lines = square_strokes(radius, stroke, gap, share);
+                let begun = lines.iter().filter(|s| drawn(s) > 0.0).count();
+                let overlaps = OVERLAP * f64::from(u32::try_from(begun).unwrap() - 1);
+                let tip_to_tip = lines.iter().map(drawn).sum::<f64>() - overlaps;
+                let want = share * 8.0 * radius;
+                assert!((tip_to_tip - want).abs() < 1e-9, "square at {share}");
+            }
+            for full in strokes(&squircle, ends, stroke, gap, 1.0)
+                .iter()
+                .chain(&square_strokes(radius, stroke, gap, 1.0))
+            {
+                assert!(full.offset >= 0.0, "a gap at the start");
+                assert!((drawn(full) - span(&full.line)).abs() < 1e-9);
+            }
+        }
+    }
+
+    #[test]
+    fn a_squircle_fill_ends_in_the_bars_curve() {
+        // Each step's two corners stay by the curve |x|^4 + |y|^4 = 1.
+        let curve: Vec<_> = (0..=2000)
+            .map(|i| (TAU / 4.0 * f64::from(i) / 2000.0).sin_cos())
+            .map(|(sin, cos)| (sin.sqrt(), cos.sqrt()))
+            .collect();
+        let off = |x: f64, y: f64| {
+            curve
+                .iter()
+                .map(|c| (c.0 - x).hypot(c.1 - y))
+                .fold(f64::MAX, f64::min)
+        };
+        let Ends(past) = Ends::of(RingShape::Squircle);
+        for (at, (&x, (width, _))) in past.iter().zip(STEPS).enumerate() {
+            assert!(off(x, width) < 0.031, "step {at}");
+            if let Some((inner, _)) = STEPS.get(at + 1) {
+                assert!(off(x, *inner) < 0.031, "step {at}, inside");
+            }
+        }
     }
 
     #[test]
