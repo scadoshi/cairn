@@ -1,7 +1,7 @@
 //! The Themes drawer, the kit's theme sheet as a right drawer, and the light
-//! and dark pair it shares with the App icon drawer. Settings' Theme row and
-//! the menu's palette square both raise it, and it applies each pick and each
-//! mode at once; the icon follows the theme when it matches it.
+//! and dark pair it shares with the App icon drawer. The menu's palette square
+//! and the `t` key raise it, and it applies each pick and each mode at once;
+//! the icon follows the theme when it matches it.
 
 use dioxus::prelude::*;
 use orangui::{
@@ -14,7 +14,7 @@ use crate::inbound::ui::use_prefs;
 use crate::outbound::app_icon;
 
 /// Whether the Themes drawer is up. Provided at the root so the menu, which
-/// folds as it raises the drawer, and Settings both reach it.
+/// folds as it raises the drawer, reaches it.
 #[derive(Debug, Clone, Copy)]
 pub struct ThemeDrawerOpen(pub Signal<bool>);
 
@@ -76,9 +76,9 @@ pub fn DrawerError(error: Option<String>) -> Element {
     }
 }
 
-/// What the Theme row's ? and the Themes drawer's ? say.
+/// What the Themes drawer's ? says.
 #[component]
-pub fn ThemeHint(open: Signal<bool>) -> Element {
+fn ThemeHint(open: Signal<bool>) -> Element {
     rsx! {
         HintDialog { open, title: "Theme",
             HintLine { "The app's palette. It changes as you tap" }

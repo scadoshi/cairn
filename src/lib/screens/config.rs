@@ -24,7 +24,6 @@ pub const CONFLICT_BODY: &str = "Replace swaps yours, and their history, for the
 #[expect(missing_docs, reason = "each names its Settings row")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Topic {
-    Theme,
     AppIcon,
     Mark,
     Font,

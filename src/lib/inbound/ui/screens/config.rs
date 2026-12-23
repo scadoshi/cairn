@@ -1,7 +1,7 @@
 //! Settings: every preference as a row in four groups, its label, its `?`
 //! and then its control, all from the left. Short pickers sit in the row as
 //! separate buttons, the current one lit; a set too long for the line drops
-//! under the label. Theme and App icon open their drawers. The Data rows'
+//! under the label. App icon opens its drawer. The Data rows'
 //! results are a note under the row that made them.
 
 use std::path::PathBuf;
@@ -12,7 +12,7 @@ use dioxus_primitives::toast::{ToastOptions, use_toast};
 use orangui::icons::{self, DockIcon, EditIcon};
 use orangui::{
     ActionButton, AlertDialog, Button, ButtonVariant, DialogAction, HintBullet, HintBullets,
-    HintDialog, HintKey, HintLine, IconButton, InfoButton, ThemeConfig, use_screen_hint,
+    HintDialog, HintKey, HintLine, IconButton, InfoButton, use_screen_hint,
 };
 
 use crate::domain::counter::backup::{self, Backup, OnConflict};
@@ -26,7 +26,6 @@ use crate::inbound::ui::components::choice::choices;
 use crate::inbound::ui::components::counter_hints::TextHint;
 use crate::inbound::ui::components::icon_drawer::{IconDrawer, IconHint};
 use crate::inbound::ui::components::ring_preview::RingPreview;
-use crate::inbound::ui::components::theme_drawer::{ThemeDrawerOpen, ThemeHint};
 use crate::inbound::ui::{
     self, SaveError, SharedStore, TOAST_LIFE, bump_store_version, use_date_format, use_prefs,
     use_store,
@@ -64,9 +63,7 @@ fn weekday_name(day: Weekday) -> &'static str {
 /// The config screen.
 #[component]
 pub fn Config() -> Element {
-    let theme = use_context::<Signal<ThemeConfig>>();
     let store = use_store();
-    let mut theme_open = use_context::<ThemeDrawerOpen>().0;
     let mut date_format = use_date_format();
     let mut prefs = use_prefs();
     let mut icon_open = use_signal(|| false);
@@ -111,9 +108,6 @@ pub fn Config() -> Element {
             div { class: "feed content-enter",
                 SaveErrorLine {}
                 Group { title: "Appearance",
-                    Row { label: "Theme", topic: Topic::Theme, help,
-                        control: rsx! { Value { text: orangui::display_theme_name(&theme().name), label: "Change theme", onclick: move |()| theme_open.set(true) } },
-                    }
                     Row { label: "App icon", topic: Topic::AppIcon, help,
                         control: rsx! { Value { text: icon_name, label: "Change app icon", onclick: move |()| icon_open.set(true) } },
                     }
@@ -374,7 +368,6 @@ fn ConfigHintDialog(open: Signal<bool>, which: Option<Topic>) -> Element {
         return rsx! {};
     };
     match which {
-        Topic::Theme => rsx! { ThemeHint { open } },
         Topic::AppIcon => rsx! { IconHint { open } },
         Topic::Mark => {
             rsx! { TextHint { open, title: "Mark", lines: &["Which letter sits at the top of the home screen", "It changes nothing but the drawing"] } }
