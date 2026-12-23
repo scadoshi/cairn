@@ -1,5 +1,5 @@
 //! No joined groups: buttons that sit in a row are separate squircles 8px apart, the dock's and the
-//! menu's rows included; icon squares sit 2px apart, as the kit sets them.
+//! menu's rows included; the menu's icon squares sit the kit's icon gap (8px) apart.
 
 mod common;
 
@@ -12,9 +12,9 @@ fn every_row_of_buttons_is_8px_apart() {
         assert_eq!(gap.as_deref(), Some("8px"), "{selector}");
     }
     // The menu's rows and icon squares are the kit's: rows a --space-2 (8px) apart, the icon
-    // squares 2px, as every row of icon squares is.
+    // squares the icon gap, the same 8px, as every row of icon squares is.
     for (selector, gap) in [
-        (":where(.menu-icons) {", "gap: 2px;"),
+        ("\n:root {\n    --icon-gap:", " var(--space-2);"),
         (":where(.menu-rows) {", "gap: var(--space-2);"),
     ] {
         let body = orangui::COMPONENTS_CSS

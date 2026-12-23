@@ -59,11 +59,6 @@ input {
    only floating things (the dock, drawers, toasts) take the raised fill and the three-layer shadow. */
 .theme-root {
     --sq: calc(14px * var(--corner-scale, 1));
-    --fill: color-mix(in srgb, var(--text-primary) 12%, transparent);
-    --fill-hover: color-mix(in srgb, var(--text-primary) 18%, transparent);
-    --fill-faint: color-mix(in srgb, var(--text-primary) 6%, transparent);
-    --fill-soft: color-mix(in srgb, var(--text-primary) 8%, transparent);
-    --fill-firm: color-mix(in srgb, var(--text-primary) 14%, transparent);
     --rule: color-mix(in srgb, var(--text-primary) 16%, transparent);
     /* The heatmap keeps the kit's accent, as zwipe's does, on a 14px
        pitch: a 12px day as near as the kit's 11 on 13 scales. */
@@ -91,7 +86,7 @@ input {
     padding: 0;
     font: inherit;
     color: var(--text-primary);
-    background: var(--fill);
+    background: color-mix(in srgb, var(--text-primary) var(--gray-rest), transparent);
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -119,8 +114,12 @@ button.fill:not(:active, .ghost-box) {
     }
 
     .fill:not(.on, :disabled):hover {
-        background: var(--fill-hover);
+        background: color-mix(in srgb, var(--text-primary) var(--gray-hover), transparent);
     }
+}
+
+button.fill:not(.on, :disabled):active {
+    background: color-mix(in srgb, var(--text-primary) var(--gray-press), transparent);
 }
 
 button.fill:not(:disabled):active {
@@ -337,6 +336,12 @@ h2 {
 /* ==================
         menu
  ==================== */
+
+/* The menu drawer keeps the kit side padding, so its title and its first
+   icon square share one left edge, 1rem in, as in every app. */
+.sheet-form-side > .bottom-sheet:has(.menu-drawer-body) > :is(.sheet-header, .sheet-content) {
+    padding-inline: var(--panel-pad);
+}
 
 /* ==================
         dock
@@ -1231,8 +1236,7 @@ h2 {
     margin-top: var(--space-3);
 }
 
-/* The chart's own options, under it: smaller and quieter than the picks
-   above, 22px at the small type step. The row keeps its height on the views
+/* The chart's own options, under it: smaller than the picks above, 22px at the small type step. The row keeps its height on the views
    with no pair, so nothing below the chart moves between views. */
 .chart-opts {
     --chip-h: calc(var(--control-sm) - var(--space-1));
@@ -1241,11 +1245,6 @@ h2 {
     gap: 8px;
     min-height: var(--chip-h);
     margin-top: var(--space-3);
-}
-
-.chart-opts .chip:not(.selected) {
-    --fill: var(--fill-faint);
-    --on-fill: var(--ink-text-muted, var(--text-muted));
 }
 
 /* A tap lands 44px tall and half a gap past each side, as on a ?. */

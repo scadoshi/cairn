@@ -1,5 +1,5 @@
-//! Dock buttons are the neutral fill, the text color at 12% over the page and 18% under a pointer,
-//! as the kit draws them; Cairn's sheet only casts their shadow.
+//! Dock buttons are every button's gray, 12% of the text color over the page and 18% under a
+//! pointer, as the kit draws them; Cairn's sheet only casts their shadow.
 
 mod common;
 
@@ -35,11 +35,16 @@ fn cairn_leaves_the_dock_button_fill_to_the_kit() {
 }
 
 #[test]
-fn the_kit_fills_a_dock_button_at_12_and_18_on_hover() {
+fn the_kit_fills_a_dock_button_with_every_button_s_gray() {
+    let steps = kit_body("\n:root {\n    --gray-rest:");
+    assert!(
+        steps.starts_with(" 12%;") && steps.contains("--gray-hover: 18%;"),
+        "{steps}"
+    );
     let rest = kit_body("\n.action-dock-btn {");
     assert!(
         rest.contains(
-            "background: color-mix(in srgb, var(--text-primary) 12%, var(--bg-primary));"
+            "background: color-mix(in srgb, var(--text-primary) var(--gray-rest), var(--bg-primary));"
         ),
         "{rest}"
     );
@@ -48,7 +53,7 @@ fn the_kit_fills_a_dock_button_at_12_and_18_on_hover() {
     );
     assert!(
         hover.contains(
-            "background: color-mix(in srgb, var(--text-primary) 18%, var(--bg-primary));"
+            "background: color-mix(in srgb, var(--text-primary) var(--gray-hover), var(--bg-primary));"
         ),
         "{hover}"
     );
