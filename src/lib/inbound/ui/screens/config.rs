@@ -476,11 +476,9 @@ mod tests {
     #[test]
     fn a_failed_save_shows_its_reason_and_a_good_one_shows_nothing() {
         let html = render(|| {
-            use_context_provider(|| {
-                SaveError(Signal::new(Some(
-                    "Couldn't save your settings: disk full".to_owned(),
-                )))
-            });
+            provide_context(SaveError(Signal::new(Some(
+                "Couldn't save your settings: disk full".to_owned(),
+            ))));
             rsx! { SaveErrorLine {} }
         });
         assert!(
@@ -488,7 +486,7 @@ mod tests {
             "{html}"
         );
         let html = render(|| {
-            use_context_provider(|| SaveError(Signal::new(None)));
+            provide_context(SaveError(Signal::new(None)));
             rsx! { SaveErrorLine {} }
         });
         assert!(html.is_empty(), "{html}");

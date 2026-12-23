@@ -519,7 +519,7 @@ mod tests {
     #[test]
     fn save_writes_the_counter_tells_the_host_and_closes() {
         let mut dom = VirtualDom::new(|| {
-            use_context_provider(|| ui::StoreVersion(Signal::new(0)));
+            provide_context(ui::StoreVersion(Signal::new(0)));
             rsx! {}
         });
         dom.rebuild_in_place();
