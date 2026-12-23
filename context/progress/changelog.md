@@ -27,7 +27,7 @@ Every entry added here also goes into portfolio's `src/changelog.rs` in the same
 - A new counter's pace counts from the day it was made, not January 1.
 - Today's share of a goal is due today, so pace shows it as behind until you log it.
 - A counter made partway through the year celebrates goal marks against its own target.
-- The ! and i close the menu and open their hint on its own.
+- The note from the developer and About open in the middle of the screen over the menu, which stays open behind them.
 - A tap between two chips picks the nearer one.
 - Seven new quotes from ultra runner Mark Dowdle.
 - The This week chart shows Monday's count.
