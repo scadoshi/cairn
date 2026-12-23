@@ -67,9 +67,10 @@ pub(crate) fn CounterHintDialog(open: Signal<bool>, which: Option<CounterHint>) 
             HintDialog { open, title: "Trends",
                 HintLine { "The buttons pick what the line counts" }
                 HintBullets {
-                    HintBullet { HintKey { "Total" } " and " HintKey { "Per day" } " on Weeks and Months: the period's sum, or its average active day" }
+                    HintBullet { HintKey { "Total" } " and " HintKey { "Per day" } " on Weeks and Months, both this year: the period's sum, or its average active day" }
                     HintBullet { "This week draws last week faint behind it. 60 days draws each day and its 7-day average" }
                     HintBullet { "Weekday is the average active day, all time. Hour is the average per hour" }
+                    HintBullet { HintKey { "Active days" } " and " HintKey { "All days" } " on Hour: average over days with taps, or over every day since the first tap" }
                     HintBullet { "The dashed line is the direction over the whole series" }
                     HintBullet { "The band is one standard deviation either side of the average, so a narrow band is a steady habit" }
                     HintBullet { "Weekday and Hour have no direction, only a shape" }

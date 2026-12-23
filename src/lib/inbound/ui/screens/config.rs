@@ -383,7 +383,7 @@ fn ConfigHintDialog(open: Signal<bool>, which: Option<Topic>) -> Element {
             rsx! { TextHint { open, title: "Font", lines: &["The typeface every word is set in", "The mark keeps its own, since it is drawn from that font's blocks"] } }
         }
         Topic::RingShape => {
-            rsx! { TextHint { open, title: "Ring shape", lines: &["The outline of each counter's goal rings on Home, and of the marks beside their figures", "They fill the same way in every shape"] } }
+            rsx! { TextHint { open, title: "Ring shape", lines: &["The outline of each counter's goal rings on Home and on its own screen, and of the marks beside their figures", "They fill the same way in every shape"] } }
         }
         Topic::Celebration => rsx! {
             HintDialog { open, title: "Goal animation",
