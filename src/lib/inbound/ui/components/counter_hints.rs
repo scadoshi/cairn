@@ -5,6 +5,32 @@
 use dioxus::prelude::*;
 use orangui::{HintBullet, HintBullets, HintDialog, HintKey, HintLine};
 
+/// Keeps an open hint its own layer. Escape closes the hint and is marked
+/// taken, so the drawer under it stays; the next Escape is the drawer's. A tap
+/// on another `?`, which lands on the hint's catcher, closes the hint and then
+/// presses that `?`, so its hint opens in the same tap.
+pub(crate) const HINT_LAYER_JS: &str = r#"
+if (!window.__cairnHintLayer) {
+    window.__cairnHintLayer = true;
+    const open = () => document.querySelector('.hint-popover[data-state="open"]');
+    window.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && open()) e.preventDefault();
+    }, true);
+    document.addEventListener('click', (e) => {
+        if (!e.target.matches || !e.target.matches('.hint-catcher') || !open()) return;
+        const under = document.elementsFromPoint(e.clientX, e.clientY).find((el) => el !== e.target);
+        const next = under && under.closest('.info-button, .page-header-corner');
+        if (!next || next.classList.contains('hint-lit')) return;
+        const until = performance.now() + 1000;
+        const press = () => {
+            if (!open()) next.click();
+            else if (performance.now() < until) requestAnimationFrame(press);
+        };
+        requestAnimationFrame(press);
+    }, true);
+}
+"#;
+
 /// Which section's hint is showing, and whether a hint is open at all.
 ///
 /// Provided by the screen and read by the "?" in each section's heading, so a
