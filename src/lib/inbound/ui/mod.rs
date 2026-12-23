@@ -19,7 +19,7 @@ use orangui::{
 };
 use router::Route;
 
-use crate::domain::counter::{self, Counter, CounterId, DayCount, Goal, Store};
+use crate::domain::counter::{self, Counter, CounterId, DayCount, Store};
 use crate::domain::date_format::DateFormat;
 use crate::domain::preferences::{CounterOrder, Preferences, RingShape};
 use crate::screens::home;
@@ -233,16 +233,22 @@ pub fn all_goals_met(store: &SharedStore, day: NaiveDate, prefs: &Preferences) -
     let Ok(counters) = store.list_counters() else {
         return false;
     };
-    let loaded: Vec<(Option<Goal>, Vec<DayCount>)> = counters
-        .iter()
-        .map(|c| (c.goal, store.entries(c.id).unwrap_or_default()))
+    let loaded: Vec<(Counter, Vec<DayCount>)> = counters
+        .into_iter()
+        .map(|c| {
+            let entries = store.entries(c.id).unwrap_or_default();
+            (c, entries)
+        })
         .collect();
-    let across = counter::stats::across_counters(
+    let across = counter::stats::across_counters_since(
         &loaded
             .iter()
-            .map(|(goal, entries)| counter::stats::CounterDays {
-                goal: *goal,
-                entries,
+            .map(|(c, entries)| {
+                let days = counter::stats::CounterDays {
+                    goal: c.goal,
+                    entries,
+                };
+                (days, c.created_on)
             })
             .collect::<Vec<_>>(),
         day,

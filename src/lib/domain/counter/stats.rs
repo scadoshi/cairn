@@ -479,6 +479,28 @@ pub fn remaining_today(goal: Goal, today_count: u32, days_in_year: u32) -> u32 {
     goal.daily_target(days_in_year).saturating_sub(today_count)
 }
 
+/// Whether a goal set per year is already reached at `year_total` of
+/// `year_target`, which leaves nothing due for the rest of the year. A goal
+/// per day or per week asks its share every day, however far the year is.
+pub fn is_year_finished(goal: Goal, year_total: u32, year_target: u32) -> bool {
+    matches!(goal, Goal::PerYear(_)) && year_total >= year_target
+}
+
+/// What `summary`'s counter still has due today toward `goal`: its daily share
+/// less today's count, or nothing once [`is_year_finished`].
+pub fn due_today(goal: Goal, summary: &Summary, days_in_year: u32) -> u32 {
+    let year = &summary.this_year;
+    let finished = year
+        .pace
+        .as_ref()
+        .is_some_and(|p| is_year_finished(goal, year.total, p.goal));
+    if finished {
+        0
+    } else {
+        remaining_today(goal, summary.today, days_in_year)
+    }
+}
+
 /// What today still needs to keep the year's goal on track, given how far
 /// ahead or behind the total already is.
 ///
@@ -537,7 +559,7 @@ pub struct Across {
     pub logged_today: u32,
     /// Every entry ever, all counters summed.
     pub lifetime: u32,
-    /// Counters whose daily share is already met.
+    /// Counters with nothing left due today (see [`due_today`]).
     pub goals_met: usize,
     /// Counters that have a goal at all, the denominator for `goals_met`.
     pub with_goals: usize,
@@ -553,28 +575,40 @@ pub struct Across {
 /// and the one worth showing above a list.
 ///
 /// Reading the entries is the caller's job; this only does the arithmetic,
-/// which is what makes it testable.
+/// which is what makes it testable. Every counter counts as made before this
+/// year; [`across_counters_since`] takes their creation days.
 pub fn across_counters(
     counters: &[CounterDays<'_>],
+    today: NaiveDate,
+    prefs: &Preferences,
+) -> Across {
+    let since: Vec<_> = counters.iter().map(|&c| (c, NaiveDate::MIN)).collect();
+    across_counters_since(&since, today, prefs)
+}
+
+/// [`across_counters`] for counters each paired with the day it was made, so
+/// each is held to its own target for the year (see [`pace_since`]).
+pub fn across_counters_since(
+    counters: &[(CounterDays<'_>, NaiveDate)],
     today: NaiveDate,
     prefs: &Preferences,
 ) -> Across {
     let days = days_in_year(today.year());
     let mut out = Across::default();
 
-    for c in counters {
-        let s = summarize_with(c.entries, c.goal, today, prefs);
+    for (c, created_on) in counters {
+        let s = summarize_since(c.entries, c.goal, *created_on, today, prefs);
         out.logged_today = out.logged_today.saturating_add(s.today);
         out.lifetime = out.lifetime.saturating_add(s.lifetime);
         if let Some(g) = c.goal {
             out.with_goals = out.with_goals.saturating_add(1);
-            if remaining_today(g, s.today, days) == 0 {
+            if due_today(g, &s, days) == 0 {
                 out.goals_met = out.goals_met.saturating_add(1);
             }
         }
     }
 
-    let merged = merge_days(counters.iter().map(|c| c.entries));
+    let merged = merge_days(counters.iter().map(|(c, _)| c.entries));
     out.streak = summarize_with(&merged, None, today, prefs).streak;
     out
 }
@@ -877,6 +911,28 @@ mod tests {
 
     fn cd(goal: Option<Goal>, entries: &[DayCount]) -> CounterDays<'_> {
         CounterDays { goal, entries }
+    }
+
+    #[test]
+    fn a_finished_year_leaves_nothing_due_today() {
+        let today = d(2026, 12, 22);
+        let entries = [e(2026, 3, 1, 150)];
+        let due = |goal| due_today(goal, &summarize(&entries, Some(goal), today), 365);
+        assert_eq!(due(Goal::PerYear(100)), 0, "150 of 100");
+        assert_eq!(due(Goal::PerYear(150)), 0, "landing on it finishes it");
+        assert_eq!(due(Goal::PerYear(151)), 1, "one short");
+        assert_eq!(due(Goal::PerDay(10)), 10, "a goal per day asks every day");
+    }
+
+    #[test]
+    fn a_finished_year_counts_as_met_against_the_counters_own_target() {
+        // 365 a year made on July 2: its own target is about half.
+        let entries = [e(2026, 8, 1, 200)];
+        let counter = cd(Some(Goal::PerYear(365)), &entries);
+        let (today, p) = (d(2026, 12, 22), Preferences::default());
+        let met = |made| across_counters_since(&[(counter, made)], today, &p).goals_met;
+        assert_eq!(met(d(2026, 7, 2)), 1);
+        assert_eq!(met(NaiveDate::MIN), 0, "200 of 365");
     }
 
     #[test]

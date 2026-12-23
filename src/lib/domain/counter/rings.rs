@@ -6,7 +6,7 @@
 
 use chrono::{Datelike, NaiveDate};
 
-use super::{DayCount, Goal};
+use super::{DayCount, Goal, stats};
 use crate::domain::preferences::Preferences;
 
 /// The stretch of time a ring counts over.
@@ -54,14 +54,18 @@ pub struct Ring {
     pub period: Period,
     /// Logged in the period through today.
     pub count: u32,
-    /// The goal's share of the period, at least 1.
+    /// The goal's share of the period, at least 1; 0 for a period inside a year
+    /// already finished (see [`stats::is_year_finished`]), which asks nothing.
     pub target: u32,
 }
 
 impl Ring {
     /// The share filled, 0 to 1. Past the target the ring stays full.
     pub fn fraction(&self) -> f64 {
-        (f64::from(self.count) / f64::from(self.target.max(1))).min(1.0)
+        if self.target == 0 {
+            return 1.0;
+        }
+        (f64::from(self.count) / f64::from(self.target)).min(1.0)
     }
 
     /// Whether the period has reached its target.
@@ -132,7 +136,8 @@ pub fn period_count(
 
 /// The ring for each of `periods` toward `goal` as of `today`. `year_target`
 /// is this year's target, the one the year chip shows (smaller for a counter
-/// made this year).
+/// made this year). Once a goal per year is reached, the shorter periods ask
+/// nothing and their rings are full.
 pub fn rings(
     entries: &[DayCount],
     goal: Goal,
@@ -141,20 +146,23 @@ pub fn rings(
     prefs: &Preferences,
     periods: &[Period],
 ) -> Vec<Ring> {
-    let days_in_year = super::stats::days_in_year(today.year());
+    let days_in_year = stats::days_in_year(today.year());
+    let year_total = period_count(entries, Period::Year, today, prefs);
+    let finished = stats::is_year_finished(goal, year_total, year_target);
     periods
         .iter()
         .map(|&period| {
             let target = match period {
-                Period::Day => goal.daily_target(days_in_year),
-                Period::Week => share(goal, 7, days_in_year),
-                Period::Month => share(goal, days_in_month(today), days_in_year),
-                Period::Year => year_target,
+                Period::Day | Period::Week | Period::Month if finished => 0,
+                Period::Day => goal.daily_target(days_in_year).max(1),
+                Period::Week => share(goal, 7, days_in_year).max(1),
+                Period::Month => share(goal, days_in_month(today), days_in_year).max(1),
+                Period::Year => year_target.max(1),
             };
             Ring {
                 period,
                 count: period_count(entries, period, today, prefs),
-                target: target.max(1),
+                target,
             }
         })
         .collect()
@@ -200,6 +208,40 @@ mod tests {
         let counts: Vec<(u32, u32)> = got.iter().map(|r| (r.count, r.target)).collect();
         // Monday start: Dec 22 2026 is a Tuesday, so the week is the 21st on.
         assert_eq!(counts, [(3, 10), (7, 70), (12, 310), (19, 3650)], "{got:?}");
+    }
+
+    #[test]
+    fn a_finished_year_asks_nothing_of_the_day_or_the_month() {
+        let entries = [DayCount {
+            day: day(3, 1),
+            count: 150,
+        }];
+        let prefs = Preferences::default();
+        let at = |goal, year_target| {
+            rings(
+                &entries,
+                goal,
+                year_target,
+                day(12, 22),
+                &prefs,
+                &Period::ALL,
+            )
+        };
+        let done = at(Goal::PerYear(100), 100);
+        assert!(
+            done.iter().all(|r| r.is_met() && r.fraction() >= 1.0),
+            "{done:?}"
+        );
+        let targets: Vec<u32> = done.iter().map(|r| r.target).collect();
+        assert_eq!(targets, [0, 0, 0, 100]);
+        let short = at(Goal::PerYear(1000), 1000);
+        assert!(short.iter().all(|r| r.target > 0 && !r.is_met()));
+        let daily = at(Goal::PerDay(1), 100);
+        assert_eq!(
+            daily.first().map(|r| (r.count, r.target)),
+            Some((0, 1)),
+            "a goal per day asks today's share all year"
+        );
     }
 
     #[test]

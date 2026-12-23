@@ -37,7 +37,7 @@ pub fn RingStats(
         rings::rings(&entries, g, year_target, shown, &prefs, &SHOWN)
     });
     // Each figure reads against its ring's full fill, "4/10"; with no goal,
-    // and so no ring, it is the plain count.
+    // and so no ring, or with nothing left to ask, it is the plain count.
     let figures = SHOWN.iter().map(|&p| {
         let count = rings::period_count(&entries, p, shown, &prefs);
         let ring = ring_list
@@ -48,7 +48,9 @@ pub fn RingStats(
             Some(_) => format!("ring-key ring-{}", p.key()),
             None => String::new(),
         };
-        let total = ring.map(|r| format!("/{}", format::thousands(r.target)));
+        let total = ring
+            .filter(|r| r.target > 0)
+            .map(|r| format!("/{}", format::thousands(r.target)));
         (p, format::thousands(count), total, key)
     });
 

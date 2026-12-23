@@ -55,11 +55,13 @@ impl Row {
         }
     }
 
-    fn days(&self) -> CounterDays<'_> {
-        CounterDays {
+    /// The row's goal and history, with the day its counter was made.
+    fn days(&self) -> (CounterDays<'_>, NaiveDate) {
+        let days = CounterDays {
             goal: self.counter.goal,
             entries: &self.entries,
-        }
+        };
+        (days, self.counter.created_on)
     }
 }
 
@@ -296,8 +298,8 @@ fn tap_of<'row>(row: &'row Row, day: NaiveDate, prefs: &Preferences) -> Tap<'row
 }
 
 fn across(rows: &[Row], day: NaiveDate, prefs: &Preferences) -> Across {
-    let days: Vec<CounterDays<'_>> = rows.iter().map(Row::days).collect();
-    stats::across_counters(&days, day, prefs)
+    let days: Vec<_> = rows.iter().map(Row::days).collect();
+    stats::across_counters_since(&days, day, prefs)
 }
 
 /// Whether every counter with a goal has met it on `day`. False when none

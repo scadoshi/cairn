@@ -39,9 +39,8 @@ pub fn GoalChips(
 #[component]
 pub fn StandingChips(goal: Goal, summary: Summary) -> Element {
     let days = stats::days_in_year(ui::shown_day().year());
-    // `None` once the day is done, so the tag has two states and no zero.
-    let left_today =
-        Some(stats::remaining_today(goal, summary.today, days)).filter(|left| *left > 0);
+    // `None` once nothing is due today, so the tag has two states and no zero.
+    let left_today = Some(stats::due_today(goal, &summary, days)).filter(|left| *left > 0);
     let pace = summary.this_year.pace.as_ref();
     // How far the year is behind the goal's line. `None` on the line or ahead
     // of it; a met day leaves it standing.
