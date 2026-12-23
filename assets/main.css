@@ -1232,8 +1232,32 @@ h2 {
     position: relative;
 }
 
-.opts + .line-chart-frame {
+.opts + :is(.line-chart-frame, .skeleton-bar) {
     margin-top: var(--space-3);
+}
+
+/* The chart's own options, under it: smaller and quieter than the picks
+   above, 22px at the small type step. The row keeps its height on the views
+   with no pair, so nothing below the chart moves between views. */
+.chart-opts {
+    --chip-h: calc(var(--control-sm) - var(--space-1));
+    --control-pad-x-sm: var(--space-3);
+    display: flex;
+    gap: 8px;
+    min-height: var(--chip-h);
+    margin-top: var(--space-3);
+}
+
+.chart-opts .chip:not(.selected) {
+    --fill: var(--fill-faint);
+    --on-fill: var(--ink-text-muted, var(--text-muted));
+}
+
+/* A tap lands 44px tall and half a gap past each side, as on a ?. */
+@media (pointer: coarse) {
+    .chart-opts .chip::before {
+        inset: calc((var(--chip-h) - var(--control-lg)) / 2) calc(-1 * var(--space-1));
+    }
 }
 
 .line-chart {

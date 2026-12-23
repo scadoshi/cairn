@@ -136,6 +136,7 @@ pub fn CounterScreenSkeleton() -> Element {
                 SkeletonHeading { chars: chars("Trends") }
                 SkeletonOpts { labels: vec!["This week", "60 days", "Weeks", "Months", "Weekday", "Hour"] }
                 SkeletonBar { class: "line-chart" }
+                div { class: "chart-opts" }
             }
             Skeleton { label: "Loading bests", class: "item",
                 SkeletonHeading { chars: chars("Bests") }

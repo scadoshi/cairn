@@ -59,22 +59,38 @@ pub fn TrendsSection(
                     Chip { key: "{label}", selected: trend == view, toggle: true, onclick: move |_| on_pick.call(view), "{label}" }
                 }
             }
-            if trend == Trend::Hourly {
-                div { class: "opts",
-                    Chip { selected: !p.hourly_all_days, toggle: true, onclick: move |_| prefs.with_mut(|q| q.hourly_all_days = false), "Active days" }
-                    Chip { selected: p.hourly_all_days, toggle: true, onclick: move |_| prefs.with_mut(|q| q.hourly_all_days = true), "All days" }
-                }
-            }
-            // Weeks and Months are the two that hold a period's worth of
-            // days, so they are the two where the total and the average say
-            // different things.
-            if matches!(trend, Trend::Weekly | Trend::Monthly) {
-                div { class: "opts",
-                    Chip { selected: !p.trend_per_day, toggle: true, onclick: move |_| prefs.with_mut(|q| q.trend_per_day = false), "Total" }
-                    Chip { selected: p.trend_per_day, toggle: true, onclick: move |_| prefs.with_mut(|q| q.trend_per_day = true), "Per day" }
-                }
-            }
             LineChart { points, overlay, faint_overlay: trend == Trend::ThisWeek, unit: String::new(), shape, trend: over_time, label_every }
+            div { class: "chart-opts",
+                if trend == Trend::Hourly {
+                    ChartPair {
+                        labels: ["Active days", "All days"],
+                        second: p.hourly_all_days,
+                        on_pick: move |all| prefs.with_mut(|q| q.hourly_all_days = all),
+                    }
+                }
+                // Weeks and Months are the two that hold a period's worth of
+                // days, so they are the two where the total and the average
+                // say different things.
+                if matches!(trend, Trend::Weekly | Trend::Monthly) {
+                    ChartPair {
+                        labels: ["Total", "Per day"],
+                        second: p.trend_per_day,
+                        on_pick: move |per_day| prefs.with_mut(|q| q.trend_per_day = per_day),
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// The two ways to read the chart shown, as the small chips under it, the
+/// second lit when `second` is set. `on_pick` hears whether the second was
+/// picked.
+#[component]
+fn ChartPair(labels: [&'static str; 2], second: bool, on_pick: EventHandler<bool>) -> Element {
+    rsx! {
+        for (label, value) in labels.into_iter().zip([false, true]) {
+            Chip { key: "{label}", selected: second == value, toggle: true, onclick: move |_| on_pick.call(value), "{label}" }
         }
     }
 }
