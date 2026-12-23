@@ -79,13 +79,10 @@ input {
 }
 
 /* What floats over the page casts the kit's three-layer shadow, the dock's
-   buttons from the kit's own rule; a drawer takes the raised surface. */
+   buttons from the kit's own rule; a drawer sits on the page color, set apart
+   by that shadow and the dimmed page. */
 .sheet-form-drawer > .bottom-sheet {
     box-shadow: var(--shadow-md);
-}
-
-.sheet-form-drawer > .bottom-sheet {
-    background: var(--bg-raised);
 }
 
 /* The one button: a neutral fill, no outline; the lit choice in the accent. */
