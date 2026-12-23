@@ -1401,7 +1401,13 @@ h2 {
     --bar-ends:
         url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1 2' preserveAspectRatio='none'%3E%3Cpath d='M1.000 0.000 L0.687 0.002 L0.558 0.010 L0.461 0.022 L0.381 0.039 L0.313 0.061 L0.255 0.088 L0.204 0.121 L0.159 0.159 L0.121 0.204 L0.088 0.255 L0.061 0.313 L0.039 0.381 L0.022 0.461 L0.010 0.558 L0.002 0.687 L0.000 1.000 L0.000 1.000 L0.002 1.313 L0.010 1.442 L0.022 1.539 L0.039 1.619 L0.061 1.687 L0.088 1.745 L0.121 1.796 L0.159 1.841 L0.204 1.879 L0.255 1.912 L0.313 1.939 L0.381 1.961 L0.461 1.978 L0.558 1.990 L0.687 1.998 L1.000 2.000Z'/%3E%3C/svg%3E"),
         url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1 2' preserveAspectRatio='none'%3E%3Cpath d='M0.000 0.000 L0.313 0.002 L0.442 0.010 L0.539 0.022 L0.619 0.039 L0.687 0.061 L0.745 0.088 L0.796 0.121 L0.841 0.159 L0.879 0.204 L0.912 0.255 L0.939 0.313 L0.961 0.381 L0.978 0.461 L0.990 0.558 L0.998 0.687 L1.000 1.000 L1.000 1.000 L0.998 1.313 L0.990 1.442 L0.978 1.539 L0.961 1.619 L0.939 1.687 L0.912 1.745 L0.879 1.796 L0.841 1.841 L0.796 1.879 L0.745 1.912 L0.687 1.939 L0.619 1.961 L0.539 1.978 L0.442 1.990 L0.313 1.998 L0.000 2.000Z'/%3E%3C/svg%3E"),
+        linear-gradient(#000, #000),
         linear-gradient(#000, #000);
+    /* The last layer covers a bar under 5px wide whole, so a sliver stands
+       upright: caps a pixel wide draw as a slash. Wider, it has no width. */
+    --bar-ends-size:
+        min(5px, 50%) 100%, min(5px, 50%) 100%, calc(100% - 9px) 100%,
+        clamp(0px, (5px - 100%) * 1000, 100%) 100%;
 }
 
 .bars-squircle .meter:not(.skeleton-bar) {
@@ -1414,15 +1420,15 @@ h2 {
     inset: 0;
     background: color-mix(in srgb, var(--text-muted) 18%, transparent);
     mask-image: var(--bar-ends);
-    mask-position: left, right, center;
-    mask-size: min(5px, 50%) 100%, min(5px, 50%) 100%, calc(100% - 9px) 100%;
+    mask-position: left, right, center, left;
+    mask-size: var(--bar-ends-size);
     mask-repeat: no-repeat;
 }
 
 .bars-squircle :is(.meter-fill, .meter-ghost, .skeleton-bar.meter) {
     mask-image: var(--bar-ends);
-    mask-position: left, right, center;
-    mask-size: min(5px, 50%) 100%, min(5px, 50%) 100%, calc(100% - 9px) 100%;
+    mask-position: left, right, center, left;
+    mask-size: var(--bar-ends-size);
     mask-repeat: no-repeat;
 }
 
