@@ -1832,20 +1832,33 @@ html[data-wiping] .menu-drawer-body > .menu-rows {
 .ring-fill {
     /* The gap is long enough that no second dash starts on any line. */
     stroke-dasharray: 100 200;
-    transition: stroke-dashoffset 400ms ease-out, stroke 400ms ease-out;
+    transition:
+        stroke-dashoffset 400ms ease-out,
+        offset-distance 400ms ease-out,
+        stroke 400ms ease-out,
+        fill 400ms ease-out;
 }
 
-/* Circles end round. The other shapes are drawn with flat-ended strokes,
-   stacked to a curve for a squircle. */
+/* A squircle fill's ends are shapes of their own. The far one rides the
+   ring's line, eased with the dash it closes. */
+.ring-fill.ring-cap {
+    fill: var(--ring);
+    stroke: none;
+}
+
+/* Circles end round, squares flat. */
 .ring-fill.ring-round {
     stroke-linecap: round;
 }
 
 /* An empty ring's caps would still draw a dot at twelve o'clock. */
 .ring-fill.ring-empty {
-    stroke-opacity: 0;
+    opacity: 0;
     /* Hidden only once the fill has run back to nothing. */
-    transition: stroke-dashoffset 400ms ease-out, stroke-opacity 0s linear 400ms;
+    transition:
+        stroke-dashoffset 400ms ease-out,
+        offset-distance 400ms ease-out,
+        opacity 0s linear 400ms;
 }
 
 /* With nothing logged, the line stands where the figures will, as tall. */

@@ -46,66 +46,67 @@ fn dash(fraction: f64, caps: f64, gap: f64, length: f64) -> f64 {
     (drawn - caps * percent).max(SLIVER)
 }
 
-/// The strokes that trace a fill's end, stacked widest first: each one's width
-/// as a share of the ring's, and the height above the ring's line, as a share
-/// of half its width, at which it meets the end's curve. SVG has only flat and
-/// round line ends, so the curve is drawn as steps, bunched where it turns
-/// hardest. On a squircle end no step is further than 0.03 of half the ring's
-/// width from the curve, half a pixel on a phone.
-const STEPS: [(f64, f64); 7] = [
-    (1.0, 0.995),
-    (0.98, 0.957),
-    (0.927, 0.892),
-    (0.856, 0.825),
-    (0.778, 0.715),
-    (0.633, 0.526),
-    (0.377, 0.0),
-];
-
 /// Degree of the superellipse a squircle ring's fill ends in, the straight
 /// bars' `--bar-ends`.
-const END_DEGREE: i32 = 4;
+const END_DEGREE: f64 = 4.0;
 
-/// The shape of a fill's two ends: how far each of the [`STEPS`] runs past the
-/// dash, as a share of half the ring's width.
+/// Points on each half of a cap's curve.
+const CAP_STEPS: u32 = 12;
+
+/// How far a cap runs back under the dash it closes, in box units, so no seam
+/// shows between them. Chromium sets a cap up to 0.35 off the dash's end.
+const CAP_LAP: f64 = 1.0;
+
+/// The shape of a fill's two ends: half a superellipse, as wide as the ring.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub(crate) struct Ends([f64; STEPS.len()]);
+pub(crate) struct Ends {
+    /// Degree of the superellipse: two is round, more is squarer.
+    degree: f64,
+    /// How far it runs past the dash, as a share of half the ring's width.
+    depth: f64,
+}
 
 impl Ends {
     /// The ends of a fill on a ring of `shape`.
     pub(crate) fn of(shape: RingShape) -> Self {
-        let superellipse = |degree: i32| {
-            STEPS.map(|(_, height)| (1.0 - height.powi(degree)).powf(f64::from(degree).recip()))
+        let (degree, depth) = match shape {
+            RingShape::Squircle => (END_DEGREE, 1.0),
+            RingShape::Circle => (2.0, 1.0),
+            RingShape::Square => (END_DEGREE, 0.0),
         };
-        Self(match shape {
-            RingShape::Squircle => superellipse(END_DEGREE),
-            RingShape::Circle => superellipse(2),
-            RingShape::Square => [0.0; STEPS.len()],
-        })
+        Self { degree, depth }
     }
 
     /// The ends `share` of the way from these to `to`.
     pub(crate) fn blend(self, to: Self, share: f64) -> Self {
-        let mut mixed = self.0;
-        for (past, end) in mixed.iter_mut().zip(to.0) {
-            *past += (end - *past) * share;
+        Self {
+            degree: self.degree + (to.degree - self.degree) * share,
+            depth: self.depth + (to.depth - self.depth) * share,
         }
-        Self(mixed)
     }
 
-    /// How far the tip runs past the dash.
-    fn depth(self) -> f64 {
-        self.0.into_iter().fold(0.0, f64::max)
+    /// The outline of the cap for a ring `stroke` wide, pointing right from
+    /// the end of a dash at the origin.
+    fn cap(self, stroke: f64) -> Vec<(f64, f64)> {
+        let half = stroke / 2.0;
+        let bend = |part: f64| part.abs().powf(2.0 / self.degree).copysign(part) * half;
+        let curve = (0..=2 * CAP_STEPS).map(|i| {
+            let turn = f64::from(i) / f64::from(CAP_STEPS) - 1.0;
+            let (sin, cos) = (turn * TAU / 4.0).sin_cos();
+            (bend(cos.max(0.0)) * self.depth, bend(sin))
+        });
+        std::iter::once((-CAP_LAP, -half))
+            .chain(curve)
+            .chain([(-CAP_LAP, half)])
+            .collect()
     }
 }
 
-/// One of the strokes a fill is drawn with.
+/// One of the lines a square fill is drawn with.
 #[derive(Debug, Clone, PartialEq)]
 struct Stroke {
-    /// The line it follows, from its start before twelve o'clock.
+    /// The line it follows.
     line: Vec<(f64, f64)>,
-    /// Its width, in box units.
-    width: f64,
     /// How long the line counts as, on a 100-long ring.
     path_length: f64,
     /// How much of its 100-long dash is shifted out of sight.
@@ -149,49 +150,11 @@ fn square_strokes(r: f64, stroke: f64, gap: f64, fraction: f64) -> Vec<Stroke> {
         Stroke {
             path_length: span(&line) * percent,
             line,
-            width: stroke,
             // Below nothing, the dash would start late.
             offset: (100.0 - dashed + start * percent).max(0.0),
         }
     })
     .collect()
-}
-
-/// The stacked strokes that fill `fraction` of the closed ring through
-/// `points`, with `ends`.
-///
-/// They follow the ring's own line and are dashed like any fill, so the ends
-/// ease with it and bend round the corners. Each narrower one starts further
-/// before twelve o'clock and stops further on. Their lines run a little past
-/// twelve, so a full ring overlaps itself there and shows no seam.
-fn strokes(points: &[(f64, f64)], ends: Ends, stroke: f64, gap: f64, fraction: f64) -> Vec<Stroke> {
-    let [top, next, ..] = points else {
-        return Vec::new();
-    };
-    let half = stroke / 2.0;
-    let length = perimeter(points);
-    let dashed = dash(fraction, ends.depth() * stroke, gap, length) / 100.0 * length;
-    let mut drawn = Vec::with_capacity(STEPS.len());
-    for ((width, _), past) in STEPS.into_iter().zip(ends.0) {
-        let past = past * half;
-        // Every shape runs level through twelve o'clock.
-        let line: Vec<_> = std::iter::once((top.0 - past, top.1))
-            .chain(points.iter().skip(1).copied())
-            .chain([*top, *next])
-            .collect();
-        let offset = if fraction >= 1.0 {
-            0.0
-        } else {
-            100.0 - (dashed + 2.0 * past) / span(&line) * 100.0
-        };
-        drawn.push(Stroke {
-            line,
-            width: width * stroke,
-            path_length: 100.0,
-            offset,
-        });
-    }
-    drawn
 }
 
 /// Degree of the superellipse the innermost squircle ring is drawn on. The
@@ -202,6 +165,9 @@ const INNERMOST: i32 = 5;
 /// Points on a ring's path. iOS `WebKit` ignores the dashes of a path with
 /// segments much shorter than these, and draws every ring full.
 const RING_STEPS: u32 = 184;
+
+/// How many of a ring's points each piece of its [`curve_d`] spans.
+const CURVE_STRIDE: u8 = 8;
 
 /// Points on the legend mark's path, which is never dashed, so it takes twice
 /// a ring's and stays smooth.
@@ -241,6 +207,39 @@ fn line_d(points: impl Iterator<Item = (f64, f64)>) -> String {
     d
 }
 
+/// The closed path through `points` as smooth curves, one for each
+/// [`CURVE_STRIDE`] of them: a quarter of the markup of [`path_d`]. Only for
+/// points that run smoothly, with no corner.
+fn curve_d(points: &[(f64, f64)]) -> String {
+    let stride = usize::from(CURVE_STRIDE);
+    // A curve's handle is a third of the way its points run at that end, and
+    // the points either side of it are two steps apart.
+    let reach = f64::from(CURVE_STRIDE) / 6.0;
+    let around = || points.iter().cycle();
+    let mut knots = around()
+        .skip(points.len().saturating_sub(1))
+        .zip(around())
+        .zip(around().skip(1))
+        .step_by(stride)
+        .take(points.len().div_ceil(stride).saturating_add(1))
+        .map(|((before, at), after)| {
+            let handle = ((after.0 - before.0) * reach, (after.1 - before.1) * reach);
+            (*at, handle)
+        });
+    let Some(((x, y), (dx, dy))) = knots.next() else {
+        return String::new();
+    };
+    let mut d = format!("M{x:.2} {y:.2}C{:.2} {:.2}", x + dx, y + dy);
+    for (i, ((x, y), (dx, dy))) in knots.enumerate() {
+        // `S` mirrors the handle before it, so only the first is written out.
+        let command = if i == 0 { ' ' } else { 'S' };
+        // Writing into a `String` cannot fail.
+        let _ = write!(d, "{command}{:.2} {:.2} {x:.2} {y:.2}", x - dx, y - dy);
+    }
+    d.push('Z');
+    d
+}
+
 /// The `steps` points of a [`squircle`], in order.
 fn squircle_points(
     steps: u32,
@@ -249,17 +248,30 @@ fn squircle_points(
     degree: i32,
     grow: f64,
 ) -> impl Iterator<Item = (f64, f64)> {
-    (0..steps).map(move |i| {
-        let (sin, cos) = (TAU * f64::from(i) / f64::from(steps)).sin_cos();
-        let reach =
-            r / (sin.abs().powi(degree) + cos.abs().powi(degree)).powf(f64::from(degree).recip());
-        let across = sin.abs().powi(degree.saturating_sub(1)).copysign(sin);
-        let up = cos.abs().powi(degree.saturating_sub(1)).copysign(cos);
-        let length = across.hypot(up);
-        (
-            c + reach * sin + grow * across / length,
-            c - reach * cos - grow * up / length,
-        )
+    (0..steps).map(move |i| squircle_at(TAU * f64::from(i) / f64::from(steps), c, r, degree, grow))
+}
+
+/// The point of a [`squircle`] seen at `angle` from the middle before it is
+/// moved out, clockwise from twelve o'clock.
+fn squircle_at(angle: f64, c: f64, r: f64, degree: i32, grow: f64) -> (f64, f64) {
+    let (sin, cos) = angle.sin_cos();
+    let reach =
+        r / (sin.abs().powi(degree) + cos.abs().powi(degree)).powf(f64::from(degree).recip());
+    let across = sin.abs().powi(degree.saturating_sub(1)).copysign(sin);
+    let up = cos.abs().powi(degree.saturating_sub(1)).copysign(cos);
+    let length = across.hypot(up);
+    (
+        c + reach * sin + grow * across / length,
+        c - reach * cos - grow * up / length,
+    )
+}
+
+/// The angles of a squircle ring's points, clockwise from twelve o'clock:
+/// half as far apart in the corners as on average, where the line turns.
+fn ring_angles() -> impl Iterator<Item = f64> {
+    (0..RING_STEPS).map(|i| {
+        let even = TAU * f64::from(i) / f64::from(RING_STEPS);
+        even + (4.0 * even).sin() / 8.0
     })
 }
 
@@ -280,9 +292,9 @@ fn square_points(steps: u32, c: f64, r: f64) -> impl Iterator<Item = (f64, f64)>
 pub(crate) fn outline(shape: RingShape, radius: f64, innermost: f64) -> Vec<(f64, f64)> {
     let half = BOX / 2.0;
     match shape {
-        RingShape::Squircle => {
-            squircle_points(RING_STEPS, half, innermost, INNERMOST, radius - innermost).collect()
-        }
+        RingShape::Squircle => ring_angles()
+            .map(|angle| squircle_at(angle, half, innermost, INNERMOST, radius - innermost))
+            .collect(),
         // A superellipse of degree two is a circle.
         RingShape::Circle => squircle_points(RING_STEPS, half, radius, 2, 0.0).collect(),
         RingShape::Square => square_points(RING_STEPS, half, radius).collect(),
@@ -349,13 +361,18 @@ fn fill_class(ring: Ring) -> String {
     format!("ring-fill ring-{key}{state}")
 }
 
-/// How much of a round-ended ring's 100-long dash is shifted out of sight.
-fn offset(ring: Ring, stroke: f64, gap: f64, length: f64) -> f64 {
-    100.0 - dash(ring.fraction(), stroke, gap, length)
+/// How much of a ring's 100-long dash is shifted out of sight, when its two
+/// caps add `caps` to it.
+fn offset(ring: Ring, caps: f64, gap: f64, length: f64) -> f64 {
+    100.0 - dash(ring.fraction(), caps, gap, length)
 }
 
 /// One ring drawn as a path through `points`: its faint track and its fill,
 /// which stops in `ends`.
+///
+/// SVG has only flat and round line ends, so any other is a cap of its own
+/// over a flat dash: one fixed at twelve o'clock, and one that rides the
+/// ring's line with the end of the dash and turns with it.
 #[component]
 pub(crate) fn PathRing(
     points: Vec<(f64, f64)>,
@@ -364,39 +381,56 @@ pub(crate) fn PathRing(
     gap: f64,
     ring: Ring,
 ) -> Element {
-    let is_round = ends == Ends::of(RingShape::Circle);
-    let round_offset = offset(ring, stroke, gap, perimeter(&points));
-    let fills = if is_round {
-        Vec::new()
-    } else if ends == Ends::of(RingShape::Square) {
-        let r = points.first().map_or(0.0, |top| BOX / 2.0 - top.1);
-        square_strokes(r, stroke, gap, ring.fraction())
+    let class = fill_class(ring);
+    let top = points.first().map_or(0.0, |top| top.1);
+    let d = if ends == Ends::of(RingShape::Squircle) {
+        curve_d(&points)
     } else {
-        strokes(&points, ends, stroke, gap, ring.fraction())
+        path_d(points.iter().copied())
     };
-    let d = path_d(points.into_iter());
-    rsx! {
+    let track = rsx! {
         path {
             class: "ring-track ring-{ring.period.key()}",
             d: "{d}",
             stroke_width: "{stroke}",
         }
-        if is_round {
-            path {
-                class: "{fill_class(ring)} ring-round",
-                d: "{d}",
-                stroke_width: "{stroke}",
-                "pathLength": "100",
-                style: "stroke-dashoffset: {round_offset:.2}",
+    };
+    if ends == Ends::of(RingShape::Square) {
+        return rsx! {
+            {track}
+            for fill in square_strokes(BOX / 2.0 - top, stroke, gap, ring.fraction()) {
+                path {
+                    class: "{class}",
+                    d: line_d(fill.line.into_iter()),
+                    stroke_width: "{stroke}",
+                    "pathLength": "{fill.path_length:.3}",
+                    style: "stroke-dashoffset: {fill.offset:.2}",
+                }
             }
+        };
+    }
+    let is_round = ends == Ends::of(RingShape::Circle);
+    let offset = offset(ring, ends.depth * stroke, gap, perimeter(&points));
+    let cap = path_d(ends.cap(stroke).into_iter());
+    rsx! {
+        {track}
+        path {
+            class: if is_round { "{class} ring-round" } else { "{class}" },
+            d: "{d}",
+            stroke_width: "{stroke}",
+            "pathLength": "100",
+            style: "stroke-dashoffset: {offset:.2}",
         }
-        for fill in fills {
+        if !is_round {
             path {
-                class: fill_class(ring),
-                d: line_d(fill.line.into_iter()),
-                stroke_width: "{fill.width:.2}",
-                "pathLength": "{fill.path_length:.3}",
-                style: "stroke-dashoffset: {fill.offset:.2}",
+                class: "{class} ring-cap",
+                d: "{cap}",
+                transform: "translate({BOX / 2.0} {top:.2}) scale(-1 1)",
+            }
+            path {
+                class: "{class} ring-cap",
+                d: "{cap}",
+                style: "offset-path: path('{d}'); offset-distance: {100.0 - offset:.2}%",
             }
         }
     }
@@ -473,6 +507,28 @@ mod tests {
             .fold(f64::MAX, f64::min)
     }
 
+    /// The number `text` starts with.
+    fn number(text: &str) -> f64 {
+        let end = text
+            .find(|c: char| !c.is_ascii_digit() && c != '.')
+            .unwrap_or(text.len());
+        text.split_at(end).0.parse().unwrap()
+    }
+
+    /// The markup of a squircle ring through `points`, `count` of 100 full.
+    fn squircle_ring(points: Vec<(f64, f64)>, count: u32) -> String {
+        let (stroke, gap, _) = layout(3);
+        let ring = Ring {
+            period: crate::domain::counter::rings::Period::Day,
+            count,
+            target: 100,
+        };
+        let ends = Ends::of(RingShape::Squircle);
+        dioxus_ssr::render_element(rsx! {
+            PathRing { points, ends, stroke, gap, ring }
+        })
+    }
+
     #[test]
     fn a_fill_and_its_caps_match_the_share_and_only_a_met_ring_closes() {
         // A ring 120 long with a 12 stroke: the caps take 10 of its 100.
@@ -512,15 +568,26 @@ mod tests {
             span(&s.line) * on
         };
         for &radius in &radii {
-            let squircle = outline(RingShape::Squircle, radius, innermost);
-            let ends = Ends::of(RingShape::Squircle);
-            for share in [0.25, 0.36, 0.4, 0.65, 0.9] {
-                let tip_to_tip = strokes(&squircle, ends, stroke, gap, share)
+            for count in [25, 36, 40, 65, 90] {
+                let share = f64::from(count) / 100.0;
+                let squircle = outline(RingShape::Squircle, radius, innermost);
+                let length = perimeter(&squircle);
+                let html = squircle_ring(squircle, count);
+                // Every fill is an arc and two caps, the far one at its end.
+                let (_, offset) = html.split_once("stroke-dashoffset: ").unwrap();
+                let dashed = 100.0 - number(offset);
+                let (_, along) = html.split_once("offset-distance: ").unwrap();
+                assert!((number(along) - dashed).abs() < 0.011, "cap at {share}");
+                let tip = Ends::of(RingShape::Squircle)
+                    .cap(stroke)
                     .iter()
-                    .map(drawn)
+                    .map(|p| p.0)
                     .fold(0.0, f64::max);
-                let want = share * perimeter(&squircle);
-                assert!((tip_to_tip - want).abs() < 1e-9, "squircle at {share}");
+                let tip_to_tip = dashed / 100.0 * length + 2.0 * tip;
+                assert!(
+                    (tip_to_tip - share * length).abs() < 0.03,
+                    "squircle at {share}"
+                );
 
                 let lines = square_strokes(radius, stroke, gap, share);
                 let begun = lines.iter().filter(|s| drawn(s) > 0.0).count();
@@ -529,10 +596,10 @@ mod tests {
                 let want = share * 8.0 * radius;
                 assert!((tip_to_tip - want).abs() < 1e-9, "square at {share}");
             }
-            for full in strokes(&squircle, ends, stroke, gap, 1.0)
-                .iter()
-                .chain(&square_strokes(radius, stroke, gap, 1.0))
-            {
+            let full = squircle_ring(outline(RingShape::Squircle, radius, innermost), 100);
+            assert!(full.contains("stroke-dashoffset: 0.00"), "{full}");
+            assert!(full.contains("offset-distance: 100.00%"), "{full}");
+            for full in &square_strokes(radius, stroke, gap, 1.0) {
                 assert!(full.offset >= 0.0, "a gap at the start");
                 assert!((drawn(full) - span(&full.line)).abs() < 1e-9);
             }
@@ -541,23 +608,47 @@ mod tests {
 
     #[test]
     fn a_squircle_fill_ends_in_the_bars_curve() {
-        // Each step's two corners stay by the curve |x|^4 + |y|^4 = 1.
-        let curve: Vec<_> = (0..=2000)
-            .map(|i| (TAU / 4.0 * f64::from(i) / 2000.0).sin_cos())
-            .map(|(sin, cos)| (sin.sqrt(), cos.sqrt()))
-            .collect();
-        let off = |x: f64, y: f64| {
-            curve
-                .iter()
-                .map(|c| (c.0 - x).hypot(c.1 - y))
-                .fold(f64::MAX, f64::min)
-        };
-        let Ends(past) = Ends::of(RingShape::Squircle);
-        for (at, (&x, (width, _))) in past.iter().zip(STEPS).enumerate() {
-            assert!(off(x, width) < 0.031, "step {at}");
-            if let Some((inner, _)) = STEPS.get(at + 1) {
-                assert!(off(x, *inner) < 0.031, "step {at}, inside");
+        // The cap, halfway along each side too, stays by |x|^4 + |y|^4 = 1.
+        let cap = Ends::of(RingShape::Squircle).cap(2.0);
+        let curve = cap.get(1..cap.len() - 1).unwrap();
+        for (a, b) in curve.iter().zip(curve.iter().skip(1)) {
+            let mid = (f64::midpoint(a.0, b.0), f64::midpoint(a.1, b.1));
+            for (x, y) in [*a, mid] {
+                let size = (x.powi(4) + y.powi(4)).powf(0.25);
+                assert!((size - 1.0).abs() < 0.01, "({x}, {y}) at {size}");
             }
+        }
+        // Its back is flat, as wide as the ring and under the dash.
+        assert_eq!(cap.first(), Some(&(-CAP_LAP, -1.0)));
+        assert_eq!(cap.last(), Some(&(-CAP_LAP, 1.0)));
+    }
+
+    #[test]
+    fn a_squircle_rings_curves_stay_on_its_line() {
+        let (_, _, radii) = layout(3);
+        let innermost = *radii.last().unwrap();
+        for &radius in &radii {
+            let line = outline(RingShape::Squircle, radius, innermost);
+            let d = curve_d(&line);
+            let numbers: Vec<f64> = d
+                .split(['M', 'C', 'S', 'Z', ' '])
+                .filter_map(|n| n.parse().ok())
+                .collect();
+            let (start, rest) = numbers.split_at(4);
+            let mut from = (start[0], start[1]);
+            let mut handle = (start[2], start[3]);
+            for piece in rest.chunks(4) {
+                let (back, to) = ((piece[0], piece[1]), (piece[2], piece[3]));
+                // Halfway along a curve.
+                let mid = |a: f64, b: f64, c: f64, d: f64| (a + 3.0 * (b + c) + d) / 8.0;
+                let at = (
+                    mid(from.0, handle.0, back.0, to.0),
+                    mid(from.1, handle.1, back.1, to.1),
+                );
+                assert!(distance(at, &line) < 0.08, "{radius}: {at:?}");
+                (from, handle) = (to, (2.0 * to.0 - back.0, 2.0 * to.1 - back.1));
+            }
+            assert!((from.0 - 50.0).hypot(from.1 - 50.0 + radius) < 0.02);
         }
     }
 
