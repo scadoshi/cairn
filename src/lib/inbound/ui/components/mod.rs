@@ -24,4 +24,5 @@ pub mod ring_stats;
 pub mod skeleton;
 pub mod stat_rows;
 pub mod steps;
+pub mod test_button;
 pub mod theme_drawer;

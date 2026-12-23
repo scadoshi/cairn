@@ -21,7 +21,7 @@ use router::Route;
 
 use crate::domain::counter::{self, Counter, CounterId, DayCount, Goal, Store};
 use crate::domain::date_format::DateFormat;
-use crate::domain::preferences::{CounterOrder, Preferences};
+use crate::domain::preferences::{CounterOrder, Preferences, RingShape};
 use crate::screens::home;
 use crate::screens::tally::{Runs, Tally};
 use crate::screens::toast::{Toast, ToastKind};
@@ -429,6 +429,8 @@ pub fn App() -> Element {
         // Drives the edge fades on sideways scrollers where CSS scroll
         // timelines are missing (the WKWebView), as the kit animates them elsewhere.
         document::Script { {orangui::SCROLL_FADE_JS} }
+        // Keeps the counter form's caret through its hints.
+        document::Script { {components::counter_form::KEEP_FIELD_JS} }
         // Last of the head elements: shows #main, which the launch config
         // hides, once every stylesheet above is in.
         orangui::BootReveal {}
@@ -460,9 +462,16 @@ pub fn App() -> Element {
 fn ThemeRoot(children: Element) -> Element {
     let follow = use_context::<orangui::ThemeFollow>();
     let class = follow.shown.read().css_class();
-    let font = use_prefs()().font.class();
+    let prefs = use_prefs()();
+    let font = prefs.font.class();
+    // The progress bars take their ends from the ring shape.
+    let bars = match prefs.ring_shape {
+        RingShape::Squircle => "bars-squircle",
+        RingShape::Circle => "bars-circle",
+        RingShape::Square => "bars-square",
+    };
     rsx! {
-        div { class: "theme-root {class} {font}", {children} }
+        div { class: "theme-root {class} {font} {bars}", {children} }
     }
 }
 

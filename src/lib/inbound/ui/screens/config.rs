@@ -8,7 +8,6 @@ use std::path::PathBuf;
 
 use chrono::{Local, Weekday};
 use dioxus::prelude::*;
-use dioxus_primitives::toast::{ToastOptions, use_toast};
 use orangui::icons::{self, DockIcon, EditIcon};
 use orangui::{
     ActionButton, AlertDialog, Button, ButtonVariant, DialogAction, HintBullet, HintBullets,
@@ -21,14 +20,15 @@ use crate::domain::date_format::DateFormat;
 use crate::domain::preferences::{
     self, AppIcon, Celebration, CounterOrder, Logo, Preferences, RingShape,
 };
-use crate::inbound::ui::components::celebration::{self, CelebrationHost};
+#[cfg(test)]
+use crate::inbound::ui::components::celebration::CelebrationHost;
 use crate::inbound::ui::components::choice::choices;
 use crate::inbound::ui::components::counter_hints::TextHint;
 use crate::inbound::ui::components::icon_drawer::{IconDrawer, IconHint};
 use crate::inbound::ui::components::ring_preview::RingPreview;
+use crate::inbound::ui::components::test_button::TestButton;
 use crate::inbound::ui::{
-    self, SaveError, SharedStore, TOAST_LIFE, bump_store_version, use_date_format, use_prefs,
-    use_store,
+    self, SaveError, SharedStore, bump_store_version, use_date_format, use_prefs, use_store,
 };
 use crate::outbound::{app_icon, paths};
 use crate::screens::config::{
@@ -250,28 +250,6 @@ fn Value(text: String, label: &'static str, onclick: EventHandler<()>) -> Elemen
     rsx! {
         span { class: "val", "{text}" }
         IconButton { label, path: icons::PENCIL, onclick: move |_| onclick.call(()) }
-    }
-}
-
-/// Plays `picked` as a goal would, saying and all, so a pick can be seen
-/// before a goal is met. Random steps through its rotation on each tap.
-#[component]
-fn TestButton(picked: Celebration) -> Element {
-    let toast = use_toast();
-    let host = use_context::<CelebrationHost>();
-    rsx! {
-        Button {
-            variant: ButtonVariant::Action,
-            class: "btn-test",
-            disabled: picked == Celebration::Off,
-            onclick: move |_| {
-                if let Some(line) = celebration::celebrate(host, picked) {
-                    toast.success(line, ToastOptions::default().duration(TOAST_LIFE));
-                }
-            },
-            DockIcon { path: icons::PLAY }
-            span { "Test" }
-        }
     }
 }
 

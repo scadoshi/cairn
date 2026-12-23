@@ -6,13 +6,14 @@
 use chrono::{Datelike, NaiveDate};
 use dioxus::prelude::*;
 use orangui::{
-    ActionDock, BottomSheet, DockAction, DockPlace, FieldLabel, HintBullet, HintBullets,
-    HintDialog, HintKey, SheetFrame, SheetWide, TextInput, icons,
+    ActionDock, BottomSheet, DockAction, DockPlace, FieldLabel, HintDialog, HintKey, HintLine,
+    SheetFrame, SheetWide, TextInput, icons,
 };
 
 use crate::domain::counter::{Counter, CounterName, Step, stats};
 use crate::domain::preferences::Celebration;
 use crate::inbound::ui::components::choice::choices;
+use crate::inbound::ui::components::test_button::TestButton;
 use crate::inbound::ui::{self, SharedStore, use_prefs, use_store};
 use crate::screens::counter_form::{
     Fields, FormErrors, GoalUnit, Mode, ValidCounter, Write, amount_typed,
@@ -187,11 +188,49 @@ fn use_revalidate_on_edit(state: CounterFormState) {
     });
 }
 
-/// The form body: each label left over its field, single choices as an even
-/// grid of option buttons, the derived rates under the period. Enter in a
-/// field calls `on_enter`, as the Save check does.
+/// Keeps the caret in a form field through its hints and the play button: a
+/// press on a `?`, on play or anywhere over an open hint leaves focus where it
+/// is, unless it lands on another field.
+pub(crate) const KEEP_FIELD_JS: &str = r#"
+if (!window.__cairnKeepField) {
+    window.__cairnKeepField = true;
+    document.addEventListener('mousedown', (e) => {
+        const field = document.activeElement;
+        if (!field || !field.matches('.counter-form input')) return;
+        const keeps = e.target.closest('.counter-form .info-button, .counter-form .btn-test, .hint-popover');
+        const hint = document.querySelector('.hint-popover[data-state="open"]');
+        if (keeps || (hint && !e.target.closest('input'))) e.preventDefault();
+    }, true);
+}
+"#;
+
+/// A field of the form, as its `?` names it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Field {
+    /// The name.
+    Name,
+    /// The goal amount and its period.
+    Goal,
+    /// The step.
+    Step,
+    /// The big step.
+    BigStep,
+    /// The goal animation.
+    Animation,
+}
+
+/// The form body: each label and its `?` over its field, single choices as an
+/// even grid of option buttons, the derived rates under the period. Enter in a
+/// field calls `on_enter`, as the Save check does, and a `?` calls `on_hint`.
+/// The play button beside Goal animation plays the pick, or `app_animation`
+/// for Default.
 #[component]
-pub fn CounterForm(state: CounterFormState, on_enter: EventHandler<()>) -> Element {
+pub fn CounterForm(
+    state: CounterFormState,
+    on_enter: EventHandler<()>,
+    #[props(default)] on_hint: EventHandler<Field>,
+    #[props(default)] app_animation: Celebration,
+) -> Element {
     let CounterFormState {
         name,
         amount,
@@ -221,35 +260,40 @@ pub fn CounterForm(state: CounterFormState, on_enter: EventHandler<()>) -> Eleme
     let errors = errors();
     let field_error = |message: &Option<String>| message.as_deref().map(ui::sentence_case);
 
+    // Enter in a text field saves. The labels sit outside, so Enter on a `?`
+    // opens its hint.
+    let enter = move |e: KeyboardEvent| {
+        if e.key() == Key::Enter {
+            e.prevent_default();
+            on_enter.call(());
+        }
+    };
+    let info = move |field: Field| EventHandler::new(move |_: MouseEvent| on_hint.call(field));
+    let played = celebration().unwrap_or(app_animation);
+
     rsx! {
         form { class: "counter-form", onsubmit: move |e| e.prevent_default(),
-            // Enter in a text field saves; on an option button it picks.
-            div {
-                class: "fields",
-                onkeydown: move |e| {
-                    if e.key() == Key::Enter {
-                        e.prevent_default();
-                        on_enter.call(());
-                    }
-                },
+            FieldLabel { label: "Name", for_id: "counter_name", on_info: info(Field::Name) }
+            div { class: "fields", onkeydown: enter,
                 TextInput {
-                value: name,
-                id: "counter_name",
-                label: "Name",
-                maxlength: CounterName::MAX_LEN,
-                error: field_error(&errors.name),
+                    value: name,
+                    id: "counter_name",
+                    maxlength: CounterName::MAX_LEN,
+                    error: field_error(&errors.name),
+                }
             }
+            FieldLabel { label: "Goal", for_id: "counter_goal", on_info: info(Field::Goal) }
             // A text field, not type=number: iOS WebKit drops keystrokes when a
             // number input's value is rewritten mid-typing, which a bound value
             // does on every key. inputmode still brings up the number pad.
-            TextInput {
-                value: amount,
-                id: "counter_goal",
-                label: "Goal",
-                inputmode: "numeric",
-                filter: move |typed: String| amount_typed(&typed),
-                error: field_error(&errors.goal),
-            }
+            div { class: "fields", onkeydown: enter,
+                TextInput {
+                    value: amount,
+                    id: "counter_goal",
+                    inputmode: "numeric",
+                    filter: move |typed: String| amount_typed(&typed),
+                    error: field_error(&errors.goal),
+                }
             }
             {choices("opts", [GoalUnit::Day, GoalUnit::Week, GoalUnit::Year], |u| u == unit(), |u| u.label().to_owned(), move |u| unit.set(u))}
             if let Some(parts) = preview {
@@ -261,17 +305,20 @@ pub fn CounterForm(state: CounterFormState, on_enter: EventHandler<()>) -> Eleme
                     }
                 }
             }
-            FieldLabel { label: "Step" }
+            FieldLabel { label: "Step", on_info: info(Field::Step) }
             {choices("opts five", Step::ALLOWED, |n| n == step(), |n| n.to_string(), move |n| step.set(n))}
             if let Some(e) = field_error(&errors.step) {
                 p { class: "form-error", "{e}" }
             }
-            FieldLabel { label: "Big step" }
+            FieldLabel { label: "Big step", on_info: info(Field::BigStep) }
             {choices("opts five", big_steps, |n| n == big_step(), |n| if n == 0 { "None".to_owned() } else { n.to_string() }, move |n| big_step.set(n))}
             if let Some(e) = field_error(&errors.big_step) {
                 p { class: "form-error", "{e}" }
             }
-            FieldLabel { label: "Goal animation" }
+            div { class: "label-line",
+                FieldLabel { label: "Goal animation", on_info: info(Field::Animation) }
+                TestButton { picked: played }
+            }
             {choices("opts four", animations, |c| c == celebration(), |c| c.map_or("Default", Celebration::label).to_owned(), move |c| celebration.set(c))}
             if let Some(e) = field_error(&errors.form) {
                 p { class: "form-error", "{e}" }
@@ -280,25 +327,44 @@ pub fn CounterForm(state: CounterFormState, on_enter: EventHandler<()>) -> Eleme
     }
 }
 
-/// What the drawer's ? says: one line per field.
+/// The hint of one field's `?`.
 #[component]
-fn FormHint(open: Signal<bool>) -> Element {
-    rsx! {
-        HintDialog { open, title: "Counter",
-            HintBullets {
-                HintBullet { "Name: what the counter is called, here and in its CSV export" }
-                HintBullet { "Goal is optional. Changing it leaves logged days alone" }
-                HintBullet { HintKey { "Per day" } " " HintKey { "Per week" } " " HintKey { "Per year" } " say what the goal counts; today's share follows from it" }
-                HintBullet { "Step is how much one tap adds, and minus takes off" }
-                HintBullet { "Big step adds a second pair of buttons, and has to be larger than the step" }
-                HintBullet { "Goal animation plays when this counter finishes its day. " HintKey { "Default" } " follows Settings" }
+fn FieldHint(open: Signal<bool>, which: Option<Field>) -> Element {
+    let Some(which) = which else {
+        return rsx! {};
+    };
+    match which {
+        Field::Name => rsx! {
+            HintDialog { open, title: "Name",
+                HintLine { "Name: what the counter is called, here and in its CSV export" }
             }
-        }
+        },
+        Field::Goal => rsx! {
+            HintDialog { open, title: "Goal",
+                HintLine { "Goal is optional. Changing it leaves logged days alone" }
+                HintLine { HintKey { "Per day" } " " HintKey { "Per week" } " " HintKey { "Per year" } " say what the goal counts; today's share follows from it" }
+            }
+        },
+        Field::Step => rsx! {
+            HintDialog { open, title: "Step",
+                HintLine { "Step is how much one tap adds, and minus takes off" }
+            }
+        },
+        Field::BigStep => rsx! {
+            HintDialog { open, title: "Big step",
+                HintLine { "Big step adds a second pair of buttons, and has to be larger than the step" }
+            }
+        },
+        Field::Animation => rsx! {
+            HintDialog { open, title: "Goal animation",
+                HintLine { "Goal animation plays when this counter finishes its day. " HintKey { "Default" } " follows Settings" }
+            }
+        },
     }
 }
 
-/// The drawer Create and Edit share: the form in `mode` under its title, its
-/// hint behind the header's ?, and Save as the check at its foot. Save, or
+/// The drawer Create and Edit share: the form in `mode` under its title, one
+/// hint for whichever field's `?` was pressed, and Save as the check at its foot. Save, or
 /// Enter in a field, checks and writes the counter, then calls `on_saved`
 /// and closes.
 #[component]
@@ -308,7 +374,8 @@ fn CounterDrawer(
     form: CounterFormState,
     on_saved: EventHandler<()>,
 ) -> Element {
-    let hint = use_signal(|| false);
+    let mut hint = use_signal(|| false);
+    let mut which = use_signal(|| None);
     let store = use_store();
     let prefs = use_prefs();
     let mut form = form;
@@ -318,14 +385,22 @@ fn CounterDrawer(
     });
     rsx! {
         SheetFrame { wide: SheetWide::Drawer,
-            BottomSheet { open, title: mode.title(), hint: Some(hint), closable: true,
-                CounterForm { state: form, on_enter: move |()| save.call(()) }
+            BottomSheet { open, title: mode.title(), closable: true,
+                CounterForm {
+                    state: form,
+                    on_enter: move |()| save.call(()),
+                    on_hint: move |field| {
+                        which.set(Some(field));
+                        hint.set(true);
+                    },
+                    app_animation: prefs().celebration,
+                }
                 ActionDock { place: DockPlace::Sheet,
                     SaveAction { name: form.name, save }
                 }
             }
         }
-        FormHint { open: hint }
+        FieldHint { open: hint, which: which() }
     }
 }
 
@@ -418,8 +493,13 @@ mod tests {
         assert!(html.contains("Create counter"), "{html}");
         assert_eq!(
             html.matches("page-header-corner").count(),
-            1,
-            "one ?, in the header: {html}"
+            0,
+            "no ? in the header: {html}"
+        );
+        assert_eq!(
+            html.matches(r#"class="info-button""#).count(),
+            5,
+            "one ? per field: {html}"
         );
         assert_eq!(
             html.matches(r#"class="opts five""#).count(),
