@@ -1586,17 +1586,17 @@ h2 {
     min-height: 60px;
 }
 
-/* A hint from the menu's icon row (the ! and the i) opens on its own once
-   the menu has closed: one card in the menu's place, at a drawer's top and
-   16px in from both screen edges, whatever spot the kit's placing script
-   found by the square that opened it. */
-:root .hint-popover:has(.menu-hint) {
-    top: calc(env(safe-area-inset-top, 0px) + 12px);
-    left: calc(env(safe-area-inset-left, 0px) + 16px);
-    right: calc(env(safe-area-inset-right, 0px) + 16px);
-    width: auto;
-    max-height: calc(100dvh - env(safe-area-inset-top, 0px) - 12px - env(safe-area-inset-bottom, 0px) - 16px);
-    translate: none;
+/* A dialog's buttons take no press for its first 400ms, so the second tap of a
+   quick double tap on whatever opened it never lands on one of them. */
+.alert-dialog[data-state="open"] .alert-dialog-actions {
+    animation: dialog-press-hold 400ms;
+}
+
+@keyframes dialog-press-hold {
+    from,
+    to {
+        pointer-events: none;
+    }
 }
 
 /* The menu is as tall as its rows up to the window, less the drawer's

@@ -322,8 +322,6 @@ pub fn App() -> Element {
     use_context_provider(TallyRun::new);
     // Made once, above the router, so the menu and Settings share it.
     let theme_drawer_open = components::theme_drawer::use_theme_drawer_open();
-    // The menu's ! and i hints, which open as the menu closes.
-    components::about::use_menu_hints();
     // The kit's page keys on a keyboard: `t` opens the Themes drawer, `g` `g` and Shift+G go to
     // the top and bottom of the screen.
     let no_steps = use_signal(|| false);
@@ -443,8 +441,6 @@ pub fn App() -> Element {
                 // The Themes drawer, beside the dialogs for the same reason:
                 // the folded menu would clip it.
                 components::theme_drawer::ThemeDrawer { open: theme_drawer_open }
-                // The menu's hints, here so they outlast the menu that opened them.
-                components::about::MenuHintDialogs {}
                 // Same reason as the dialogs: a fixed overlay inside a
                 // screen is clipped by the card or the scroll column.
                 components::celebration::CelebrationHostView {}
