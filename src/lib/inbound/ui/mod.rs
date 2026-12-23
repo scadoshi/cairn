@@ -435,8 +435,6 @@ pub fn App() -> Element {
         document::Script { {orangui::SCROLL_FADE_JS} }
         // Keeps the counter form's caret through its hints.
         document::Script { {components::counter_form::KEEP_FIELD_JS} }
-        // One Escape closes an open hint alone, and one tap moves it to another ?.
-        document::Script { {components::counter_hints::HINT_LAYER_JS} }
         // Last of the head elements: shows #main, which the launch config
         // hides, once every stylesheet above is in.
         orangui::BootReveal {}

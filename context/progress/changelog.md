@@ -14,7 +14,7 @@ Every entry added here also goes into portfolio's `src/changelog.rs` in the same
 - The Trends hint says Weeks and Months cover this year and what Active days and All days count, and the Ring shape hint names the counter's screen.
 - Themes open from the palette in the menu, and Settings no longer has a Theme row.
 - Drawers sit on the page color.
-- Every button has the same gray, and the menu's icons line up with its title.
+- Every button has the same gray and changes while held, and the menu's icons line up with its title.
 - A counter's screen draws its figures as rings and bars in place of rows of numbers.
 - A yellow tag on Home says how far behind pace the year is.
 - Goal rings and their color marks are squircles, and Settings has a Ring shape option for circles or squares, with a preview that morphs between them.
