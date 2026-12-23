@@ -63,9 +63,13 @@ impl Tally {
         }
     }
 
-    /// The note: "Pushups +3", or "Pushups -1".
+    /// The note: "Pushups +3", "Pushups -1", or "Pushups back where it was" for
+    /// a run whose taps cancel out.
     pub fn text(&self) -> String {
-        let sign = if self.change >= 0 { "+" } else { "-" };
+        if self.change == 0 {
+            return format!("{} back where it was", self.name);
+        }
+        let sign = if self.change > 0 { "+" } else { "-" };
         let change = format::thousands_i64(self.change.saturating_abs());
         format!("{} {sign}{change}", self.name)
     }
@@ -137,6 +141,15 @@ mod tests {
         }
         assert_eq!(run.absorb(tally("Pushups", -1)), Ok(()));
         assert_eq!(run.text(), "Pushups +3");
+    }
+
+    #[test]
+    fn a_run_that_cancels_out_says_so_and_counts_on_from_there() {
+        let mut run = tally("Short one", 1);
+        assert_eq!(run.absorb(tally("Short one", -1)), Ok(()));
+        assert_eq!(run.text(), "Short one back where it was");
+        assert_eq!(run.absorb(tally("Short one", 1)), Ok(()));
+        assert_eq!(run.text(), "Short one +1");
     }
 
     #[test]

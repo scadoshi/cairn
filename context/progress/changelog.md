@@ -43,6 +43,7 @@ Every entry added here also goes into portfolio's `src/changelog.rs` in the same
 - A goal counter on Home sets its figures in two rows of two beside the rings, with full numbers.
 - A counter's screen shows exact counts, so 99,999 of 100,000 no longer reads 100k.
 - A counter whose year goal is reached reads goal met, with nothing left to go today, and counts in Home's goals met.
+- A +1 then a -1 leaves a toast saying the counter is back where it was, in place of +0.
 
 ## 1.5.1, 2026-12-02
 
