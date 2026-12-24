@@ -399,10 +399,8 @@ pub fn App() -> Element {
         let cfg = theme.read().clone();
         let _ = persist_store.set_theme(&cfg);
     });
-    // Whatever sets the theme (Config's live preview, its Save or Back), the
-    // app wipes over to it; the shell draws this one, not `theme`.
-    let follow = orangui::use_theme_follow(theme, ".theme-root");
-    use_context_provider(|| follow);
+    // Whatever sets the theme, a change the reader made eases over the app.
+    orangui::use_theme_ease(".theme-root");
 
     rsx! {
         // user-scalable=no kills the double-tap zoom. This is an app, not a
@@ -455,15 +453,15 @@ pub fn App() -> Element {
     }
 }
 
-/// The element that carries the shown theme's class. The class sits here as
-/// well as on the screen, so the toast container, which mounts above the
-/// router, resolves the same palette instead of falling through to unset
-/// variables. Reading the theme here, not in [`App`], keeps a theme change
-/// from re-rendering the root and its head elements.
+/// The element that carries the theme's class, above the router, so the
+/// screens, the toasts and the dialogs all wear the one palette. Reading the
+/// theme here, not in [`App`], keeps a theme change from re-rendering the root
+/// and its head elements.
 #[component]
 fn ThemeRoot(children: Element) -> Element {
-    let follow = use_context::<orangui::ThemeFollow>();
-    let class = follow.shown.read().css_class();
+    let class = use_context::<Signal<orangui::ThemeConfig>>()
+        .read()
+        .css_class();
     let prefs = use_prefs()();
     let font = prefs.font.class();
     // The progress bars take their ends from the ring shape.
@@ -481,8 +479,6 @@ fn ThemeRoot(children: Element) -> Element {
 /// the menu behind its hamburger, over whatever the screen renders.
 #[component]
 pub fn Shell() -> Element {
-    let theme = use_context::<orangui::ThemeFollow>().shown;
-    let css_class = theme.read().css_class();
     let route = use_route::<Route>();
     let nav = use_navigator();
     let store = use_store();
@@ -519,7 +515,7 @@ pub fn Shell() -> Element {
     });
 
     rsx! {
-        div { class: "screen {css_class}",
+        div { class: "screen",
             components::navigation::screen_header::ScreenHeader {
                 title,
                 hint: hint.opener(),

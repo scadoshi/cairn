@@ -1613,35 +1613,6 @@ h2 {
     }
 }
 
-/* The menu is as tall as its rows up to the window, less the drawer's
-   insets. Past that the rows scroll with the drawers' edge fades and the
-   icon row stays at the foot. */
-.sheet-form-side > .bottom-sheet:has(.menu-drawer-body) {
-    max-height: calc(100dvh - env(safe-area-inset-top, 0px) - var(--sheet-side-inset-top) - env(safe-area-inset-bottom, 0px) - var(--sheet-side-inset));
-}
-
-.menu-drawer-body > .menu-rows {
-    -webkit-mask-image: linear-gradient(to bottom, transparent, #000 var(--fade-top), #000 calc(100% - var(--fade-bottom)), transparent);
-    mask-image: linear-gradient(to bottom, transparent, #000 var(--fade-top), #000 calc(100% - var(--fade-bottom)), transparent);
-}
-
-html[data-wiping] .menu-drawer-body > .menu-rows {
-    -webkit-mask-image: none;
-    mask-image: none;
-}
-
-@supports (animation-timeline: scroll()) {
-    .menu-drawer-body > .menu-rows {
-        animation:
-            scroll-fade-top linear both,
-            scroll-fade-bottom linear both;
-        animation-timeline: scroll(self block), scroll(self block);
-        animation-range:
-            0px 1.5rem,
-            calc(100% - 1.5rem) 100%;
-    }
-}
-
 .app-icon-tile {
     display: flex;
     align-items: center;
