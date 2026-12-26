@@ -7,10 +7,17 @@
 use dioxus::prelude::*;
 use orangui::{GhostText, HeatGhost, Skeleton, SkeletonBar};
 
+use crate::domain::counter::rings::Ring;
+use crate::domain::preferences::RingShape;
 use crate::inbound::ui::components::heatmap::WEEKS;
+use crate::inbound::ui::components::progress_rings::ProgressRings;
+use crate::inbound::ui::components::ring_stats::SHOWN;
 
 /// A figure's ghost, as wide as a four-digit one with its comma.
 const FIGURE: u16 = 5;
+
+/// A ring's key and the gap after it, in characters of the label it leads.
+const RING_KEY: u16 = 2;
 
 /// A year's heading ("2026").
 const YEAR_TITLE: u16 = 4;
@@ -91,9 +98,51 @@ fn SkeletonHeading(chars: u16) -> Element {
     }
 }
 
-/// One of Home's counter sections before the list is read.
+/// A goal's chips, each the read-only chip's box around a ghost as wide as a
+/// usual one's words, in the chip's own tone.
 #[component]
-pub fn CounterSkeleton() -> Element {
+fn SkeletonChips() -> Element {
+    rsx! {
+        div { class: "chips",
+            span { class: "stat-chip stat-chip-info ghost-box", GhostText { chars: chars("100/day") } }
+            span { class: "stat-chip stat-chip-info ghost-box", GhostText { chars: chars("36.5k/year") } }
+            span { class: "stat-chip stat-chip-progress ghost-box", GhostText { chars: chars("40 to go") } }
+        }
+    }
+}
+
+/// A goal's rings with nothing filled, in `shape`, beside the figures' ghosts.
+#[component]
+fn SkeletonRings(shape: RingShape) -> Element {
+    let rings = SHOWN.map(|period| Ring {
+        period,
+        count: 0,
+        target: 1,
+    });
+    let labels = SHOWN
+        .map(|period| chars(period.label()).saturating_add(RING_KEY))
+        .into_iter()
+        .chain([chars("lifetime")]);
+    rsx! {
+        div { class: "ring-stats",
+            ProgressRings { rings: rings.to_vec(), shape }
+            div { class: "ring-figures ring-grid",
+                for (i , label) in labels.enumerate() {
+                    div { key: "{i}", class: "ring-figure",
+                        span { class: "small muted", GhostText { chars: label } }
+                        b { GhostText { chars: FIGURE } }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// One of Home's counter sections before the list is read, as tall as a
+/// counter with a goal. One without a goal has no chips or rings, so it is
+/// shorter than this. `shape` is the outline the rings are set to.
+#[component]
+pub fn CounterSkeleton(#[props(default)] shape: RingShape) -> Element {
     rsx! {
         Skeleton { label: "Loading counters", class: "item",
             div { class: "h",
@@ -101,7 +150,8 @@ pub fn CounterSkeleton() -> Element {
                 span { class: "btn-action btn-icon ghost-box" }
                 span { class: "btn-action btn-icon ghost-box" }
             }
-            SkeletonRows { labels: vec!["lifetime", "this year", "today"] }
+            SkeletonChips {}
+            SkeletonRings { shape }
             SkeletonSteps {}
         }
     }
@@ -196,13 +246,33 @@ mod tests {
         );
         assert_eq!(
             html.matches("ghost-text").count(),
-            7,
-            "a name and three labels and figures: {html}"
+            12,
+            "a name, three chips, and four labels and figures: {html}"
         );
         assert_eq!(
             html.matches("ghost-box").count(),
-            6,
-            "the pencil, Open and four empty steps: {html}"
+            9,
+            "the pencil, Open, three chips and four empty steps: {html}"
+        );
+        assert_eq!(
+            html.matches("stat-chip ").count(),
+            3,
+            "the goal's chips, in their own box: {html}"
+        );
+        assert_eq!(
+            html.matches("ring-track").count(),
+            3,
+            "today, month and year: {html}"
+        );
+        assert_eq!(
+            html.matches("ring-empty").count(),
+            html.matches("ring-fill").count(),
+            "no ring shows a count: {html}"
+        );
+        assert_eq!(
+            html.matches(r#"class="ring-figure""#).count(),
+            4,
+            "the three periods and lifetime: {html}"
         );
     }
 

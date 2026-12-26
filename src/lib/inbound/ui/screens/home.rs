@@ -266,8 +266,10 @@ pub fn Home() -> Element {
                     p { class: "item form-error", "{e}" }
                 }
                 if loading {
-                    CounterSkeleton {}
-                    CounterSkeleton {}
+                    div { class: "counter-list",
+                        CounterSkeleton { shape: prefs().ring_shape }
+                        CounterSkeleton { shape: prefs().ring_shape }
+                    }
                 }
                 CounterList {
                     rows,

@@ -13,7 +13,7 @@ use crate::inbound::ui::components::stat_rows::{NothingLogged, Num, OverTotal};
 use crate::inbound::ui::{self, use_prefs};
 
 /// The periods each counter shows, innermost ring and first figure first.
-const SHOWN: [Period; 3] = [Period::Day, Period::Month, Period::Year];
+pub(crate) const SHOWN: [Period; 3] = [Period::Day, Period::Month, Period::Year];
 
 /// The rings and figures of `counter`, then the lifetime figure when
 /// `lifetime`. Until anything is logged, one muted line stands in for the

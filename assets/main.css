@@ -421,8 +421,8 @@ h2 {
     white-space: nowrap;
 }
 
-/* A label's ghost is as tall as its line, so the totals' room is exact. */
-.dash-figures .ring-figure > .small {
+/* A label's ghost is as tall as its line, so the figures' room is exact. */
+:is(.dash-figures, .ring-grid) > .ring-figure > .small {
     min-height: 1lh;
 }
 
