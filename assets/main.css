@@ -784,9 +784,19 @@ h2 {
 }
 
 /* A counter's pencil and open button, and their ghosts while Home loads, sit
-   together at the right end of its name line, apart from the name. */
+   together at the right end of its name line, apart from the name, and keep
+   their size. */
+:is(.counter-list, .skeleton) .h > .btn-icon {
+    flex: none;
+}
+
 :is(.counter-list, .skeleton) .h > h2 + .btn-icon {
     margin-left: auto;
+}
+
+/* The name wraps in the room they leave, inside a word when it must. */
+.counter-list .h > h2 {
+    overflow-wrap: anywhere;
 }
 
 /* ==================
