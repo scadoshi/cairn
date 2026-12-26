@@ -693,6 +693,22 @@ h2 {
     animation: reveal-in 0.45s ease-out both;
 }
 
+/* What the page opens with, and what replaces a skeleton, fades in where it
+   stands. */
+.in-place.reveal-pending {
+    transform: none;
+}
+
+.in-place:is(.reveal-in, .content-enter) {
+    animation-name: arrive-in-place;
+}
+
+@keyframes arrive-in-place {
+    from {
+        opacity: 0;
+    }
+}
+
 .reveal-pending .chart-line,
 .reveal-pending .chart-overlay,
 .reveal-pending .chart-dot,

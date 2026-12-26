@@ -57,6 +57,19 @@
         });
     }, { rootMargin: "0px 0px 30% 0px" });
 
+    // What the page opens with, and what replaces a skeleton, stands in its
+    // place from its first frame: it fades in without the rise. Below the
+    // screen no skeleton stood, so a card there still rises as it is reached.
+    function hold(root) {
+        root.querySelectorAll(".reveal:not([data-seen]), .content-enter").forEach(function (el) {
+            if (el.getBoundingClientRect().top < innerHeight) el.classList.add("in-place");
+        });
+    }
+
+    function isSkeleton(n) {
+        return n.nodeType === 1 && (n.classList.contains("skeleton") || !!n.querySelector(".skeleton"));
+    }
+
     function scan(root) {
         var list = root.querySelectorAll ? root.querySelectorAll(".reveal:not([data-seen])") : [];
         list.forEach(function (el) {
@@ -73,9 +86,11 @@
     // number just changes, since a roll on every tap read as broken.
     new MutationObserver(function (muts) {
         var added = [];
+        var loaded = muts.some(function (m) { return Array.from(m.removedNodes).some(isSkeleton); });
         muts.forEach(function (m) {
             m.addedNodes.forEach(function (n) {
                 if (n.nodeType !== 1) return;
+                if (loaded) hold(n);
                 scan(n);
                 if (!n.closest(".reveal-in")) return;
                 if (n.classList.contains("figure")) added.push(n);
@@ -91,11 +106,13 @@
 
     // Waits for the app to mount, then reveals what is in view.
     if (document.querySelector(".theme-root")) {
+        hold(document);
         scan(document);
     } else {
         var mount = new MutationObserver(function () {
             if (!document.querySelector(".theme-root")) return;
             mount.disconnect();
+            hold(document);
             scan(document);
         });
         mount.observe(document.documentElement, { subtree: true, childList: true });
