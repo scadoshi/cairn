@@ -639,6 +639,17 @@ h2 {
     margin: var(--space-2) 0 var(--space-5);
 }
 
+/* The figure's ghost takes the figure's box: its line and the room around
+   it, with the bar in the middle. The words' ghost takes only its line. */
+.odometer b .ghost-text {
+    display: block;
+    margin: calc(var(--space-2) + 0.1em) 0 calc(var(--space-5) + 0.1em);
+}
+
+.odometer .small .ghost-text {
+    margin: 0;
+}
+
 /* A heading with its ? after it, then what it heads. */
 .h {
     display: flex;
