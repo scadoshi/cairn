@@ -30,6 +30,9 @@ use crate::screens::toast::{Toast, ToastKind};
 pub const APP_VERSION: &str = env!("CARGO_PKG_VERSION");
 
 const MAIN_CSS: Asset = asset!("/assets/main.css");
+/// Keeps the page hidden until it stands where it will stay. A function to
+/// call with the font family and whether to wait for a status bar's room.
+const LAUNCH_JS: &str = include_str!("../../../../assets/launch.js");
 const ENTRANCE_JS: Asset = asset!("/assets/entrance.js");
 
 /// The store as the UI holds it: one shared handle behind both ports.
@@ -426,6 +429,10 @@ pub fn App() -> Element {
         document::Script { {orangui::SCROLL_FADE_JS} }
         // Keeps the counter form's caret through its hints.
         document::Script { {components::counter_form::KEEP_FIELD_JS} }
+        // Holds #main back until its typeface and the status bar's room are in too.
+        document::Script {
+            {format!("{LAUNCH_JS}({:?}, {});", saved_prefs.font.family(), cfg!(target_os = "ios"))}
+        }
         // Last of the head elements: shows #main, which the launch config
         // hides, once every stylesheet above is in.
         orangui::BootReveal {}

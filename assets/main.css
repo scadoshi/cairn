@@ -36,6 +36,12 @@ body {
     user-select: none;
 }
 
+/* The page waits until nothing in it will move: assets/launch.js takes the
+   class off. Important, over the inline opacity orangui's boot reveal sets. */
+.launching #main {
+    opacity: 0 !important;
+}
+
 input,
 textarea,
 select,
