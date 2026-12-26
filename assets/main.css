@@ -750,9 +750,9 @@ h2 {
     background: var(--accent-primary);
 }
 
-/* A counter's open button, and its ghost while Home loads, sits at the
-   right end of its name line, apart from the name and its pencil. */
-:is(.counter-list, .skeleton) .h > .btn-icon:last-child {
+/* A counter's pencil and open button, and their ghosts while Home loads, sit
+   together at the right end of its name line, apart from the name. */
+:is(.counter-list, .skeleton) .h > h2 + .btn-icon {
     margin-left: auto;
 }
 

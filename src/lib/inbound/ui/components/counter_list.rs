@@ -1,8 +1,8 @@
 //! The counter list, the main body of the home screen: each counter is a
-//! full-width section of the feed, its name with a pencil after it, its goal
-//! chips, its figures as rows biggest first, and its step buttons. The open
-//! button at the right of the name line opens the counter; the rest of the
-//! section is not a tap target.
+//! full-width section of the feed, its name, its goal chips, its figures as
+//! rows biggest first, and its step buttons. At the right of the name line
+//! sit a pencil that edits the counter and the button that opens it; the rest
+//! of the section is not a tap target.
 //!
 //! A section draws the row it is handed and reads nothing from the store; its
 //! taps go to Home's model (`screens::home`), which decides what they do.
