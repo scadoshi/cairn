@@ -403,13 +403,6 @@ pub fn App() -> Element {
     orangui::use_theme_ease(".theme-root");
 
     rsx! {
-        // user-scalable=no kills the double-tap zoom. This is an app, not a
-        // page: pinch and double-tap zoom just leave the layout stranded
-        // off-center with no way back.
-        document::Meta {
-            name: "viewport",
-            content: "width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover",
-        }
         document::Meta { name: "darkreader-lock" }
         // Both faces ship in the kit's bundle, @font-face and all.
         orangui::FontFaces {}

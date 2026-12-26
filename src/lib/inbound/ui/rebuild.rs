@@ -15,12 +15,21 @@ use orangui::{BOOT_BG, BOOT_HEAD};
 
 use super::{App, SharedStore, use_store};
 
+/// The viewport tag, in the page from its first paint. One added once the app
+/// is up arrives after it, and the status bar's room with it, so the whole
+/// page drops by that much.
+///
+/// `user-scalable=no` kills the double-tap zoom. This is an app, not a page:
+/// pinch and double-tap zoom just leave the layout stranded off-center with
+/// no way back.
+const VIEWPORT: &str = r#"<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">"#;
+
 /// The webview's launch config: dark before any HTML paints, `#main` hidden
 /// until the styles are in. The launch and a rebuilt window share it.
 pub fn webview_config() -> Config {
     Config::new()
         .with_background_color(BOOT_BG)
-        .with_custom_head(BOOT_HEAD.to_string())
+        .with_custom_head(format!("{VIEWPORT}{BOOT_HEAD}"))
 }
 
 /// The rebuild orangui calls after a kill: a new window with a fresh app on
