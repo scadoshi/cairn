@@ -11,7 +11,7 @@ Every entry added here also goes into portfolio's `src/changelog.rs` in the same
 - A second quick tap on Cancel, Close, Save or a counter's dots menu no longer presses what was behind the dialog, drawer or menu.
 - Each field in the Create and Edit counter drawer has its own ?, in place of one in the drawer's header.
 - A play button beside Goal animation in that drawer plays the pick, and play in Settings is now the size of the ? beside it.
-- Progress bars, and the fill inside the goal rings, take square, squircle or round ends from the Ring shape setting.
+- Progress bars, and the fill inside the goal rings, take square, squircle or round ends from the Ring shape setting, however short the bar.
 - On Vantablack, drawers, dialogs and menus have a faint edge.
 - A counter's Total, Per day, Active days and All days buttons sit under the trend chart, smaller than the chart picks.
 - The Trends hint says Weeks and Months cover this year and what Active days and All days count, and the Ring shape hint names the counter's screen.

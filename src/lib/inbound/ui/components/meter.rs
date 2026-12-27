@@ -25,10 +25,34 @@ pub fn Meter(
             if let Some(to) = headed {
                 div { class: "meter-ghost", style: "width: {to}%" }
             }
-            div { class: "meter-fill", style: "width: {filled}%" }
+            div {
+                class: if filled > 0.0 { "meter-fill" } else { "meter-fill meter-empty" },
+                style: "width: {filled}%",
+            }
             if let Some(at) = mark.map(percent) {
                 div { class: "meter-mark", style: "left: {at}%" }
             }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn fill_class(fill: f64) -> String {
+        let html = dioxus_ssr::render_element(rsx! {
+            Meter { fill, class: "meter-progress" }
+        });
+        let (_, rest) = html.split_once(r#"class="meter-fill"#).unwrap();
+        rest.split('"').next().unwrap().trim().to_owned()
+    }
+
+    #[test]
+    fn only_a_bar_with_nothing_in_it_is_empty() {
+        assert_eq!(fill_class(0.0), "meter-empty");
+        for fill in [1.0 / 10_000.0, 1.0 / 41.0, 0.5, 1.0] {
+            assert_eq!(fill_class(fill), "", "{fill}");
         }
     }
 }
