@@ -14,10 +14,9 @@ use chrono::Datelike;
 use dioxus::prelude::*;
 use dioxus::router::Navigator;
 use dioxus_primitives::toast::{Toasts, use_toast};
-use orangui::icons::{self, DockIcon, EditIcon};
 use orangui::{
     ActionDock, Button, ButtonVariant, Decode, DockAction, HintBullet, HintBullets, HintChip,
-    HintDialog, HintKey, use_on_resume, use_screen_hint,
+    HintDialog, icons, use_on_resume, use_screen_hint,
 };
 
 use crate::domain::counter::{Counter, CounterId, format};
@@ -229,7 +228,7 @@ pub fn Home() -> Element {
                             rows: vec![
                                 Stat::new("logged today", format::brief(across.logged_today)),
                                 if across.with_goals == 0 {
-                                    Stat::new("goals met", "0".into()).with_extra("no goals set".into())
+                                    Stat::new("goals met", "0".into())
                                 } else {
                                     {
                                         let met = Stat::new("goals met", across.goals_met.to_string())
@@ -289,20 +288,15 @@ pub fn Home() -> Element {
         HintDialog { open: hint_open, title: "Counters",
             HintBullets {
                 if empty {
-                    HintBullet { HintKey { DockIcon { path: icons::PLUS } } " at the bottom right starts a counter" }
                     HintBullet { "Give it a goal and its rings fill as you count" }
-                    HintBullet { "Up top adds every counter together once you log something" }
                 } else {
-                    HintBullet { HintKey { DockIcon { path: icons::ARROW_RIGHT } } " opens a counter" }
                     HintBullet { "Rings fill toward the goal for today, this month and this year" }
                     HintBullet {
                         HintChip { class: "stat-chip-progress", "40 to go" }
                         " is what today still owes, and turns into "
                         HintChip { class: "stat-chip-success", "goal met" }
                     }
-                    HintBullet { HintKey { EditIcon {} } " after a name edits that counter" }
                     HintBullet { "Up top is every counter added together" }
-                    HintBullet { HintKey { DockIcon { path: icons::PLUS } } " at the bottom right starts a counter" }
                 }
             }
         }
