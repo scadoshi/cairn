@@ -8,7 +8,7 @@ use std::path::PathBuf;
 
 use chrono::{Local, Weekday};
 use dioxus::prelude::*;
-use orangui::icons::{self, DockIcon, EditIcon};
+use orangui::icons::{self, EditIcon};
 use orangui::{
     ActionButton, AlertDialog, Button, ButtonVariant, DialogAction, HintBullet, HintBullets,
     HintDialog, HintKey, HintLine, IconButton, InfoButton, use_screen_hint,
@@ -125,7 +125,7 @@ pub fn Config() -> Element {
                         control: choices("chs", DateFormat::ALL, |d| d == date_format(), |d| d.label().to_owned(), move |d| date_format.set(d)),
                     }
                 }
-                Group { title: "When to count",
+                Group { title: "Calendar",
                     Row { label: "Day starts", topic: Topic::DayStarts, help,
                         control: choices("chs", Preferences::ROLLOVER_HOURS, |h| h == p.rollover_hour, rollover_label, move |h| pick(Pick::DayStarts(h))),
                     }
@@ -136,8 +136,8 @@ pub fn Config() -> Element {
                         control: choices("chs", WEEK, |d| preferences::rest_mask_has(p.rest_days, d), |d| weekday_name(d).get(..3).unwrap_or_default().to_owned(), move |d| pick(Pick::RestDay(d))),
                     }
                 }
-                Group { title: "Counter behavior",
-                    Row { label: "Sort counters", topic: Topic::SortCounters, help,
+                Group { title: "Counters",
+                    Row { label: "Sort", topic: Topic::SortCounters, help,
                         control: choices("chs", CounterOrder::ALL, |o| o == p.counter_order, |o| o.label().to_owned(), move |o| pick(Pick::Sort(o))),
                     }
                     Row { label: "Goal animation", topic: Topic::Celebration, help,
@@ -184,8 +184,7 @@ pub fn Config() -> Element {
             p { {CONFLICT_BODY} }
         }
         HintDialog { open: screen_hint_open, title: "Settings",
-            HintLine { "Settings only. Nothing here edits your counts" }
-            HintLine { "Tap any row's " HintKey { "?" } " to learn what it does" }
+            HintLine { "Nothing here edits your counts" }
         }
     }
 }
@@ -348,23 +347,22 @@ fn ConfigHintDialog(open: Signal<bool>, which: Option<Topic>) -> Element {
     match which {
         Topic::AppIcon => rsx! { IconHint { open } },
         Topic::Mark => {
-            rsx! { TextHint { open, title: "Mark", lines: &["Which letter sits at the top of the home screen", "It changes nothing but the drawing"] } }
+            rsx! { TextHint { open, title: "Mark", lines: &["Which letter sits at the top of the home screen"] } }
         }
         Topic::Font => {
-            rsx! { TextHint { open, title: "Font", lines: &["The typeface every word is set in", "The mark keeps its own, since it is drawn from that font's blocks"] } }
+            rsx! { TextHint { open, title: "Font", lines: &["The mark keeps its own, since it is drawn from that font's blocks"] } }
         }
         Topic::RingShape => {
-            rsx! { TextHint { open, title: "Ring shape", lines: &["The outline of each counter's goal rings on Home and on its own screen, and of the marks beside their figures", "They fill the same way in every shape"] } }
+            rsx! { TextHint { open, title: "Ring shape", lines: &["The outline of each counter's goal rings on Home and on its own screen, and of the marks beside their figures"] } }
         }
         Topic::Celebration => rsx! {
             HintDialog { open, title: "Goal animation",
                 HintLine { "What plays when a counter finishes its day, clears the whole day, or passes another tenth of its year" }
                 HintLine { "A counter can pick its own from its " HintKey { EditIcon {} } " drawer" }
-                HintLine { HintKey { DockIcon { path: icons::PLAY } } " plays the one picked" }
             }
         },
         Topic::Dates => {
-            rsx! { TextHint { open, title: "Dates", lines: &["How every date is written"], keys: &[("MM/DD/YY", "month first"), ("DD/MM/YY", "day first")] } }
+            rsx! { TextHint { open, title: "Dates", lines: &[], keys: &[("MM/DD/YY", "month first"), ("DD/MM/YY", "day first")] } }
         }
         Topic::DayStarts => {
             rsx! { TextHint { open, title: "Day starts", lines: &["When a new day begins. Taps after midnight but before this hour count for the day before", "Changing it re-sorts past taps. Totals don't move"] } }
@@ -376,10 +374,10 @@ fn ConfigHintDialog(open: Signal<bool>, which: Option<Topic>) -> Element {
             rsx! { TextHint { open, title: "Rest days", lines: &["Days you don't train. They don't count against consistency, and a streak steps over them", "Logging on one still counts"] } }
         }
         Topic::SortCounters => {
-            rsx! { TextHint { open, title: "Sort counters", lines: &[], keys: &[("Created", "oldest first"), ("Name", "A to Z"), ("Most active", "this year's total"), ("Lifetime", "all-time total")] } }
+            rsx! { TextHint { open, title: "Sort", lines: &[], keys: &[("Created", "oldest first"), ("Name", "A to Z"), ("Most active", "this year's total"), ("Lifetime", "all-time total")] } }
         }
         Topic::ConfirmMinus => {
-            rsx! { TextHint { open, title: "Confirm minus", lines: &["Every minus button asks first. Worth it when the step is big", "Minus only touches today and never goes below zero"] } }
+            rsx! { TextHint { open, title: "Confirm minus", lines: &["Every minus button asks first", "Minus only touches today and never goes below zero"] } }
         }
         Topic::Backup => rsx! {
             HintDialog { open, title: "Backup",

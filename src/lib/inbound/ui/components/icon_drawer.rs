@@ -30,7 +30,6 @@ fn mode_pick(shown: &Pick, is_dark: bool) -> Option<Pick> {
 pub fn IconHint(open: Signal<bool>) -> Element {
     rsx! {
         HintDialog { open, title: "App icon",
-            HintLine { "The icon on your home screen, in any theme's colors" }
             HintLine { HintKey { "Match theme" } " keeps it in your theme as you change it" }
         }
     }

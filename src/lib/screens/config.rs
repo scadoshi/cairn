@@ -54,7 +54,7 @@ pub enum Pick {
     WeekStarts(Weekday),
     /// Rest days: a day, which flips.
     RestDay(Weekday),
-    /// Sort counters: the order.
+    /// Sort: the order.
     Sort(CounterOrder),
     /// Goal animation: the animation.
     Animation(Celebration),

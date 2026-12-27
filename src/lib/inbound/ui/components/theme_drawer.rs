@@ -81,7 +81,6 @@ pub fn DrawerError(error: Option<String>) -> Element {
 fn ThemeHint(open: Signal<bool>) -> Element {
     rsx! {
         HintDialog { open, title: "Theme",
-            HintLine { "The app's palette. It changes as you tap" }
             HintLine { "The last four are color blind modes" }
             HintLine { HintKey { ModeIcon { dark: false } } " " HintKey { ModeIcon { dark: true } } " switch between the theme's two palettes" }
         }
