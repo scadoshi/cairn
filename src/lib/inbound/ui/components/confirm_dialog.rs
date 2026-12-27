@@ -17,8 +17,8 @@ pub fn ConfirmDialog(
     open: Signal<bool>,
     /// Dialog heading.
     title: String,
-    /// What the action will do, in plain words.
-    body: String,
+    /// What the action will do, in plain words, where the title leaves it unsaid.
+    body: Option<String>,
     /// Label for the destructive button.
     confirm_label: String,
     on_confirm: EventHandler<()>,
@@ -63,7 +63,9 @@ pub fn ConfirmDialog(
             open,
             title,
             actions: vec![DialogAction::Dismiss("Cancel".into()), confirm.into()],
-            p { "{body}" }
+            if let Some(body) = body {
+                p { "{body}" }
+            }
         }
     }
 }

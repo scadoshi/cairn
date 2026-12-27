@@ -74,8 +74,7 @@ pub fn Steps(
         }
         ConfirmDialog {
             open,
-            title: format!("Take {take} off {name}?"),
-            body: "This subtracts from today's count.".to_string(),
+            title: format!("Take {take} off today's {name}?"),
             confirm_label: format!("Take {take}"),
             on_confirm: move |()| on_tap.call(asking()),
         }
