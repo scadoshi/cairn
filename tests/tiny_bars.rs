@@ -24,6 +24,17 @@ fn an_empty_fill_has_no_width() {
 }
 
 #[test]
+fn the_first_of_anything_grows_in() {
+    let empty = rule(".meter-fill.meter-empty").expect("the empty fill's rule");
+    assert_eq!(value(&empty.body, "opacity").as_deref(), Some("0"));
+    let fill = rule(".meter-fill").expect("the fill's rule");
+    let eased = value(&fill.body, "transition").expect("the fill's transition");
+    for part in ["width", "opacity", "transform"] {
+        assert!(eased.contains(part), "{part} eases: {eased}");
+    }
+}
+
+#[test]
 fn no_layer_squares_off_a_short_squircle_bar() {
     let layers = rules()
         .into_iter()

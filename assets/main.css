@@ -1429,13 +1429,23 @@ h2 {
 
 .meter-fill {
     background: var(--ring);
-}
-
-/* Nothing to show. It runs back to its shortest first, then goes. */
-.meter-fill.meter-empty {
-    min-width: 0;
+    transform-origin: left center;
     transition:
         width 400ms ease-out,
+        opacity 200ms ease-out,
+        transform 200ms ease-out;
+}
+
+/* Nothing to show. It runs back to its shortest and shrinks out; the first of
+   anything grows in the same way. */
+.meter-fill.meter-empty {
+    min-width: 0;
+    opacity: 0;
+    transform: scale(0.4);
+    transition:
+        width 400ms ease-out,
+        opacity 200ms ease-out 200ms,
+        transform 200ms ease-out 200ms,
         min-width 0s linear 400ms;
 }
 
