@@ -8,8 +8,8 @@ use dioxus::router::Navigator;
 use dioxus_primitives::toast::{Toasts, use_toast};
 use orangui::icons::{self, DockIcon, EditIcon};
 use orangui::{
-    ActionDock, DockAction, HintBullet, HintBullets, HintDialog, HintKey, HintLine, MORE_DOTS,
-    MoreMenuItem, use_screen_hint,
+    ActionDock, DockAction, HintBullet, HintBullets, HintDialog, HintKey, MORE_DOTS, MoreMenuItem,
+    use_screen_hint,
 };
 
 use crate::domain::counter::{self, CounterId, StoreError};
@@ -190,7 +190,7 @@ pub fn CounterScreen(id: i64) -> Element {
     let Some(c) = counter else {
         return rsx! {
             div { class: "screen-content",
-                p { class: "item muted", "No counter with id {id}." }
+                p { class: "item muted", "Counter not found" }
             }
         };
     };
@@ -232,9 +232,7 @@ pub fn CounterScreen(id: i64) -> Element {
         }
         CounterHintDialog { open: hints.open, which: (hints.which)() }
         HintDialog { open: hint_open, title: "One counter",
-            HintLine { "The big number is everything you have ever logged here" }
             HintBullets {
-                HintBullet { "Tap a section's " HintKey { "?" } " for what it shows" }
                 HintBullet { "Subtracting stops at zero" }
                 HintBullet { HintKey { EditIcon {} } " at the bottom right edits the counter" }
                 HintBullet { HintKey { DockIcon { path: MORE_DOTS } } " beside the name deletes the counter and its whole history" }

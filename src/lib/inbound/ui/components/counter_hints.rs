@@ -58,7 +58,7 @@ pub(crate) fn CounterHintDialog(open: Signal<bool>, which: Option<CounterHint>) 
     };
     match which {
         CounterHint::Days => {
-            rsx! { TextHint { open, title: "Every day", lines: &["The last year, a column per week, each day shaded by how it ranks against your other logged days", "Tap a day for its count. The grid scrolls; it opens on the newest weeks"] } }
+            rsx! { TextHint { open, title: "Every day", lines: &["The last year, a column per week, each day shaded by how it ranks against your other logged days", "Tap a day for its count"] } }
         }
         CounterHint::Year => {
             rsx! { TextHint { open, title: "This year", lines: &["The bar is this year so far, running to the goal when there is one", "The mark is where the goal says you should be today. The dashed part is where this pace lands by December"] } }
@@ -73,7 +73,6 @@ pub(crate) fn CounterHintDialog(open: Signal<bool>, which: Option<CounterHint>) 
                     HintBullet { HintKey { "Active days" } " and " HintKey { "All days" } " on Hour: average over days with taps, or over every day since the first tap" }
                     HintBullet { "The dashed line is the direction over the whole series" }
                     HintBullet { "The band is one standard deviation either side of the average, so a narrow band is a steady habit" }
-                    HintBullet { "Weekday and Hour have no direction, only a shape" }
                 }
             }
         },
@@ -82,7 +81,6 @@ pub(crate) fn CounterHintDialog(open: Signal<bool>, which: Option<CounterHint>) 
         }
         CounterHint::ByYear => rsx! {
             HintDialog { open, title: "By year",
-                HintLine { "Every year since the first tap" }
                 HintLine { "Each bar is a year's total, against your biggest year" }
             }
         },
