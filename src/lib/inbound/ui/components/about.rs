@@ -37,7 +37,7 @@ pub fn AboutButton() -> Element {
                 DialogAction::Dismiss(CLOSE.into()),
                 DialogAction::Link { label: "scottyfermo.com".into(), href: SITE_URL.into() },
             ],
-            p { "I made Cairn as a personal tool. My other projects are on my site." }
+            p { "I made Cairn as a personal tool." }
         }
     }
 }

@@ -6,6 +6,7 @@ Every entry added here also goes into portfolio's `src/changelog.rs` in the same
 
 ## Unreleased
 
+- Shorter headings, labels and hints across the app, and the minus dialog says in its title that it takes from today.
 - A picked theme slides the marker to its row, then the new colors fade in, in place of a sweep across the screen.
 - A second quick tap on Cancel, Close, Save or a counter's dots menu no longer presses what was behind the dialog, drawer or menu.
 - Each field in the Create and Edit counter drawer has its own ?, in place of one in the drawer's header.
