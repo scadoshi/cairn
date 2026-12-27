@@ -349,6 +349,11 @@ h2 {
     padding-inline: var(--panel-pad);
 }
 
+/* With no counters there are no rows, so the icons take the rows' place under the title. */
+.menu-rows:empty + .menu-icons {
+    padding-top: 0;
+}
+
 /* ==================
         dock
  ==================== */
