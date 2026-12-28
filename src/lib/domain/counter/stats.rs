@@ -58,8 +58,8 @@ pub struct YearSummary {
     /// Days in the year: 365 or 366.
     pub days_in_year: u32,
     /// Days the counter has had to log in this year through `today`: the
-    /// same as `days_elapsed`, except in the current year for a counter made
-    /// this year, where it runs from the creation day, that day included.
+    /// same as `days_elapsed`, except in the year the counter was made, where
+    /// it runs from the creation day, that day included.
     pub days_counted: u32,
     /// `total / days_counted`.
     pub per_day: f64,
@@ -217,9 +217,13 @@ fn summarize_year(
         std::cmp::Ordering::Greater => 0,
         std::cmp::Ordering::Equal => today.ordinal(),
     };
-    let days_counted = match start_this_year(created_on, today) {
-        Some(start) if year == today.year() => days_elapsed.saturating_sub(start).saturating_add(1),
-        Some(_) | None => days_elapsed,
+    let start = created_on.min(today);
+    let days_counted = if start.year() == year {
+        days_elapsed
+            .saturating_sub(start.ordinal())
+            .saturating_add(1)
+    } else {
+        days_elapsed
     };
     let pace = match goal {
         Some(g) if year == today.year() => Some(pace_since(g, total, today, created_on)),
@@ -1263,6 +1267,19 @@ mod creation_day_tests {
             .take_while(|day| *day <= to)
             .map(|day| DayCount { day, count })
             .collect()
+    }
+
+    #[test]
+    fn a_first_year_keeps_its_rate_once_it_is_past() {
+        let made = d(2025, 7, 1);
+        let entries = every_day(made, d(2026, 1, 1), 10);
+        let s = summarize_since(&entries, None, made, d(2026, 1, 1), &Preferences::default());
+        let counted: Vec<_> = s.years.iter().map(|y| (y.year, y.days_counted)).collect();
+        // July 1 through December 31, then January 1 alone.
+        assert_eq!(counted, vec![(2026, 1), (2025, 184)]);
+        for y in &s.years {
+            assert!((y.per_day - 10.0).abs() < 1e-9, "{}: {}", y.year, y.per_day);
+        }
     }
 
     #[test]

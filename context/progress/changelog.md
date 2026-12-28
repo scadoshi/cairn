@@ -7,6 +7,7 @@ Every entry added here also goes into portfolio's `src/changelog.rs` in the same
 ## Unreleased
 
 - On Android, pressing Back on Home leaves the app instead of crashing it, and it opens again where you were.
+- By year keeps a counter's first year at its real daily average after New Year, counted from the day the counter was made.
 - The menu has a Home button, first in its row of icons, in place of the word Home at the top of the counters.
 - Shorter headings, labels and hints across the app, and the minus dialog says in its title that it takes from today.
 - A picked theme slides the marker to its row, then the new colors fade in, in place of a sweep across the screen.
