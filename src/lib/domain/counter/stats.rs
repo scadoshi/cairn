@@ -1357,12 +1357,17 @@ mod creation_day_tests {
             Some(Goal::per_year(1000).unwrap()),
         ] {
             for made in [d(2025, 3, 1), d(2025, 12, 31)] {
-                let since = summarize_since(&entries, goal, made, today, &prefs);
-                assert_eq!(
-                    since,
-                    summarize_with(&entries, goal, today, &prefs),
-                    "{goal:?} made {made}"
-                );
+                let mut since = summarize_since(&entries, goal, made, today, &prefs);
+                let whole = summarize_with(&entries, goal, today, &prefs);
+                // The first year alone counts from the creation day.
+                for (first, full) in since.years.iter_mut().zip(&whole.years) {
+                    if first.year == made.year() {
+                        assert_eq!(first.days_counted, 366 - made.ordinal(), "made {made}");
+                        first.days_counted = full.days_counted;
+                        first.per_day = full.per_day;
+                    }
+                }
+                assert_eq!(since, whole, "{goal:?} made {made}");
                 assert_eq!(since.this_year.days_counted, since.this_year.days_elapsed);
             }
         }
