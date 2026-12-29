@@ -22,6 +22,7 @@ Every entry added here also goes into portfolio's `src/changelog.rs` in the same
 - A counter's Total, Per day, Active days and All days buttons sit under the trend chart, smaller than the chart picks.
 - The Trends hint says Weeks and Months cover this year and what Active days and All days count, and the Ring shape hint names the counter's screen.
 - Themes open from the palette in the menu, and Settings no longer has a Theme row.
+- Neovim is with the black and gray themes.
 - Drawers sit on the page color.
 - Every button has the same gray and changes while held, and the menu's icons line up with its title.
 - A counter's screen draws its figures as rings and bars in place of rows of numbers.
