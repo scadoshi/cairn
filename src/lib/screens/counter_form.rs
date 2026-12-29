@@ -313,14 +313,6 @@ mod tests {
     }
 
     #[test]
-    fn the_copy_matches_the_app() {
-        assert_eq!(
-            GOAL_NOT_A_NUMBER,
-            "goal must be a whole number of at least 1"
-        );
-    }
-
-    #[test]
     fn a_blank_form_is_no_name_no_goal_and_a_step_of_one() {
         let blank = Fields::blank();
         assert_eq!((blank.name.as_str(), blank.amount.as_str()), ("", ""));

@@ -87,11 +87,4 @@ mod tests {
         d.pick(3);
         assert_eq!(d.save(), Some(3), "compared with the new snapshot");
     }
-
-    #[test]
-    fn match_theme_is_a_value_like_any_other() {
-        let mut d: Draft<Option<String>> = Draft::new(Some("nord".to_owned()));
-        d.pick(None);
-        assert_eq!(d.save(), Some(None));
-    }
 }

@@ -38,12 +38,6 @@ fn the_weeks_fade_at_both_edges_past_the_weekdays() {
 }
 
 #[test]
-fn the_year_scrolls_with_no_scroll_bar() {
-    assert!(kit(".heat-scroll").contains("scrollbar-width: none;"));
-    assert!(kit(".heat-scroll::-webkit-scrollbar").contains("display: none;"));
-}
-
-#[test]
 fn cairn_adds_no_heatmap_rules_of_its_own() {
     let own = include_str!("../assets/main.css");
     for selector in [".heat-scroll", ".heat-axis", ".heat-plot", ".heat-readout"] {

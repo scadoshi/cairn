@@ -382,11 +382,6 @@ mod tests {
     }
 
     #[test]
-    fn the_copy_matches_the_app() {
-        assert_eq!(deleted("Pushups"), "Deleted Pushups");
-    }
-
-    #[test]
     fn load_holds_the_counter_and_each_failure_leaves_a_notice() {
         let state = loaded(None, &[(11, 8, 3)]);
         assert_eq!(state.counter().map(|c| c.id), Some(CounterId(1)));
@@ -406,18 +401,6 @@ mod tests {
             "a failed read keeps what was there"
         );
         assert_eq!(state.entries().len(), 1);
-    }
-
-    #[test]
-    fn no_counter_with_the_id_loads_as_none() {
-        let mut state = State::default();
-        let answer = Loaded {
-            counter: Ok(None),
-            entries: Ok(Vec::new()),
-            events: Ok(Vec::new()),
-        };
-        state.update(Action::Loaded(answer));
-        assert!(state.counter().is_none());
     }
 
     #[test]

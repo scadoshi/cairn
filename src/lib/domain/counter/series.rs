@@ -3,7 +3,7 @@
 
 use std::collections::BTreeMap;
 
-use chrono::{Datelike, Duration, NaiveDate, Timelike, Weekday};
+use chrono::{Datelike, Duration, NaiveDate, Timelike};
 
 use super::{DayCount, Event};
 use crate::domain::preferences::Preferences;
@@ -69,17 +69,6 @@ pub fn this_week(entries: &[DayCount], today: NaiveDate, prefs: &Preferences) ->
     out
 }
 
-/// Total for the seven days ending `end` inclusive.
-pub fn window_total(entries: &[DayCount], end: NaiveDate, days: i64) -> u32 {
-    let start = end
-        .checked_sub_signed(Duration::days(days.saturating_sub(1)))
-        .unwrap_or(NaiveDate::MIN);
-    entries
-        .iter()
-        .filter(|e| e.day >= start && e.day <= end)
-        .fold(0u32, |acc, e| acc.saturating_add(e.count))
-}
-
 /// The biggest week of all time, keyed by its first day; `None` with nothing
 /// logged.
 pub fn best_week(entries: &[DayCount], prefs: &Preferences) -> Option<DayCount> {
@@ -132,19 +121,6 @@ pub fn weekday_average(entries: &[DayCount]) -> [Option<f64>; 7] {
 
 /// Short weekday names, Monday first, for chart labels.
 pub const WEEKDAYS: [&str; 7] = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-
-/// The weekday of `day`, as an index into [`WEEKDAYS`].
-pub fn weekday_index(day: NaiveDate) -> usize {
-    match day.weekday() {
-        Weekday::Mon => 0,
-        Weekday::Tue => 1,
-        Weekday::Wed => 2,
-        Weekday::Thu => 3,
-        Weekday::Fri => 4,
-        Weekday::Sat => 5,
-        Weekday::Sun => 6,
-    }
-}
 
 /// Total per week, keyed by its first day, for the weeks touching `year`.
 pub fn weekly_totals(
@@ -383,7 +359,7 @@ pub fn hourly_average(events: &[Event], basis: HourlyBasis) -> [f64; 24] {
 
 #[cfg(test)]
 mod tests {
-    use chrono::NaiveTime;
+    use chrono::{NaiveTime, Weekday};
 
     use super::*;
 
@@ -437,23 +413,12 @@ mod tests {
     }
 
     #[test]
-    fn window_total_is_inclusive() {
-        let t = window_total(
-            &[e(2026, 9, 10, 1), e(2026, 9, 11, 2), e(2026, 9, 17, 4)],
-            d(2026, 9, 17),
-            7,
-        );
-        assert_eq!(t, 6);
-    }
-
-    #[test]
     fn weekday_average_groups_by_weekday() {
         // 14th and 21st are Mondays.
         let w = weekday_average(&[e(2026, 9, 14, 10), e(2026, 9, 21, 20), e(2026, 9, 15, 3)]);
         assert!((w[0].unwrap() - 15.0).abs() < f64::EPSILON);
         assert!((w[1].unwrap() - 3.0).abs() < f64::EPSILON);
         assert!(w[2].is_none());
-        assert_eq!(weekday_index(d(2026, 9, 20)), 6);
     }
 
     #[test]

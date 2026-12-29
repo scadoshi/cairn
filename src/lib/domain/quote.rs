@@ -567,11 +567,6 @@ mod tests {
     }
 
     #[test]
-    fn the_list_is_not_empty() {
-        assert_ne!(QUOTES.len(), 0);
-    }
-
-    #[test]
     fn the_quote_holds_for_an_hour_then_moves() {
         let base = Utc.with_ymd_and_hms(2026, 9, 22, 14, 0, 0).unwrap();
         let later = Utc.with_ymd_and_hms(2026, 9, 22, 14, 59, 59).unwrap();

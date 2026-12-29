@@ -72,16 +72,6 @@ pub fn brief(n: u32) -> String {
     }
 }
 
-/// [`compact`] for a signed value, keeping the sign.
-pub fn compact_i64(n: i64) -> String {
-    let magnitude = u32::try_from(n.unsigned_abs()).unwrap_or(u32::MAX);
-    if n < 0 {
-        format!("-{}", compact(magnitude))
-    } else {
-        compact(magnitude)
-    }
-}
-
 /// Same for a signed value, keeping the sign.
 pub fn thousands_i64(n: i64) -> String {
     let magnitude = u32::try_from(n.unsigned_abs()).unwrap_or(u32::MAX);
@@ -139,7 +129,6 @@ mod tests {
         assert_eq!(compact(100_000), "100k");
         assert_eq!(compact(1_000_000), "1M");
         assert_eq!(compact(1_500_000_000), "1.5B");
-        assert_eq!(compact_i64(-45_000), "-45k");
     }
 
     #[test]

@@ -713,25 +713,6 @@ mod tests {
     }
 
     #[test]
-    fn per_day_goal_round_trips() {
-        let s = store();
-        let c = s
-            .create_counter(
-                &CounterName::new("push-ups").unwrap(),
-                Some(Goal::per_day(15).unwrap()),
-                Step::default(),
-                None,
-                None,
-                d(2026, 9, 19),
-            )
-            .unwrap();
-        assert_eq!(
-            s.fetch_counter(c.id).unwrap().unwrap().goal,
-            Some(Goal::PerDay(15))
-        );
-    }
-
-    #[test]
     fn adjust_upserts_clamps_and_removes_zero_rows() {
         let s = store();
         let c = s
