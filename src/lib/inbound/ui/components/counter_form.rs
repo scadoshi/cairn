@@ -241,6 +241,15 @@ pub fn CounterForm(
         errors,
     } = state;
     use_revalidate_on_edit(state);
+    // Create's drawer and Edit's can both be on the page, and a label focuses
+    // the first box with its id, so each form's boxes have ids of their own.
+    let (name_id, goal_id) = use_hook(|| {
+        let ScopeId(form) = dioxus::core::current_scope_id();
+        (
+            format!("counter_name_{form}"),
+            format!("counter_goal_{form}"),
+        )
+    });
     let days = stats::days_in_year(ui::shown_day().year());
     // Only what the preview and the big steps need, so typing the name does
     // not re-render the form.
@@ -273,23 +282,23 @@ pub fn CounterForm(
 
     rsx! {
         form { class: "counter-form", onsubmit: move |e| e.prevent_default(),
-            FieldLabel { label: "Name", for_id: "counter_name", on_info: info(Field::Name) }
+            FieldLabel { label: "Name", for_id: name_id.clone(), on_info: info(Field::Name) }
             div { class: "fields", onkeydown: enter,
                 TextInput {
                     value: name,
-                    id: "counter_name",
+                    id: name_id,
                     maxlength: CounterName::MAX_LEN,
                     error: field_error(&errors.name),
                 }
             }
-            FieldLabel { label: "Goal", for_id: "counter_goal", on_info: info(Field::Goal) }
+            FieldLabel { label: "Goal", for_id: goal_id.clone(), on_info: info(Field::Goal) }
             // A text field, not type=number: iOS WebKit drops keystrokes when a
             // number input's value is rewritten mid-typing, which a bound value
             // does on every key. inputmode still brings up the number pad.
             div { class: "fields", onkeydown: enter,
                 TextInput {
                     value: amount,
-                    id: "counter_goal",
+                    id: goal_id,
                     inputmode: "numeric",
                     filter: move |typed: String| amount_typed(&typed),
                     error: field_error(&errors.goal),
@@ -570,6 +579,32 @@ mod tests {
         let error = html.find("The big step must be larger").unwrap();
         let animation = html.find(">Goal animation<").unwrap();
         assert!(big < error && error < animation, "{html}");
+    }
+
+    #[test]
+    fn two_forms_on_the_page_never_share_a_box_s_id() {
+        fn app() -> Element {
+            let create = use_hook(CounterFormState::default);
+            let edit = use_hook(CounterFormState::default);
+            rsx! {
+                CounterForm { state: create, on_enter: |()| {} }
+                CounterForm { state: edit, on_enter: |()| {} }
+            }
+        }
+        let html = render(app);
+        let after = |mark: &str| -> Vec<String> {
+            html.split(mark)
+                .skip(1)
+                .filter_map(|rest| rest.split('"').next())
+                .filter(|id| id.starts_with("counter_"))
+                .map(str::to_owned)
+                .collect()
+        };
+        let (boxes, labels) = (after(" id=\""), after(" for=\""));
+        assert_eq!(boxes.len(), 4, "a name and a goal in each form: {html}");
+        assert_eq!(labels, boxes, "each label is for its own form's box");
+        let one_of_each: std::collections::BTreeSet<&String> = boxes.iter().collect();
+        assert_eq!(one_of_each.len(), 4, "{boxes:?}");
     }
 
     thread_local! {
