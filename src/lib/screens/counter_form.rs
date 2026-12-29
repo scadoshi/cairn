@@ -5,12 +5,17 @@
 //! stay bound to the client's inputs; the client reads them into [`Fields`]
 //! before checking, so every rule here is plain data.
 
+use std::num::{IntErrorKind, ParseIntError};
+
 use crate::domain::counter::models::{CounterId, CounterName, Goal, Step, ValidationError};
 use crate::domain::counter::{self, format};
 use crate::domain::preferences::Celebration;
 
 /// The goal field's message for anything but a whole number of at least 1.
 pub const GOAL_NOT_A_NUMBER: &str = "goal must be a whole number of at least 1";
+
+/// The goal field's message for a whole number past the largest a goal holds, [`u32::MAX`].
+pub const GOAL_TOO_LARGE: &str = "goal must be 4,294,967,295 or less";
 
 /// Which period a typed goal amount is for.
 #[expect(missing_docs, reason = "Day, Week and Year say what they are")]
@@ -180,7 +185,7 @@ impl Fields {
         } else if let Some(goal) = self.goal() {
             Some(Some(goal))
         } else {
-            errors.goal = Some(GOAL_NOT_A_NUMBER.to_owned());
+            errors.goal = Some(self.goal_error().to_owned());
             None
         };
         let step = Step::new(self.step)
@@ -216,8 +221,20 @@ impl Fields {
 
     /// The typed amount as a goal in the picked unit, when it is one.
     fn goal(&self) -> Option<Goal> {
-        let n = self.amount.trim().replace(',', "").parse::<u32>().ok()?;
-        self.unit.goal(n).ok()
+        self.unit.goal(self.goal_number().ok()?).ok()
+    }
+
+    /// The typed amount as a number, without its commas.
+    fn goal_number(&self) -> Result<u32, ParseIntError> {
+        self.amount.trim().replace(',', "").parse()
+    }
+
+    /// The message for an amount that is no goal.
+    fn goal_error(&self) -> &'static str {
+        match self.goal_number() {
+            Err(e) if *e.kind() == IntErrorKind::PosOverflow => GOAL_TOO_LARGE,
+            _ => GOAL_NOT_A_NUMBER,
+        }
     }
 
     /// The goal as a day, a week and a year, the unit typed marked, once
@@ -351,6 +368,22 @@ mod tests {
                 Some(GOAL_NOT_A_NUMBER),
                 "{amount:?}"
             );
+        }
+    }
+
+    #[test]
+    fn a_goal_past_the_largest_says_so() {
+        assert!(
+            GOAL_TOO_LARGE.contains(&format::thousands(u32::MAX)),
+            "{GOAL_TOO_LARGE}"
+        );
+        assert!(
+            fields("Pushups", "4,294,967,295", 1, 0).validate().is_ok(),
+            "the largest is a goal"
+        );
+        for amount in ["4294967296", "99999999999", "4,294,967,296"] {
+            let errors = fields("Pushups", amount, 1, 0).validate().unwrap_err();
+            assert_eq!(errors.goal.as_deref(), Some(GOAL_TOO_LARGE), "{amount:?}");
         }
     }
 

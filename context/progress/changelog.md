@@ -9,6 +9,7 @@ Every entry added here also goes into portfolio's `src/changelog.rs` in the same
 - On Android, pressing Back on Home leaves the app instead of crashing it, and it opens again where you were.
 - By year keeps a counter's first year at its real daily average after New Year, counted from the day the counter was made.
 - Typing fast in a counter's name or goal no longer loses letters while the phone is busy.
+- A goal too large to keep says the most it can be.
 - In Edit counter, tapping the word Name or Goal puts the cursor in its box, as in Create.
 - The menu has a Home button, first in its row of icons, in place of the word Home at the top of the counters.
 - Shorter headings, labels and hints across the app, and the minus dialog says in its title that it takes from today.
