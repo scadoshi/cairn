@@ -42,6 +42,12 @@ body {
     opacity: 0 !important;
 }
 
+/* The dock's ease is for the keyboard. While the page waits, the phone's room
+   under the dock arrives, and the dock goes to its place at once. */
+.launching .action-dock {
+    transition: none;
+}
+
 input,
 textarea,
 select,

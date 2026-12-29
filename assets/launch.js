@@ -1,11 +1,14 @@
 // Holds the page back until it stands where it will stay, called with the
 // font-family it is set in and whether the device keeps room for a status
-// bar. Two things land after the first paint, and each moves the page:
+// bar. Three things land after the first paint, and each moves the page:
 //
 // - The typeface. Until its files load the fallback is drawn, whose lines are
 //   shorter. The page can't ask for the files before every linked stylesheet
 //   is in, since it knows no faces until then.
 // - The status bar's room, which iOS sends once the window is up.
+// - The page's full height. iOS lays the page out over the whole screen first
+//   and stretches what it shows of it a moment later, so until then whatever
+//   is pinned to the bottom stands higher by the room at both ends.
 //
 // The timeout shows the page anyway if one of them never comes.
 ((family, statusBar) => {
@@ -41,6 +44,17 @@
         watch.observe(probe);
     });
 
-    Promise.all([faces, inset]).then(show, show);
+    const full = () =>
+        new Promise((done) => {
+            const check = () => {
+                if (window.innerHeight < root.clientHeight) return;
+                window.visualViewport.removeEventListener("resize", check);
+                done();
+            };
+            window.visualViewport.addEventListener("resize", check);
+            check();
+        });
+
+    Promise.all([faces, inset.then(full)]).then(show, show);
     setTimeout(show, 1000);
 })
