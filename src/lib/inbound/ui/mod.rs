@@ -602,6 +602,17 @@ mod tests {
                 .unwrap()
         }
 
+        /// Every saved setting's key and value, in key order.
+        fn saved(&self) -> Vec<(String, String)> {
+            self.raw
+                .prepare("SELECT key, value FROM settings ORDER BY key")
+                .unwrap()
+                .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))
+                .unwrap()
+                .collect::<Result<_, _>>()
+                .unwrap()
+        }
+
         /// The app on Home, settled.
         fn open_app(&self) -> VirtualDom {
             let history: Rc<dyn History> = Rc::new(MemoryHistory::with_initial_path("/"));
@@ -677,6 +688,37 @@ mod tests {
         assert_eq!(disk.untouched(), ["theme"]);
         change(&mut dom, |_: &mut orangui::ThemeConfig| {});
         assert_eq!(disk.untouched(), Vec::<String>::new());
+    }
+
+    #[tokio::test]
+    async fn damaged_settings_are_kept_until_the_reader_changes_one() {
+        let disk = Disk::new("damaged-settings");
+        let damaged = [
+            ("date_format", "ymd"),
+            ("prefs", r#"{"week_start":"Someday"}"#),
+            ("theme", "{"),
+        ]
+        .map(|(key, value)| (key.to_owned(), value.to_owned()));
+        for (key, value) in &damaged {
+            disk.raw
+                .execute("INSERT INTO settings VALUES (?1, ?2)", [key, value])
+                .unwrap();
+        }
+        let kept = || -> Vec<String> {
+            let saved = disk.saved();
+            let same = saved.into_iter().filter(|pair| damaged.contains(pair));
+            same.map(|(key, _)| key).collect()
+        };
+
+        let mut dom = disk.open_app();
+        assert_eq!(kept(), ["date_format", "prefs", "theme"]);
+        change(&mut dom, |p: &mut Preferences| p.confirm_minus = true);
+        assert_eq!(kept(), ["date_format", "theme"]);
+        assert!(disk.store.preferences().unwrap().confirm_minus);
+        change(&mut dom, |f: &mut DateFormat| *f = DateFormat::DayMonthYear);
+        assert_eq!(kept(), ["theme"]);
+        change(&mut dom, |t: &mut orangui::ThemeConfig| t.is_dark = false);
+        assert_eq!(kept(), Vec::<String>::new());
     }
 
     #[tokio::test]

@@ -589,10 +589,11 @@ impl SqliteStore {
 
 impl SettingsStore for SqliteStore {
     fn preferences(&self) -> Result<Preferences, StoreError> {
-        Ok(self
-            .setting(PREFS_KEY)?
-            .and_then(|s| serde_json::from_str(&s).ok())
-            .unwrap_or_default())
+        let Some(saved) = self.setting(PREFS_KEY)? else {
+            return Ok(Preferences::default());
+        };
+        serde_json::from_str(&saved)
+            .map_err(|e| StoreError(format!("bad settings in database: {e}")))
     }
 
     fn set_preferences(&self, prefs: &Preferences) -> Result<(), StoreError> {
@@ -601,9 +602,16 @@ impl SettingsStore for SqliteStore {
     }
 
     fn date_format(&self) -> Result<DateFormat, StoreError> {
-        Ok(self
-            .setting(DATE_FORMAT_KEY)?
-            .map_or_else(DateFormat::default, |k| DateFormat::from_key(&k)))
+        let Some(saved) = self.setting(DATE_FORMAT_KEY)? else {
+            return Ok(DateFormat::default());
+        };
+        // `from_key` takes an unknown key for the default, whose own key differs.
+        let format = DateFormat::from_key(&saved);
+        if format.key() == saved {
+            Ok(format)
+        } else {
+            Err(StoreError(format!("bad date format {saved:?} in database")))
+        }
     }
 
     fn set_date_format(&self, format: DateFormat) -> Result<(), StoreError> {
@@ -611,21 +619,12 @@ impl SettingsStore for SqliteStore {
     }
 
     fn theme(&self) -> Result<Option<ThemeConfig>, StoreError> {
-        let conn = self.conn()?;
-        let raw: Option<String> = conn
-            .query_row(
-                "SELECT value FROM settings WHERE key = ?1",
-                params![THEME_KEY],
-                |r| r.get(0),
-            )
-            .optional()?;
         // A retired theme reads back as its replacement, and one that names
-        // no theme as Gruvbox in the same mode. One that does not parse (an
-        // old shape, say) is ignored; the default takes over and the next
-        // pick overwrites it.
-        Ok(raw
-            .and_then(|s| serde_json::from_str::<ThemeConfig>(&s).ok())
-            .map(ThemeConfig::resolve))
+        // no theme as Gruvbox in the same mode.
+        self.setting(THEME_KEY)?
+            .map(|saved| serde_json::from_str(&saved).map(ThemeConfig::resolve))
+            .transpose()
+            .map_err(|e| StoreError(format!("bad theme in database: {e}")))
     }
 
     fn set_theme(&self, theme: &ThemeConfig) -> Result<(), StoreError> {
@@ -842,6 +841,23 @@ mod tests {
         };
         s.set_preferences(&p).unwrap();
         assert_eq!(s.preferences().unwrap(), p);
+    }
+
+    #[test]
+    fn damaged_settings_fail_to_read() {
+        let s = store();
+        for damaged in ["", "{", r#"{"week_start":"Someday"}"#] {
+            s.set_setting(PREFS_KEY, damaged).unwrap();
+            assert!(s.preferences().is_err(), "{damaged:?}");
+        }
+        for damaged in ["", "{", "[]"] {
+            s.set_setting(THEME_KEY, damaged).unwrap();
+            assert!(s.theme().is_err(), "{damaged:?}");
+        }
+        for damaged in ["", "ymd"] {
+            s.set_setting(DATE_FORMAT_KEY, damaged).unwrap();
+            assert!(s.date_format().is_err(), "{damaged:?}");
+        }
     }
 
     #[test]

@@ -117,7 +117,8 @@ pub trait SettingsStore {
     ///
     /// # Errors
     ///
-    /// Returns [`StoreError`] when the database can't run the query: the file is unreadable, locked or corrupt.
+    /// Returns [`StoreError`] when the database can't run the query: the file is unreadable, locked or corrupt,
+    /// and when the saved value doesn't parse.
     fn theme(&self) -> Result<Option<ThemeConfig>, StoreError>;
     /// Persists the theme.
     ///
@@ -129,7 +130,8 @@ pub trait SettingsStore {
     ///
     /// # Errors
     ///
-    /// Returns [`StoreError`] when the database can't run the query: the file is unreadable, locked or corrupt.
+    /// Returns [`StoreError`] when the database can't run the query: the file is unreadable, locked or corrupt,
+    /// and when the saved value doesn't parse.
     fn date_format(&self) -> Result<DateFormat, StoreError>;
     /// Persists the date format.
     ///
@@ -141,7 +143,8 @@ pub trait SettingsStore {
     ///
     /// # Errors
     ///
-    /// Returns [`StoreError`] when the database can't run the query: the file is unreadable, locked or corrupt.
+    /// Returns [`StoreError`] when the database can't run the query: the file is unreadable, locked or corrupt,
+    /// and when the saved value doesn't parse.
     fn preferences(&self) -> Result<Preferences, StoreError>;
     /// Persists the preferences.
     ///
