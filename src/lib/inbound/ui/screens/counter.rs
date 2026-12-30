@@ -105,7 +105,12 @@ impl Driver {
                 None
             }
             Effect::GoHome => {
-                self.nav.push(Route::Home {});
+                // Back must not reach the deleted counter, so nothing goes on top of it.
+                if self.nav.can_go_back() {
+                    self.nav.go_back();
+                } else {
+                    self.nav.replace(Route::Home {});
+                }
                 None
             }
         }
@@ -172,6 +177,8 @@ pub fn CounterScreen(id: i64) -> Element {
     };
     #[cfg(test)]
     tests::SHOWN.with(|shown| shown.set(counter.as_ref().map(|c| c.id)));
+    #[cfg(test)]
+    tests::SEND.with(|send| send.set(Some(dispatch)));
     // Delete waits in the header's dots from the first frame; a missing
     // counter has nothing to delete, so its header has no dots.
     let missing = !loading && counter.is_none();
@@ -267,6 +274,8 @@ mod tests {
     thread_local! {
         /// The counter the screen last drew.
         pub(super) static SHOWN: Cell<Option<CounterId>> = const { Cell::new(None) };
+        /// The last drawn screen's way in for an action, since a delete's confirm waits.
+        pub(super) static SEND: Cell<Option<Callback<Action>>> = const { Cell::new(None) };
     }
 
     /// Renders until the effects a render queued have run and drawn.
@@ -412,6 +421,49 @@ mod tests {
             Some(second.id),
             "the screen draws the counter it moved to"
         );
+    }
+
+    #[tokio::test]
+    async fn deleting_a_counter_takes_it_out_of_back_s_reach() {
+        for (from, lands) in [
+            (Some("/"), "/"),
+            (Some("/counters/1"), "/counters/1"),
+            (None, "/"),
+        ] {
+            let store = SqliteStore::in_memory().unwrap();
+            let today = ui::today(&crate::domain::preferences::Preferences::default());
+            let make = |name| {
+                let name = CounterName::new(name).unwrap();
+                store
+                    .create_counter(&name, None, Step::new(1).unwrap(), None, None, today)
+                    .unwrap()
+            };
+            let (kept, gone) = (make("Pushups"), make("Squats"));
+            assert_eq!(kept.id, CounterId(1));
+            let store: SharedStore = Arc::new(store);
+            let screen = format!("/counters/{}", gone.id.0);
+            let history = Rc::new(MemoryHistory::with_initial_path(from.unwrap_or(&screen)));
+            if from.is_some() {
+                history.push(screen);
+            }
+            let shared: Rc<dyn History> = Rc::<MemoryHistory>::clone(&history);
+
+            let mut dom = VirtualDom::new(App)
+                .with_root_context(Arc::clone(&store))
+                .with_root_context(shared);
+            dom.rebuild_in_place();
+            settle(&mut dom);
+            assert_eq!(SHOWN.with(Cell::get), Some(gone.id), "from {from:?}");
+
+            dom.in_scope(ScopeId::APP, || {
+                SEND.with(Cell::get).unwrap().call(Action::Delete);
+            });
+            dom.mark_all_dirty();
+            settle(&mut dom);
+            assert_eq!(store.fetch_counter(gone.id).unwrap(), None);
+            assert_eq!(history.current_route(), lands, "from {from:?}");
+            assert!(!history.can_go_back(), "nothing behind, from {from:?}");
+        }
     }
 }
 

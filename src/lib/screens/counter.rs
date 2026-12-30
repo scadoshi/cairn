@@ -137,7 +137,7 @@ pub enum Effect {
     DeleteCounter,
     /// Tell the rest of the app the store changed.
     StoreChanged,
-    /// Go back to Home.
+    /// Leave the deleted counter: the screen before it, or Home.
     GoHome,
 }
 
