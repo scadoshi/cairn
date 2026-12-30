@@ -57,13 +57,13 @@ pub struct YearSummary {
     pub days_elapsed: u32,
     /// Days in the year: 365 or 366.
     pub days_in_year: u32,
-    /// Days the counter has had to log in this year through `today`: the
-    /// same as `days_elapsed`, except in the year the counter was made, where
-    /// it runs from the creation day, that day included.
+    /// Days the counter has had to log in this year through `today`, or
+    /// tomorrow once it is logged. Runs from January 1, or from the creation
+    /// day, that day included, in the year the counter was made.
     pub days_counted: u32,
     /// `total / days_counted`.
     pub per_day: f64,
-    /// Number of days with at least one count.
+    /// Days with at least one count, out of `days_counted`.
     pub active_days: u32,
     /// Standing against the goal, if one is set and this is the current year.
     pub pace: Option<Pace>,
@@ -76,7 +76,8 @@ pub struct Summary {
     pub today: u32,
     /// The odometer: every entry ever.
     pub lifetime: u32,
-    /// Per-day average since the first entry (inclusive) through today.
+    /// Per-day average since the first entry (inclusive) through today, or
+    /// tomorrow once it is logged.
     pub lifetime_per_day: f64,
     /// Total for the calendar month containing `today`.
     pub this_month: u32,
@@ -87,8 +88,8 @@ pub struct Summary {
     pub years: Vec<YearSummary>,
     /// The single biggest day, if any.
     pub best_day: Option<DayCount>,
-    /// Consecutive days ending today (or yesterday, if today is still empty)
-    /// with a non-zero count.
+    /// Consecutive days with a non-zero count through today, or tomorrow once
+    /// it is logged. Ends yesterday if today is still empty.
     pub streak: u32,
     /// The longest run of consecutive logged days ever.
     pub longest_streak: u32,
@@ -98,7 +99,7 @@ pub struct Summary {
     /// Active days this year over its counted days, as a fraction 0 to 1.
     pub consistency: f64,
     /// Year-end total if the rest of the year keeps this year's per-day rate,
-    /// over the days counted so far plus the days still to come.
+    /// over the days counted so far plus the days still to come after them.
     pub projected_year_end: u32,
 }
 
@@ -195,10 +196,13 @@ pub fn pace_since(
     }
 }
 
+/// One year's figures. `through` is the last day they cover, `today` the day
+/// the pace is held to.
 fn summarize_year(
     entries: &[DayCount],
     year: i32,
     today: NaiveDate,
+    through: NaiveDate,
     goal: Option<Goal>,
     created_on: NaiveDate,
 ) -> YearSummary {
@@ -207,23 +211,23 @@ fn summarize_year(
     let mut active_days = 0u32;
     for e in in_year {
         total = total.saturating_add(e.count);
-        if e.count > 0 {
+        if e.count > 0 && e.day <= through {
             active_days = active_days.saturating_add(1);
         }
     }
     let days_in_year = days_in_year(year);
-    let days_elapsed = match year.cmp(&today.year()) {
+    let days_up_to = |last: NaiveDate| match year.cmp(&last.year()) {
         std::cmp::Ordering::Less => days_in_year,
         std::cmp::Ordering::Greater => 0,
-        std::cmp::Ordering::Equal => today.ordinal(),
+        std::cmp::Ordering::Equal => last.ordinal(),
     };
+    let days_elapsed = days_up_to(today);
+    let counted_to = days_up_to(through);
     let start = created_on.min(today);
     let days_counted = if start.year() == year {
-        days_elapsed
-            .saturating_sub(start.ordinal())
-            .saturating_add(1)
+        counted_to.saturating_sub(start.ordinal()).saturating_add(1)
     } else {
-        days_elapsed
+        counted_to
     };
     let pace = match goal {
         Some(g) if year == today.year() => Some(pace_since(g, total, today, created_on)),
@@ -281,9 +285,11 @@ fn longest_streak(entries: &[DayCount], prefs: &Preferences) -> u32 {
     best
 }
 
-/// Consecutive logged days ending today (or yesterday if today is still
-/// empty), stepping over rest days. Ends at the first day ever logged, so
-/// it ends with all seven days set to rest too.
+/// Consecutive logged days through today, or tomorrow once it is logged,
+/// stepping over rest days. An empty today leaves the run up to yesterday,
+/// and tomorrow only joins on to a today that is logged or a rest day. Ends
+/// at the first day ever logged, so it ends with all seven days set to rest
+/// too.
 fn streak(entries: &[DayCount], today: NaiveDate, prefs: &Preferences) -> u32 {
     let logged: BTreeSet<NaiveDate> = entries
         .iter()
@@ -294,7 +300,10 @@ fn streak(entries: &[DayCount], today: NaiveDate, prefs: &Preferences) -> u32 {
         return 0;
     };
     let mut n = 0u32;
-    let mut cursor = today;
+    let next = today
+        .succ_opt()
+        .filter(|t| logged.contains(t) && (logged.contains(&today) || prefs.is_rest(today)));
+    let mut cursor = next.unwrap_or(today);
     while cursor >= first {
         if logged.contains(&cursor) {
             n = n.saturating_add(1);
@@ -365,6 +374,12 @@ pub fn summarize_since(
     today: NaiveDate,
     prefs: &Preferences,
 ) -> Summary {
+    // The last day the figures cover: tomorrow once it holds a log, which a
+    // clock set back or a flight west leaves behind, else today.
+    let through = today
+        .succ_opt()
+        .filter(|t| entries.iter().any(|e| e.day == *t && e.count > 0))
+        .unwrap_or(today);
     let today_count = entries
         .iter()
         .find(|e| e.day == today)
@@ -376,7 +391,7 @@ pub fn summarize_since(
     let lifetime_days = first_day
         .and_then(|first| {
             u32::try_from(
-                today
+                through
                     .signed_duration_since(first)
                     .num_days()
                     .saturating_add(1),
@@ -396,9 +411,9 @@ pub fn summarize_since(
     year_list.reverse();
     let years: Vec<YearSummary> = year_list
         .into_iter()
-        .map(|y| summarize_year(entries, y, today, goal, created_on))
+        .map(|y| summarize_year(entries, y, today, through, goal, created_on))
         .collect();
-    let this_year = summarize_year(entries, today.year(), today, goal, created_on);
+    let this_year = summarize_year(entries, today.year(), today, through, goal, created_on);
 
     let best_day = entries
         .iter()
@@ -408,20 +423,27 @@ pub fn summarize_since(
     let last_logged = entries.iter().filter(|e| e.count > 0).map(|e| e.day).max();
     let days_since_last =
         last_logged.and_then(|d| u32::try_from(today.signed_duration_since(d).num_days()).ok());
+    // `through` within today's year, which ends on December 31.
+    let through_this_year = if through.year() == today.year() {
+        through
+    } else {
+        today
+    };
     // From the creation day for a counter made this year, else January 1.
     let counting = match start_this_year(created_on, today).and_then(|s| today.with_ordinal(s)) {
-        Some(from) => counting_days_between(from, today, prefs),
-        None => counting_days(today.year(), today, prefs),
+        Some(from) => counting_days_between(from, through_this_year, prefs),
+        None => counting_days(today.year(), through_this_year, prefs),
     };
     let consistency = ratio(
         this_year.active_days,
         counting.min(this_year.days_counted).max(1),
     )
     .min(1.0);
-    // The days counted so far plus the days after today.
-    let window = this_year
-        .days_counted
-        .saturating_add(this_year.days_in_year.saturating_sub(today.ordinal()));
+    // The days counted so far plus the days after them.
+    let to_come = this_year
+        .days_in_year
+        .saturating_sub(through_this_year.ordinal());
+    let window = this_year.days_counted.saturating_add(to_come);
     #[expect(
         clippy::as_conversions,
         clippy::cast_possible_truncation,
@@ -1439,5 +1461,88 @@ mod small_goal_tests {
                 );
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod logged_tomorrow_tests {
+    use chrono::Weekday;
+
+    use super::*;
+
+    fn d(y: i32, m: u32, day: u32) -> NaiveDate {
+        NaiveDate::from_ymd_opt(y, m, day).unwrap()
+    }
+
+    fn logged(days: &[NaiveDate], count: u32) -> Vec<DayCount> {
+        days.iter().map(|&day| DayCount { day, count }).collect()
+    }
+
+    #[test]
+    fn an_entry_dated_tomorrow_counts_its_day_too() {
+        let entries = logged(&[d(2026, 1, 1), d(2026, 1, 2)], 3);
+        let s = summarize(&entries, None, d(2026, 1, 1));
+        assert_eq!((s.this_year.active_days, s.this_year.days_counted), (2, 2));
+        assert!((s.this_year.per_day - 3.0).abs() < f64::EPSILON);
+        assert!((s.lifetime_per_day - 3.0).abs() < f64::EPSILON);
+        assert!((s.consistency - 1.0).abs() < f64::EPSILON);
+        assert_eq!(s.projected_year_end, 3 * 365);
+        assert_eq!(s.this_year.days_elapsed, 1, "the pace stays on today");
+
+        // The same on the day the counter was made.
+        let made = d(2026, 6, 10);
+        let entries = logged(&[made, d(2026, 6, 11)], 3);
+        let s = summarize_since(&entries, None, made, made, &Preferences::default());
+        assert_eq!((s.this_year.active_days, s.this_year.days_counted), (2, 2));
+        assert!((s.consistency - 1.0).abs() < f64::EPSILON);
+        assert_eq!(s.projected_year_end, 3 * 205, "June 10 to December 31");
+    }
+
+    #[test]
+    fn an_empty_row_dated_tomorrow_counts_nothing() {
+        let today = d(2026, 1, 1);
+        let mut entries = logged(&[today], 3);
+        entries.extend(logged(&[d(2026, 1, 2)], 0));
+        let s = summarize(&entries, None, today);
+        assert_eq!((s.this_year.active_days, s.this_year.days_counted), (1, 1));
+        assert_eq!(s.streak, 1);
+    }
+
+    #[test]
+    fn a_streak_runs_into_tomorrow() {
+        let run = [d(2026, 9, 17), d(2026, 9, 18), d(2026, 9, 19)];
+        let mut days = run.to_vec();
+        days.push(d(2026, 9, 20));
+        let s = summarize(&logged(&days, 1), None, d(2026, 9, 19));
+        assert_eq!((s.streak, s.longest_streak), (4, 4));
+
+        // Today still empty: the run up to yesterday, never past the best.
+        let mut days = run.to_vec();
+        days.push(d(2026, 9, 21));
+        let entries = logged(&days, 1);
+        let s = summarize(&entries, None, d(2026, 9, 20));
+        assert_eq!((s.streak, s.longest_streak), (3, 3));
+
+        // Unless today, a Sunday, is a rest day.
+        let rest = Preferences::default().toggle_rest(Weekday::Sun);
+        let s = summarize_with(&entries, None, d(2026, 9, 20), &rest);
+        assert_eq!((s.streak, s.longest_streak), (4, 4));
+    }
+
+    #[test]
+    fn new_year_s_day_logged_early_has_a_rate() {
+        let entries = logged(&[d(2026, 12, 31), d(2027, 1, 1)], 3);
+        let s = summarize(&entries, None, d(2026, 12, 31));
+        let next = s.years.first().unwrap();
+        assert_eq!(
+            (next.year, next.active_days, next.days_counted),
+            (2027, 1, 1)
+        );
+        assert!((next.per_day - 3.0).abs() < f64::EPSILON);
+        assert_eq!(
+            (s.this_year.active_days, s.this_year.days_counted),
+            (1, 365)
+        );
+        assert_eq!(s.projected_year_end, 3, "2026 has no days to come");
     }
 }

@@ -150,7 +150,6 @@ pub fn weekly_totals(
     out
 }
 
-/// Total and active-day count for each calendar month of `year`. `None`
 /// Average per active day for each week touching `year`, the weekly twin of
 /// [`monthly_average`].
 ///
@@ -183,6 +182,7 @@ pub fn weekly_average(
         .collect()
 }
 
+/// Total and active-day count for each calendar month of `year`. `None`
 /// where nothing was logged that month.
 pub fn monthly_totals(entries: &[DayCount], year: i32) -> [Option<(u32, u32)>; 12] {
     let mut sums = [0u32; 12];

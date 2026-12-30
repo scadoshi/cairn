@@ -277,4 +277,20 @@ mod tests {
             .total;
         assert_eq!(at(Period::Year), year);
     }
+
+    #[test]
+    fn an_entry_seven_days_on_is_next_week() {
+        let prefs = Preferences::default();
+        let monday = day(12, 21);
+        let count = |on| {
+            period_count(
+                &[DayCount { day: on, count: 4 }],
+                Period::Week,
+                monday,
+                &prefs,
+            )
+        };
+        assert_eq!(count(day(12, 27)), 4, "the week's last day");
+        assert_eq!(count(day(12, 28)), 0, "the next week's first");
+    }
 }
