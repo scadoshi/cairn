@@ -20,7 +20,7 @@ use crate::domain::date_format::DateFormat;
 use crate::domain::preferences::{Celebration, Preferences};
 
 /// Schema version written to SQLite's `user_version` pragma. Bump it and add
-/// a step in `migrate` for each schema change.
+/// a step to [`STEPS`] for each schema change.
 const SCHEMA_VERSION: i64 = 8;
 
 const SCHEMA_V1: &str = "
@@ -128,34 +128,45 @@ impl SqliteStore {
     }
 }
 
+/// One step up the schema.
+type Migration = fn(&Connection) -> Result<(), StoreError>;
+
+/// The steps in order, the first bringing a database to version 1.
+const STEPS: [Migration; 8] = [
+    |conn| Ok(conn.execute_batch(SCHEMA_V1)?),
+    |conn| add_column(conn, "goal_per_day", SCHEMA_V2),
+    |conn| Ok(conn.execute_batch(SCHEMA_V3)?),
+    |conn| add_column(conn, "step", SCHEMA_V4),
+    |conn| add_column(conn, "goal_per_week", SCHEMA_V5),
+    |conn| add_column(conn, "big_step", SCHEMA_V6),
+    |conn| add_column(conn, "celebration", SCHEMA_V7),
+    rename_repeats,
+];
+
+/// Takes the database up to [`SCHEMA_VERSION`]. Each step commits together
+/// with its version, so one cut off part way leaves the version before it.
 fn migrate(conn: &Connection) -> Result<(), StoreError> {
-    let version: i64 = conn.query_row("PRAGMA user_version", [], |r| r.get(0))?;
-    if version < 1 {
-        conn.execute_batch(SCHEMA_V1)?;
+    let current: i64 = conn.query_row("PRAGMA user_version", [], |r| r.get(0))?;
+    for (version, step) in (1..=SCHEMA_VERSION).zip(STEPS) {
+        if version > current {
+            let tx = conn.unchecked_transaction()?;
+            step(&tx)?;
+            tx.pragma_update(None, "user_version", version)?;
+            tx.commit()?;
+        }
     }
-    if version < 2 {
-        conn.execute_batch(SCHEMA_V2)?;
-    }
-    if version < 3 {
-        conn.execute_batch(SCHEMA_V3)?;
-    }
-    if version < 4 {
-        conn.execute_batch(SCHEMA_V4)?;
-    }
-    if version < 5 {
-        conn.execute_batch(SCHEMA_V5)?;
-    }
-    if version < 6 {
-        conn.execute_batch(SCHEMA_V6)?;
-    }
-    if version < 7 {
-        conn.execute_batch(SCHEMA_V7)?;
-    }
-    if version < 8 {
-        rename_repeats(conn)?;
-    }
-    if version < SCHEMA_VERSION {
-        conn.pragma_update(None, "user_version", SCHEMA_VERSION)?;
+    Ok(())
+}
+
+/// Runs `sql`, which adds `column` to `counters`, unless it is there
+/// already: a database can hold a later step's column under an earlier
+/// version, left by an upgrade that wrote its version only at the end.
+fn add_column(conn: &Connection, column: &str, sql: &str) -> Result<(), StoreError> {
+    let present = conn
+        .prepare("SELECT 1 FROM pragma_table_info('counters') WHERE name = ?1")?
+        .exists([column])?;
+    if !present {
+        conn.execute_batch(sql)?;
     }
     Ok(())
 }
@@ -483,13 +494,15 @@ impl CounterStore for SqliteStore {
         day: NaiveDate,
         delta: i64,
     ) -> Result<u32, StoreError> {
-        let conn = self.conn()?;
-        conn.execute(
+        let mut conn = self.conn()?;
+        // The tap and its day's count are written together or not at all.
+        let tx = conn.transaction()?;
+        tx.execute(
             "INSERT INTO events (counter_id, at, delta) VALUES (?1, ?2, ?3)",
             params![id.0, at.format("%Y-%m-%dT%H:%M:%S").to_string(), delta],
         )?;
         let day = day.format("%Y-%m-%d").to_string();
-        let current: i64 = conn
+        let current: i64 = tx
             .query_row(
                 "SELECT count FROM entries WHERE counter_id = ?1 AND day = ?2",
                 params![id.0, day],
@@ -499,17 +512,18 @@ impl CounterStore for SqliteStore {
             .unwrap_or(0);
         let next = current.saturating_add(delta).max(0);
         if next == 0 {
-            conn.execute(
+            tx.execute(
                 "DELETE FROM entries WHERE counter_id = ?1 AND day = ?2",
                 params![id.0, day],
             )?;
         } else {
-            conn.execute(
+            tx.execute(
                 "INSERT INTO entries (counter_id, day, count) VALUES (?1, ?2, ?3)
                  ON CONFLICT (counter_id, day) DO UPDATE SET count = excluded.count",
                 params![id.0, day, next],
             )?;
         }
+        tx.commit()?;
         Ok(u32::try_from(next).unwrap_or(u32::MAX))
     }
 }
@@ -1186,5 +1200,105 @@ mod tests {
             ["Push-ups", "Pages"],
             "the backup's, in its order"
         );
+    }
+
+    /// Whether `counters` has `column`.
+    fn has(conn: &Connection, column: &str) -> bool {
+        conn.prepare("SELECT 1 FROM pragma_table_info('counters') WHERE name = ?1")
+            .unwrap()
+            .exists([column])
+            .unwrap()
+    }
+
+    fn user_version(conn: &Connection) -> i64 {
+        conn.query_row("PRAGMA user_version", [], |r| r.get(0))
+            .unwrap()
+    }
+
+    #[test]
+    fn a_database_cut_off_part_way_up_still_opens() {
+        let ladder = [
+            SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5, SCHEMA_V6, SCHEMA_V7,
+        ];
+        // Steps done up to `done`, the version still what it was at `from`.
+        for done in 1..=ladder.len() {
+            for from in 0..=done {
+                let conn = Connection::open_in_memory().unwrap();
+                for step in ladder.iter().take(done) {
+                    conn.execute_batch(step).unwrap();
+                }
+                conn.execute(
+                    "INSERT INTO counters (id, name, created_on) VALUES (1, 'pushups', '2026-01-01')",
+                    [],
+                )
+                .unwrap();
+                conn.pragma_update(None, "user_version", i64::try_from(from).unwrap())
+                    .unwrap();
+                let s = SqliteStore::init(conn)
+                    .unwrap_or_else(|e| panic!("at v{from} with {done} steps done: {e}"));
+                assert_eq!(names(&s), ["pushups"], "at v{from} with {done} steps done");
+                assert_eq!(user_version(&s.conn().unwrap()), SCHEMA_VERSION);
+            }
+        }
+    }
+
+    #[test]
+    fn a_step_that_fails_leaves_the_steps_before_it_and_none_of_itself() {
+        let conn = Connection::open_in_memory().unwrap();
+        for step in [
+            SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5, SCHEMA_V6,
+        ] {
+            conn.execute_batch(step).unwrap();
+        }
+        conn.pragma_update(None, "user_version", 6).unwrap();
+        // The last step renames counters 2 and 3; the second rename fails.
+        conn.execute_batch(
+            "INSERT INTO counters (id, name, created_on) VALUES
+                 (1, 'Squats', '2026-01-01'),
+                 (2, 'squats', '2026-01-02'),
+                 (3, 'SQUATS', '2026-01-03');
+             CREATE TRIGGER cut_off BEFORE UPDATE ON counters WHEN old.id = 3
+             BEGIN SELECT RAISE(ABORT, 'cut off'); END;",
+        )
+        .unwrap();
+        assert!(migrate(&conn).is_err());
+        assert_eq!(user_version(&conn), 7, "each step carries its version");
+        assert!(has(&conn, "celebration"));
+        let second: String = conn
+            .query_row("SELECT name FROM counters WHERE id = 2", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(
+            second, "squats",
+            "the first rename goes back with the second"
+        );
+
+        conn.execute_batch("DROP TRIGGER cut_off;").unwrap();
+        migrate(&conn).unwrap();
+        assert_eq!(user_version(&conn), SCHEMA_VERSION);
+    }
+
+    #[test]
+    fn a_press_that_loses_its_count_leaves_no_tap() {
+        let s = store();
+        let c = make(&s, "Pushups").unwrap();
+        s.conn()
+            .unwrap()
+            .execute_batch(
+                "CREATE TRIGGER cut_off BEFORE INSERT ON entries
+                 BEGIN SELECT RAISE(ABORT, 'cut off'); END;",
+            )
+            .unwrap();
+        assert!(s.adjust(c.id, at(2026, 1, 1), d(2026, 1, 1), 5).is_err());
+        assert!(
+            s.events(c.id).unwrap().is_empty(),
+            "no tap without its count"
+        );
+
+        s.conn()
+            .unwrap()
+            .execute_batch("DROP TRIGGER cut_off;")
+            .unwrap();
+        assert_eq!(s.adjust(c.id, at(2026, 1, 1), d(2026, 1, 1), 5).unwrap(), 5);
+        assert_eq!(s.events(c.id).unwrap().len(), 1);
     }
 }
