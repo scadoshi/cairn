@@ -122,15 +122,25 @@ pub fn weekday_average(entries: &[DayCount]) -> [Option<f64>; 7] {
 /// Short weekday names, Monday first, for chart labels.
 pub const WEEKDAYS: [&str; 7] = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
-/// Total per week, keyed by its first day, for the weeks touching `year`.
+/// Whether any day of the week starting on `first` is in `year`.
+fn week_touches(first: NaiveDate, year: i32) -> bool {
+    let last = first.checked_add_signed(Duration::days(6)).unwrap_or(first);
+    first.year() == year || last.year() == year
+}
+
+/// Total per week, keyed by its first day, for the weeks touching `year`. A
+/// week over New Year is whole in both years.
 pub fn weekly_totals(
     entries: &[DayCount],
     year: i32,
     prefs: &Preferences,
 ) -> Vec<(NaiveDate, u32)> {
     let mut out: Vec<(NaiveDate, u32)> = Vec::new();
-    for e in entries.iter().filter(|e| e.day.year() == year) {
+    for e in entries {
         let monday = week_start(e.day, prefs);
+        if !week_touches(monday, year) {
+            continue;
+        }
         match out.iter_mut().find(|(m, _)| *m == monday) {
             Some((_, total)) => *total = total.saturating_add(e.count),
             None => out.push((monday, e.count)),
@@ -141,7 +151,7 @@ pub fn weekly_totals(
 }
 
 /// Total and active-day count for each calendar month of `year`. `None`
-/// Average per active day for each week of `year`, the weekly twin of
+/// Average per active day for each week touching `year`, the weekly twin of
 /// [`monthly_average`].
 ///
 /// Per active day rather than per calendar day, so a week with four
@@ -154,11 +164,11 @@ pub fn weekly_average(
     prefs: &Preferences,
 ) -> Vec<(NaiveDate, f64)> {
     let mut out: Vec<(NaiveDate, u32, u32)> = Vec::new();
-    for e in entries
-        .iter()
-        .filter(|e| e.day.year() == year && e.count > 0)
-    {
+    for e in entries.iter().filter(|e| e.count > 0) {
         let monday = week_start(e.day, prefs);
+        if !week_touches(monday, year) {
+            continue;
+        }
         match out.iter_mut().find(|(m, _, _)| *m == monday) {
             Some((_, total, days)) => {
                 *total = total.saturating_add(e.count);
@@ -568,5 +578,16 @@ mod tests {
         assert_eq!(weeks.len(), 2, "only the weeks with something logged");
         assert!((weeks[0].1 - 20.0).abs() < f64::EPSILON);
         assert!((weeks[1].1 - 50.0).abs() < f64::EPSILON);
+    }
+
+    #[test]
+    fn a_week_over_new_year_is_whole_in_both_years() {
+        let p = Preferences::default();
+        let entries = [e(2026, 12, 28, 10), e(2027, 1, 2, 30)];
+        for year in [2026, 2027] {
+            assert_eq!(weekly_totals(&entries, year, &p), [(d(2026, 12, 28), 40)]);
+            assert!((weekly_average(&entries, year, &p)[0].1 - 20.0).abs() < f64::EPSILON);
+        }
+        assert_eq!(best_week(&entries, &p), Some(e(2026, 12, 28, 40)));
     }
 }
