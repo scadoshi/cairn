@@ -155,9 +155,9 @@ pub fn Config() -> Element {
                             Button { variant: ButtonVariant::Action, onclick: move |_| driver.dispatch(Action::Import), "Import" }
                         },
                     }
-                    Row { label: "Export", topic: Topic::Export, help, note: export_note,
+                    Row { label: "Spreadsheet", topic: Topic::Export, help, note: export_note,
                         control: rsx! {
-                            Button { variant: ButtonVariant::Action, onclick: move |_| driver.dispatch(Action::ExportCsv), "CSV" }
+                            Button { variant: ButtonVariant::Action, onclick: move |_| driver.dispatch(Action::ExportCsv), "Export CSV" }
                         },
                     }
                 }
@@ -391,8 +391,8 @@ fn ConfigHintDialog(open: Signal<bool>, which: Option<Topic>) -> Element {
             }
         },
         Topic::Export => rsx! {
-            HintDialog { open, title: "Export",
-                HintLine { HintKey { "CSV" } " writes one file per counter: day and count" }
+            HintDialog { open, title: "Spreadsheet",
+                HintLine { HintKey { "Export CSV" } " writes one file per counter: day and count" }
                 HintBullets {
                     HintBullet { "iPhone: Files app, On My iPhone, Cairn" }
                     HintBullet { "Desktop: Downloads" }
