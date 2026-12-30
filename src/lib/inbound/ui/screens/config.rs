@@ -4,7 +4,7 @@
 //! under the label. App icon opens its drawer. The Data rows'
 //! results are a note under the row that made them.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use chrono::{Local, Weekday};
 use dioxus::prelude::*;
@@ -295,16 +295,24 @@ impl Driver {
 /// Writes one CSV per counter, day and count, into the export folder, and
 /// returns how many and the folder, or says what failed.
 fn export_csv(store: &(impl CounterStore + ?Sized)) -> Result<(usize, PathBuf), String> {
-    let counters = store.list_counters().map_err(|e| e.to_string())?;
     let dir = paths::exports().map_err(|e| format!("export folder: {e}"))?;
+    let written = write_csvs(store, &dir)?;
+    Ok((written, dir))
+}
+
+/// Writes one CSV per counter into `dir`, each to its own file, and returns
+/// how many.
+fn write_csvs(store: &(impl CounterStore + ?Sized), dir: &Path) -> Result<usize, String> {
+    let counters = store.list_counters().map_err(|e| e.to_string())?;
     let mut written = 0usize;
-    for c in counters {
+    let names = csv::file_names(counters.iter().map(|c| &c.name));
+    for (c, name) in counters.iter().zip(names) {
         let entries = store.entries(c.id).map_err(|e| e.to_string())?;
-        let path = dir.join(format!("count-{}.csv", c.name.slug()));
+        let path = dir.join(name);
         std::fs::write(&path, csv::render(&entries)).map_err(|e| file_error(&path, &e))?;
         written = written.saturating_add(1);
     }
-    Ok((written, dir))
+    Ok(written)
 }
 
 /// Writes the full backup into the export folder and returns its path, or
@@ -406,6 +414,8 @@ fn ConfigHintDialog(open: Signal<bool>, which: Option<Topic>) -> Element {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::domain::counter::{CounterName, Step};
+    use crate::outbound::sqlite::SqliteStore;
 
     fn render(app: fn() -> Element) -> String {
         let mut dom = VirtualDom::new(app);
@@ -497,5 +507,55 @@ mod tests {
             .map(|d| weekday_name(*d).get(..3).unwrap())
             .collect();
         assert_eq!(short, ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]);
+    }
+
+    #[test]
+    fn every_counter_exports_to_its_own_file() {
+        let store = SqliteStore::in_memory().unwrap();
+        let day = chrono::NaiveDate::from_ymd_opt(2026, 1, 1).unwrap();
+        for (name, count) in [
+            ("Push-ups", 1),
+            ("Push ups", 2),
+            ("\u{1f4aa}", 3),
+            ("\u{1f3c3}", 4),
+            ("Counter", 5),
+        ] {
+            let name = CounterName::new(name).unwrap();
+            let c = store
+                .create_counter(&name, None, Step::default(), None, None, day)
+                .unwrap();
+            store
+                .adjust(c.id, day.and_hms_opt(9, 0, 0).unwrap(), day, count)
+                .unwrap();
+        }
+        let dir = std::env::temp_dir().join(format!("cairn-export-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+
+        let written = write_csvs(&store, &dir).unwrap();
+        let mut files: Vec<(String, String)> = std::fs::read_dir(&dir)
+            .unwrap()
+            .map(|f| f.unwrap().path())
+            .map(|p| {
+                (
+                    p.file_name().unwrap().to_string_lossy().into_owned(),
+                    std::fs::read_to_string(&p).unwrap(),
+                )
+            })
+            .collect();
+        files.sort();
+        std::fs::remove_dir_all(&dir).unwrap();
+
+        assert_eq!(written, files.len(), "the note counts the files there");
+        let mut counts: Vec<&str> = files
+            .iter()
+            .map(|(_, text)| text.trim_end().rsplit(',').next().unwrap())
+            .collect();
+        counts.sort_unstable();
+        assert_eq!(counts, ["1", "2", "3", "4", "5"], "{files:?}");
+        assert!(
+            files.iter().all(|(name, _)| name != "count-.csv"),
+            "{files:?}"
+        );
     }
 }
