@@ -91,15 +91,20 @@ fn weekday(entries: &[DayCount], p: &Preferences) -> Series {
 }
 
 fn daily(entries: &[DayCount], now: NaiveDate, df: DateFormat) -> Series {
-    let from = now.checked_sub_signed(Duration::days(59)).unwrap_or(now);
+    // Six days more than are drawn, so the first point's average has its
+    // whole week.
+    let from = now.checked_sub_signed(Duration::days(65)).unwrap_or(now);
     let daily = series::daily(entries, from, now);
+    let early = daily.len().saturating_sub(60);
     Series {
         points: daily
             .iter()
+            .skip(early)
             .map(|(d, c)| (df.short(*d), Some(f64::from(*c))))
             .collect(),
         overlay: series::rolling_average(&daily, 7)
             .iter()
+            .skip(early)
             .map(|(_, v)| Some(*v))
             .collect(),
         over_time: true,
@@ -190,6 +195,25 @@ mod tests {
         assert_eq!(len(Trend::Daily), 60, "sixty days");
         assert_eq!(len(Trend::Monthly), 12, "a year of months");
         assert_eq!(len(Trend::Hourly), 24, "the hours of a day");
+    }
+
+    #[test]
+    fn every_point_of_the_seven_day_line_averages_a_whole_week() {
+        let now = day(2026, 3, 4);
+        // The six days before the first of the 60 drawn, 7 on each.
+        let entries: Vec<DayCount> = (60..66)
+            .map(|back| DayCount {
+                day: now - Duration::days(back),
+                count: 7,
+            })
+            .collect();
+        let p = Preferences::default();
+        let drawn = series(Trend::Daily, &entries, &[], now, &p, DateFormat::default());
+        assert_eq!(drawn.overlay.len(), drawn.points.len());
+        assert!(drawn.points.iter().all(|(_, v)| *v == Some(0.0)));
+        let first: Vec<_> = drawn.overlay.iter().take(7).copied().collect();
+        let falling = [6.0, 5.0, 4.0, 3.0, 2.0, 1.0, 0.0].map(Some);
+        assert_eq!(first, falling);
     }
 
     #[test]
