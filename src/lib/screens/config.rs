@@ -119,11 +119,14 @@ impl Notice {
     }
 }
 
-/// "Midnight", "2am", "4am", "6am".
+/// An hour of the day, 0 to 23, as Settings and the Hour chart write it:
+/// "Midnight", "8am", "12pm", "8pm".
 pub fn rollover_label(hour: u32) -> String {
     match hour {
         0 => "Midnight".to_owned(),
-        h => format!("{h}am"),
+        h @ 1..12 => format!("{h}am"),
+        12 => "12pm".to_owned(),
+        h => format!("{}pm", h.saturating_sub(12)),
     }
 }
 
@@ -382,6 +385,14 @@ mod tests {
         assert_eq!(
             file_error(&docs.join("count-pushups.csv"), &"permission denied"),
             "count-pushups.csv: permission denied"
+        );
+    }
+
+    #[test]
+    fn hours_past_noon_read_pm() {
+        assert_eq!(
+            [1, 11, 12, 13, 20, 23].map(rollover_label),
+            ["1am", "11am", "12pm", "1pm", "8pm", "11pm"]
         );
     }
 

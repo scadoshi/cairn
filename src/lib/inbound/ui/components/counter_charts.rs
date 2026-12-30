@@ -145,7 +145,7 @@ pub fn BestsSection(entries: Vec<DayCount>, summary: Summary) -> Element {
             "Week",
             count(Period::Week),
             series::best_week(&entries, &prefs),
-            &|b| format!("w/c {}", df.date(b.day)),
+            &|b| format!("Week of {}", df.date(b.day)),
         ),
         record(
             "Month",

@@ -7,6 +7,7 @@ use crate::domain::counter::models::{DayCount, Event};
 use crate::domain::counter::series::{self, HourlyBasis};
 use crate::domain::date_format::DateFormat;
 use crate::domain::preferences::Preferences;
+use crate::screens::config;
 use crate::screens::counter::Trend;
 
 /// One point: its axis label and its value, `None` for a gap.
@@ -160,10 +161,10 @@ fn hourly(events: &[Event], now: NaiveDate, p: &Preferences) -> Series {
     };
     let points = series::hourly_average(events, basis)
         .iter()
-        .enumerate()
-        .map(|(h, v)| (format!("{h:02}:00"), Some(*v)))
+        .zip(0..)
+        .map(|(v, h)| (config::rollover_label(h), Some(*v)))
         .collect();
-    plain(points, false, 3)
+    plain(points, false, 4)
 }
 
 #[cfg(test)]

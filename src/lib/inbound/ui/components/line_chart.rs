@@ -30,7 +30,7 @@ const CHAR_WIDTH: f64 = 6.2;
 /// One point: the label shown for it and its value.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Point {
-    /// Short label, e.g. "Mar" or "07:00".
+    /// Short label, e.g. "Mar" or "8am".
     pub label: String,
     /// The value; `None` draws a gap.
     pub value: Option<f64>,
@@ -119,7 +119,7 @@ impl Plot {
     }
 
     /// The bottom labels: every `every`th point, widened until the widest
-    /// label has a character of room, or with `every` at zero the first, the
+    /// label after the first has a character of room, or with `every` at zero the first, the
     /// middle and the last, each as its x, text and `text-anchor`. The ends
     /// anchor inwards so they stay on the chart, and a label too close to an
     /// end to fit beside it is dropped.
@@ -136,8 +136,12 @@ impl Plot {
             .flatten()
             .collect();
         }
+        // The first label starts at the plot's edge, so a longer one there
+        // ("Midnight") only pushes back the labels beside it.
+        let leading = points.first().map_or(0, |p| p.label.chars().count());
         let widest = points
             .iter()
+            .skip(1)
             .map(|p| p.label.chars().count())
             .max()
             .unwrap_or(0);
@@ -170,10 +174,12 @@ impl Plot {
             .collect();
         // The ends reach a whole label inwards, the middles half of one, so a
         // middle label needs more room beside an end than between middles.
-        let room = 1.5 * float(widest) * CHAR_WIDTH + CHAR_WIDTH;
+        let beside = |end: usize| (float(end) + float(widest) / 2.0 + 1.0) * CHAR_WIDTH;
+        let (after_first, before_last) = (beside(leading), beside(widest));
         let (first, last) = (ticks.first().map(|t| t.0), ticks.last().map(|t| t.0));
-        let clear =
-            |x: f64| first.is_none_or(|f| x - f >= room) && last.is_none_or(|l| l - x >= room);
+        let clear = |x: f64| {
+            first.is_none_or(|f| x - f >= after_first) && last.is_none_or(|l| l - x >= before_last)
+        };
         ticks.retain(|t| t.2 != "middle" || clear(t.0));
         ticks
     }
@@ -375,6 +381,22 @@ mod tests {
             2,
             "each lone point between gaps"
         );
+    }
+
+    #[test]
+    fn the_hours_read_midnight_then_every_fourth_that_fits() {
+        let hours: Vec<Point> = (0..24)
+            .map(|h| Point {
+                label: crate::screens::config::rollover_label(h),
+                value: None,
+            })
+            .collect();
+        let shown: Vec<String> = Plot { n: 24, max: 1.0 }
+            .ticks(&hours, 4)
+            .into_iter()
+            .map(|t| t.1)
+            .collect();
+        assert_eq!(shown, ["Midnight", "8am", "12pm", "4pm", "8pm"]);
     }
 
     #[test]
