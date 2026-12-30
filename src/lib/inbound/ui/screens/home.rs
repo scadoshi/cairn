@@ -68,7 +68,7 @@ impl Driver {
             ..
         } = self;
         match effect {
-            Effect::LoadCounters => Some(Action::Loaded(load(&self.store.read()))),
+            Effect::LoadCounters => Some(load(&self.store.read())),
             Effect::Adjust { id, day, delta } => {
                 let written = self.store.read().adjust(id, ui::now(), day, delta);
                 if written.is_ok() {
@@ -119,16 +119,27 @@ impl Driver {
     }
 }
 
-/// Every counter with its entries, or why any of it could not be read.
-fn load(store: &SharedStore) -> Result<Vec<Row>, String> {
-    let counters = store.list_counters().map_err(|e| e.to_string())?;
-    counters
-        .into_iter()
-        .map(|c| {
-            let entries = store.entries(c.id).map_err(|e| e.to_string())?;
-            Ok(Row::new(c, entries))
-        })
-        .collect()
+/// Reads every counter with its entries. One whose entries can't be read is left out, and the
+/// first such failure goes along with the rest.
+fn load(store: &SharedStore) -> Action {
+    let counters = match store.list_counters() {
+        Ok(counters) => counters,
+        Err(e) => return Action::Loaded(Err(e.to_string())),
+    };
+    let mut rows = Vec::with_capacity(counters.len());
+    let mut failed = None;
+    for counter in counters {
+        match store.entries(counter.id) {
+            Ok(entries) => rows.push(Row::new(counter, entries)),
+            Err(e) => {
+                failed.get_or_insert_with(|| e.to_string());
+            }
+        }
+    }
+    match failed {
+        Some(error) => Action::LoadedInPart { rows, error },
+        None => Action::Loaded(Ok(rows)),
+    }
 }
 
 /// The landing screen, which is also the counter list.

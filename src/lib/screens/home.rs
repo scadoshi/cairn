@@ -81,6 +81,8 @@ pub struct State {
     /// skeleton rather than claiming there are no counters.
     loaded: bool,
     rows: Vec<Row>,
+    /// Whether a counter is left out of `rows` because its entries could not be read.
+    missing: bool,
     error: Option<String>,
     pending: Option<Pending>,
 }
@@ -93,6 +95,14 @@ pub enum Action {
     /// The store's answer to [`Effect::LoadCounters`]: every counter with
     /// its entries, or why the list could not be read.
     Loaded(Result<Vec<Row>, String>),
+    /// The store's other answer to [`Effect::LoadCounters`]: the list was read, but not every
+    /// counter's entries.
+    LoadedInPart {
+        /// The counters whose entries were read.
+        rows: Vec<Row>,
+        /// Why the others could not be.
+        error: String,
+    },
     /// A step button on a counter's section: `delta` on counter `id`, counting on `day`.
     Tap {
         /// The counter tapped.
@@ -152,8 +162,16 @@ impl State {
             Action::Load => vec![Effect::LoadCounters],
             Action::Loaded(Ok(rows)) => {
                 self.loaded = true;
+                self.missing = false;
                 self.rows = rows;
                 self.error = None;
+                Vec::new()
+            }
+            Action::LoadedInPart { rows, error } => {
+                self.loaded = true;
+                self.missing = true;
+                self.rows = rows;
+                self.error = Some(error);
                 Vec::new()
             }
             // The last list stays up under the message.
@@ -222,7 +240,8 @@ impl State {
             return vec![Effect::LoadCounters];
         };
         // The tap is asked of the row as it was before the write, and
-        // every goal of the rows as they are after it.
+        // every goal of the rows as they are after it. A counter missing
+        // from the rows may still owe its goal.
         let said = self.rows.get(index).map(|before| {
             let tap = tap_of(before, pending.day, &pending.prefs);
             let mut after = self.rows.clone();
@@ -230,7 +249,7 @@ impl State {
                 row.add(pending.day, pending.applied);
             }
             tap.outcome_since(before.counter.created_on, pending.applied, || {
-                all_met(&after, pending.day, &pending.prefs)
+                !self.missing && all_met(&after, pending.day, &pending.prefs)
             })
         });
         if let Some(row) = self.rows.get_mut(index) {
@@ -670,6 +689,48 @@ mod tests {
         state.update(Action::Loaded(Err("disk".to_owned())));
         assert!(!state.is_loading() && !state.is_empty());
         assert_eq!(state.error(), Some("disk"));
+    }
+
+    #[test]
+    fn a_list_missing_a_counter_shows_the_rest_and_why() {
+        let water = || row(2, "Water", None, &[(11, 8, 3)]);
+        let part = |rows| Action::LoadedInPart {
+            rows,
+            error: "bad day".to_owned(),
+        };
+        let first = State::default();
+        let later = loaded(vec![row(1, "Pushups", None, &[(11, 8, 1)]), water()]);
+        for (read, mut state) in [("first", first), ("later", later)] {
+            assert!(state.update(part(vec![water()])).is_empty(), "{read}");
+            let shown = state.rows(CounterOrder::Created, day(11, 8));
+            assert_eq!(shown, [&water()], "{read}");
+            assert_eq!(state.error(), Some("bad day"), "{read}");
+            assert!(!state.is_loading(), "{read}");
+        }
+
+        let mut none = State::default();
+        none.update(part(Vec::new()));
+        assert!(!none.is_empty(), "the one counter there is can't be read");
+    }
+
+    #[test]
+    fn all_goals_are_not_called_met_while_a_counter_is_missing() {
+        let mut state = State::default();
+        state.update(Action::LoadedInPart {
+            rows: vec![row(1, "Pushups", Some(Goal::PerDay(10)), &[(11, 8, 9)])],
+            error: "bad day".to_owned(),
+        });
+        // A read that fails outright leaves the same short list up.
+        state.update(Action::Loaded(Err("disk".to_owned())));
+        tap(&mut state, 1, 1);
+        let effects = state.update(Action::Adjusted(Ok(())));
+        assert!(
+            matches!(
+                &effects[..],
+                [Effect::Celebrate { saying: None, .. }, Effect::LoadCounters]
+            ),
+            "{effects:?}"
+        );
     }
 
     #[test]

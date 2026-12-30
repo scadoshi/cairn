@@ -729,6 +729,29 @@ mod tests {
         }
     }
 
+    #[tokio::test]
+    async fn a_counter_whose_days_fail_to_read_leaves_the_others_on_home() {
+        let disk = Disk::new("one-unread");
+        for (name, noon) in [("Zither scales", 12), ("Quince jars", 13)] {
+            let id = disk.add_counter(name);
+            let at = day(2).and_hms_opt(noon, 0, 0).unwrap();
+            disk.store.adjust(id, at, day(2), 1).unwrap();
+        }
+        disk.raw
+            .execute(
+                "UPDATE entries SET day = 'nope' WHERE counter_id =
+                 (SELECT id FROM counters WHERE name = 'Zither scales')",
+                [],
+            )
+            .unwrap();
+
+        let html = dioxus_ssr::render(&disk.open_app());
+        // The menu names every counter, so only Home's own headings count.
+        assert!(html.contains("<h2>Quince jars</h2>"), "{html}");
+        assert!(!html.contains("<h2>Zither scales</h2>"), "{html}");
+        assert!(html.contains("form-error"), "{html}");
+    }
+
     #[test]
     fn sentence_case_uppercases_only_the_first_letter() {
         assert_eq!(
