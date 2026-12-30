@@ -137,7 +137,7 @@ pub enum Effect {
     DeleteCounter,
     /// Tell the rest of the app the store changed.
     StoreChanged,
-    /// Leave the deleted counter: the screen before it, or Home.
+    /// Leave a counter that is gone: the screen before it, or Home.
     GoHome,
 }
 
@@ -151,8 +151,14 @@ impl State {
             }
             Action::Load => vec![Effect::LoadCounter],
             Action::Loaded(loaded) => {
+                // Back can reach a counter that was deleted from another screen.
+                let gone = matches!(loaded.counter, Ok(None));
                 self.loaded(loaded);
-                Vec::new()
+                if gone {
+                    vec![Effect::GoHome]
+                } else {
+                    Vec::new()
+                }
             }
             Action::Tap { delta, day, prefs } => self.tap(delta, day, prefs),
             Action::Adjusted(result) => self.adjusted(result),
@@ -403,6 +409,25 @@ mod tests {
             "a failed read keeps what was there"
         );
         assert_eq!(state.entries().len(), 1);
+    }
+
+    #[test]
+    fn a_missing_counter_leaves_and_a_failed_read_stays() {
+        let answer = |counter| {
+            Action::Loaded(Loaded {
+                counter,
+                entries: Ok(Vec::new()),
+                events: Ok(Vec::new()),
+            })
+        };
+        let mut state = State::default();
+        let effects = state.update(answer(Ok(None)));
+        assert!(matches!(&effects[..], [Effect::GoHome]), "{effects:?}");
+
+        let mut state = State::default();
+        let effects = state.update(answer(Err("unread".to_owned())));
+        assert!(effects.is_empty(), "{effects:?}");
+        assert_eq!(state.notice(), Some("unread"));
     }
 
     #[test]

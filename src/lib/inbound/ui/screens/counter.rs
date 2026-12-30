@@ -465,6 +465,75 @@ mod tests {
             assert!(!history.can_go_back(), "nothing behind, from {from:?}");
         }
     }
+
+    /// A store holding counters 1 to `count`.
+    fn store_with(count: i64) -> SharedStore {
+        let store = SqliteStore::in_memory().unwrap();
+        let today = ui::today(&crate::domain::preferences::Preferences::default());
+        for id in 1..=count {
+            let name = CounterName::new(&format!("Counter {id}")).unwrap();
+            let made = store
+                .create_counter(&name, None, Step::new(1).unwrap(), None, None, today)
+                .unwrap();
+            assert_eq!(made.id, CounterId(id));
+        }
+        Arc::new(store)
+    }
+
+    /// The app on the last of `ids`, with Home and the others behind it.
+    fn open_through(store: &SharedStore, ids: &[i64]) -> (VirtualDom, Rc<MemoryHistory>) {
+        let history = Rc::new(MemoryHistory::with_initial_path("/"));
+        for id in ids {
+            history.push(format!("/counters/{id}"));
+        }
+        let shared: Rc<dyn History> = Rc::<MemoryHistory>::clone(&history);
+        let mut dom = VirtualDom::new(App)
+            .with_root_context(Arc::clone(store))
+            .with_root_context(shared);
+        dom.rebuild_in_place();
+        settle(&mut dom);
+        (dom, history)
+    }
+
+    /// Goes back once, then runs the app as its event loop does, so a screen
+    /// that leaves on its own is followed to where it lands.
+    async fn go_back(dom: &mut VirtualDom) {
+        dom.in_scope(ScopeId::APP, || {
+            dioxus::router::root_router().unwrap().go_back();
+        });
+        let wait = std::time::Duration::from_millis(20);
+        for _ in 0..10 {
+            let _ = tokio::time::timeout(wait, dom.wait_for_work()).await;
+            settle(dom);
+        }
+    }
+
+    #[tokio::test]
+    async fn back_never_opens_a_deleted_counter() {
+        let store = store_with(2);
+        let (mut dom, history) = open_through(&store, &[1, 2, 1]);
+        dom.in_scope(ScopeId::APP, || {
+            SEND.with(Cell::get).unwrap().call(Action::Delete);
+        });
+        dom.mark_all_dirty();
+        settle(&mut dom);
+        assert_eq!(history.current_route(), "/counters/2");
+
+        go_back(&mut dom).await;
+        assert_eq!(history.current_route(), "/");
+    }
+
+    #[tokio::test]
+    async fn back_passes_every_deleted_counter_in_a_row() {
+        let store = store_with(3);
+        let (mut dom, history) = open_through(&store, &[1, 2, 3]);
+        for id in [1, 2] {
+            store.delete_counter(CounterId(id)).unwrap();
+        }
+
+        go_back(&mut dom).await;
+        assert_eq!(history.current_route(), "/");
+    }
 }
 
 #[cfg(test)]
