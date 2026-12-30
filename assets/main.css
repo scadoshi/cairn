@@ -288,16 +288,17 @@ h2 {
  ==================== */
 
 /* Every sheet is a floating drawer along the right edge, inset from the
-   top, bottom and side, about 90% of a phone's width. */
+   top, bottom and side, about 90% of a phone's width. The side inset and
+   the width are the menu drawer's. */
 .sheet-form-drawer > .bottom-sheet {
     top: calc(env(safe-area-inset-top, 0px) + 12px);
     bottom: calc(16px + env(safe-area-inset-bottom, 0px));
     left: auto;
-    right: 16px;
-    width: min(25rem, calc(100vw - 44px));
+    right: calc(env(safe-area-inset-right, 0px) + var(--space-3));
+    width: min(25rem, calc(100vw - 3 * var(--space-3)));
     max-height: none;
     border: 0;
-    transform: translateX(calc(100% + 16px));
+    transform: translateX(calc(100% + var(--space-3)));
     transition: transform 0.18s cubic-bezier(0.2, 0.8, 0.3, 1), visibility 0s linear 0.18s;
 }
 
@@ -306,10 +307,13 @@ h2 {
     transition: transform 0.24s cubic-bezier(0.2, 0.8, 0.3, 1);
 }
 
-/* The kit's header, on the drawer's own inset and color: the ? right after
+/* Every drawer, the menu's too, takes the kit's side padding, so the title,
+   the x and what's under them keep the same edges from one to the next. */
+
+/* The kit's header, on the drawer's own color: the ? right after
    the title, then the modes, the x alone at the right. */
 .bottom-sheet > .sheet-header {
-    padding: var(--space-5) var(--space-5) 0;
+    padding: var(--space-5) var(--panel-pad) 0;
     border-bottom: 0;
     background: transparent;
 }
@@ -333,13 +337,13 @@ h2 {
 }
 
 .bottom-sheet > .sheet-content {
-    padding: var(--space-5);
+    padding: var(--space-5) var(--panel-pad);
 }
 
 /* The check rides the keyboard up, as the page's dock does. */
 .bottom-sheet .sheet-dock {
     position: absolute;
-    right: var(--space-5);
+    right: var(--panel-pad);
     bottom: calc(var(--space-5) + var(--keyboard-inset, 0px));
     left: auto;
     margin: 0;
@@ -348,12 +352,6 @@ h2 {
 /* ==================
         menu
  ==================== */
-
-/* The menu drawer keeps the kit side padding, so its title and its first
-   icon square share one left edge, 1rem in, as in every app. */
-.sheet-form-side > .bottom-sheet:has(.menu-drawer-body) > :is(.sheet-header, .sheet-content) {
-    padding-inline: var(--panel-pad);
-}
 
 /* With no counters there are no rows, so the icons take the rows' place under the title. */
 .menu-rows:empty + .menu-icons {
