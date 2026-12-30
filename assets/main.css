@@ -307,6 +307,21 @@ h2 {
     transition: transform 0.24s cubic-bezier(0.2, 0.8, 0.3, 1);
 }
 
+/* Create and Edit are full of soft shadows, which WebKit stalls repainting
+   when an open drawer first takes a transform, so these two slide by
+   `translate`. A pull moves them by `transform`: it eases as well, so one let
+   go part way slides on from there. */
+.sheet-form-drawer > .bottom-sheet:has(.counter-form) {
+    transform: none;
+    translate: calc(100% + var(--space-3));
+    transition: translate 0.18s cubic-bezier(0.2, 0.8, 0.3, 1), transform 0.18s cubic-bezier(0.2, 0.8, 0.3, 1), visibility 0s linear 0.18s;
+}
+
+.sheet-form-drawer > .bottom-sheet.show:has(.counter-form) {
+    translate: none;
+    transition: translate 0.24s cubic-bezier(0.2, 0.8, 0.3, 1), transform 0.24s cubic-bezier(0.2, 0.8, 0.3, 1);
+}
+
 /* Every drawer, the menu's too, takes the kit's side padding, so the title,
    the x and what's under them keep the same edges from one to the next. */
 
