@@ -631,7 +631,10 @@ pub fn crosses(threshold: u64, before: u64, applied: i64) -> bool {
 #[must_use]
 pub fn goal_mark_crossed(goal: u32, year_total_before: u32, applied: i64) -> Option<u32> {
     GOAL_MARKS.into_iter().rev().find(|pct| {
-        let threshold = u64::from(goal).saturating_mul(u64::from(*pct)) / 100;
+        // Rounded up: a mark between two counts is reached at the higher one.
+        let threshold = u64::from(goal)
+            .saturating_mul(u64::from(*pct))
+            .div_ceil(100);
         crosses(threshold, u64::from(year_total_before), applied)
     })
 }
@@ -1404,5 +1407,37 @@ mod every_day_rest_tests {
             .collect();
         let logged = u32::try_from(days.len()).unwrap();
         assert_eq!(summary(days).streak, logged);
+    }
+}
+
+#[cfg(test)]
+mod small_goal_tests {
+    use super::*;
+
+    #[test]
+    fn a_mark_waits_until_it_is_reached() {
+        // 12 a year: the 3rd is 25%, the 4th 33%.
+        assert_eq!(goal_mark_crossed(12, 2, 1), Some(20));
+        assert_eq!(goal_mark_crossed(12, 3, 1), Some(30));
+        // 5 a year: each one is 20%.
+        assert_eq!(goal_mark_crossed(5, 0, 1), Some(20));
+        assert_eq!(goal_mark_crossed(5, 4, 1), Some(100));
+    }
+
+    #[test]
+    fn no_goal_is_told_a_tenth_it_has_not_reached() {
+        for goal in 1..=400u32 {
+            for before in 0..goal {
+                let after = before + 1;
+                // The last tenth reached by `after`, when `before` was short of it.
+                let tenths = after * 10 / goal;
+                let expected = (tenths > before * 10 / goal).then_some(tenths * 10);
+                assert_eq!(
+                    goal_mark_crossed(goal, before, 1),
+                    expected,
+                    "goal {goal}, from {before} to {after}"
+                );
+            }
+        }
     }
 }
