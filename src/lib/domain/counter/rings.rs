@@ -52,7 +52,7 @@ impl Period {
 pub struct Ring {
     /// The period counted.
     pub period: Period,
-    /// Logged in the period through today.
+    /// Logged in the whole period, a day dated after today included.
     pub count: u32,
     /// The goal's share of the period, at least 1; 0 for a period inside a year
     /// already finished (see [`stats::is_year_finished`]), which asks nothing.
@@ -114,7 +114,9 @@ fn share(goal: Goal, days: u32, days_in_year: u32) -> u32 {
     }
 }
 
-/// What `entries` logged in `period` as of `today`.
+/// What `entries` logged in the whole `period` holding `today`. An entry dated
+/// after today counts, as it does in the year's total: a clock set back or a
+/// flight west leaves one.
 pub fn period_count(
     entries: &[DayCount],
     period: Period,
@@ -124,13 +126,13 @@ pub fn period_count(
     let week_from = prefs.week_start_of(today);
     let keep = |d: NaiveDate| match period {
         Period::Day => d == today,
-        Period::Week => d >= week_from,
+        Period::Week => d >= week_from && d.signed_duration_since(week_from).num_days() < 7,
         Period::Month => d.year() == today.year() && d.month() == today.month(),
         Period::Year => d.year() == today.year(),
     };
     entries
         .iter()
-        .filter(|e| e.day <= today && keep(e.day))
+        .filter(|e| keep(e.day))
         .fold(0u32, |acc, e| acc.saturating_add(e.count))
 }
 
@@ -253,5 +255,26 @@ mod tests {
         };
         assert!(r.is_met());
         assert!((r.fraction() - 1.0).abs() < f64::EPSILON);
+    }
+
+    #[test]
+    fn an_entry_dated_tomorrow_counts_in_the_ring_as_in_the_year() {
+        let prefs = Preferences::default();
+        let entries = [
+            DayCount {
+                day: day(12, 22),
+                count: 3,
+            },
+            DayCount {
+                day: day(12, 23),
+                count: 4,
+            },
+        ];
+        let at = |period| period_count(&entries, period, day(12, 22), &prefs);
+        assert_eq!(Period::ALL.map(at), [3, 7, 7, 7]);
+        let year = stats::summarize(&entries, None, day(12, 22))
+            .this_year
+            .total;
+        assert_eq!(at(Period::Year), year);
     }
 }
