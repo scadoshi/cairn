@@ -23,7 +23,7 @@ Every entry added here also goes into portfolio's `src/changelog.rs` in the same
 - The Trends hint says Weeks and Months cover this year and what Active days and All days count, and the Ring shape hint names the counter's screen.
 - Themes open from the palette in the menu, and Settings no longer has a Theme row.
 - Neovim is with the black and gray themes.
-- Drawers sit on the page color.
+- Drawers sit on the page color, with their title and x at the same edges as the menu's.
 - Every button has the same gray and changes while held, and the menu's icons line up with its title.
 - A counter's screen draws its figures as rings and bars in place of rows of numbers.
 - A yellow tag on Home says how far behind pace the year is.
@@ -51,11 +51,14 @@ Every entry added here also goes into portfolio's `src/changelog.rs` in the same
 - The Pulse celebration's rings round like the phone's screen.
 - Today, this month and this year read as a count over the ring's target.
 - Home's top totals shorten big numbers from 1,000 up, so 1,125 reads 1.12k.
-- A goal counter on Home sets its figures in two rows of two beside the rings, with full numbers.
+- A goal counter on Home sets its figures in two rows of two beside the rings, with full numbers, and month and lifetime line up from one counter to the next.
 - A counter's screen shows exact counts, so 99,999 of 100,000 no longer reads 100k.
 - A counter whose year goal is reached reads goal met, with nothing left to go today, and counts in Home's goals met.
 - A +1 then a -1 leaves a toast saying the counter is back where it was, in place of +0.
 - With a hint open, one tap on another ? opens that one, and Escape closes the hint alone.
+- The best week says Week of its date, and the Hour chart writes its hours as Settings does, 8am and 8pm.
+- Settings' second export row is named Spreadsheet, with an Export CSV button.
+- Settings labels are a little larger.
 
 ## 1.5.1, 2026-12-02
 
