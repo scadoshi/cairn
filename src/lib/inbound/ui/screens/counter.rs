@@ -8,8 +8,8 @@ use dioxus::router::Navigator;
 use dioxus_primitives::toast::{Toasts, use_toast};
 use orangui::icons::{self, DockIcon, EditIcon};
 use orangui::{
-    ActionDock, DockAction, HintBullet, HintBullets, HintDialog, HintKey, MORE_DOTS, MoreMenuItem,
-    use_screen_hint,
+    ActionDock, Button, ButtonVariant, DockAction, HintBullet, HintBullets, HintDialog, HintKey,
+    MORE_DOTS, MoreMenuItem, use_screen_hint,
 };
 
 use crate::domain::counter::{self, CounterId, StoreError};
@@ -164,7 +164,7 @@ pub fn CounterScreen(id: i64) -> Element {
     let ask_delete = use_callback(move |()| confirm_delete.set(true));
 
     // Read once, the guard dropped before drawing.
-    let (loading, counter, entries, events, notice, trend) = {
+    let (loading, counter, entries, events, notice, unread, trend) = {
         let model = driver.state.read();
         (
             model.is_loading(),
@@ -172,6 +172,7 @@ pub fn CounterScreen(id: i64) -> Element {
             model.entries().to_vec(),
             model.events().to_vec(),
             model.notice().map(str::to_owned),
+            model.unread().map(str::to_owned),
             model.trend(),
         )
     };
@@ -180,9 +181,10 @@ pub fn CounterScreen(id: i64) -> Element {
     #[cfg(test)]
     tests::SEND.with(|send| send.set(Some(dispatch)));
     // Delete waits in the header's dots from the first frame; a missing
-    // counter has nothing to delete, so its header has no dots.
+    // counter has nothing to delete, so its header has no dots. One whose
+    // days can't be read has none either, since the confirm counts them.
     let missing = !loading && counter.is_none();
-    let more = if missing {
+    let more = if missing || unread.is_some() {
         Vec::new()
     } else {
         vec![MoreMenuItem::danger("Delete counter", ask_delete)]
@@ -192,6 +194,34 @@ pub fn CounterScreen(id: i64) -> Element {
     if loading {
         return rsx! {
             div { class: "screen-content", CounterScreenSkeleton {} }
+        };
+    }
+    let screen_hint = rsx! {
+        HintDialog { open: hint_open, title: "One counter",
+            HintBullets {
+                HintBullet { "Subtracting stops at zero" }
+                HintBullet { HintKey { EditIcon {} } " at the bottom right edits the counter" }
+                HintBullet { HintKey { DockIcon { path: MORE_DOTS } } " beside the name deletes the counter and its whole history" }
+            }
+        }
+    };
+    if let Some(e) = unread {
+        return rsx! {
+            div { class: "screen-content",
+                div { class: "feed content-enter",
+                    section { class: "item empty-home",
+                        p { class: "form-error", "{e}" }
+                        div { class: "empty-line",
+                            Button {
+                                variant: ButtonVariant::Action,
+                                onclick: move |_| dispatch.call(Action::Load),
+                                "Retry"
+                            }
+                        }
+                    }
+                }
+            }
+            {screen_hint}
         };
     }
     let Some(c) = counter else {
@@ -238,13 +268,7 @@ pub fn CounterScreen(id: i64) -> Element {
             DockAction { label: "Edit", icon: icons::PENCIL, onclick: move |()| rename_open.set(true) }
         }
         CounterHintDialog { open: hints.open, which: (hints.which)() }
-        HintDialog { open: hint_open, title: "One counter",
-            HintBullets {
-                HintBullet { "Subtracting stops at zero" }
-                HintBullet { HintKey { EditIcon {} } " at the bottom right edits the counter" }
-                HintBullet { HintKey { DockIcon { path: MORE_DOTS } } " beside the name deletes the counter and its whole history" }
-            }
-        }
+        {screen_hint}
         EditDrawer { open: rename_open, counter: c.clone(), on_saved: move |()| dispatch.call(Action::Load) }
         ConfirmDialog {
             open: confirm_delete,
@@ -533,6 +557,62 @@ mod tests {
 
         go_back(&mut dom).await;
         assert_eq!(history.current_route(), "/");
+    }
+
+    #[tokio::test]
+    async fn a_counter_whose_days_cannot_be_read_shows_why_and_a_retry_alone() {
+        let dir = std::env::temp_dir().join("cairn-ui-unread-counter");
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("cairn.db");
+        let store: SharedStore = Arc::new(SqliteStore::open(&path).unwrap());
+        let raw = rusqlite::Connection::open(&path).unwrap();
+        let day = NaiveDate::from_ymd_opt(2026, 3, 2).unwrap();
+        let name = CounterName::new("Pushups").unwrap();
+        let id = store
+            .create_counter(&name, None, Step::new(1).unwrap(), None, None, day)
+            .unwrap()
+            .id;
+        let noon = day.and_hms_opt(12, 0, 0).unwrap();
+        store.adjust(id, noon, day, 7).unwrap();
+        raw.execute("UPDATE entries SET day = 'nope'", []).unwrap();
+
+        let shared: Rc<dyn History> = Rc::new(MemoryHistory::with_initial_path(format!(
+            "/counters/{}",
+            id.0
+        )));
+        let mut dom = VirtualDom::new(App)
+            .with_root_context(Arc::clone(&store))
+            .with_root_context(shared);
+        dom.rebuild_in_place();
+        settle(&mut dom);
+        let figures = [
+            "odometer",
+            "Nothing logged yet",
+            "Every day",
+            r#"class="steps""#,
+            r#"aria-label="Edit""#,
+        ];
+
+        let html = dioxus_ssr::render(&dom);
+        assert!(html.contains("form-error"), "{html}");
+        assert!(html.contains("Retry"), "{html}");
+        for figure in figures {
+            assert!(!html.contains(figure), "{figure}: {html}");
+        }
+
+        raw.execute("UPDATE entries SET day = '2026-03-02'", [])
+            .unwrap();
+        dom.in_scope(ScopeId::APP, || {
+            SEND.with(Cell::get).unwrap().call(Action::Load);
+        });
+        settle(&mut dom);
+        let html = dioxus_ssr::render(&dom);
+        assert!(!html.contains("Retry"), "{html}");
+        for figure in figures.into_iter().filter(|f| *f != "Nothing logged yet") {
+            assert!(html.contains(figure), "{figure}: {html}");
+        }
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }
 

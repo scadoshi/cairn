@@ -66,6 +66,8 @@ pub struct State {
     entries: Vec<DayCount>,
     events: Vec<Event>,
     notice: Option<String>,
+    /// Why the last read of the entries failed, if it did.
+    unread: Option<String>,
     trend: Trend,
     /// The tap waiting on the store. Its entries are [`State::entries`],
     /// which stay as they were before the write until the reload answers.
@@ -190,13 +192,17 @@ impl State {
     fn loaded(&mut self, loaded: Loaded) {
         self.loaded = true;
         self.notice = None;
+        self.unread = None;
         match loaded.counter {
             Ok(counter) => self.counter = counter,
             Err(e) => self.notice = Some(e),
         }
         match loaded.entries {
             Ok(entries) => self.entries = entries,
-            Err(e) => self.notice = Some(e),
+            Err(e) => {
+                self.unread = Some(e.clone());
+                self.notice = Some(e);
+            }
         }
         match loaded.events {
             Ok(events) => self.events = events,
@@ -225,6 +231,10 @@ impl State {
     }
 
     fn tap(&mut self, delta: i64, day: NaiveDate, prefs: Preferences) -> Vec<Effect> {
+        // A tap is planned against the day's count, which isn't known.
+        if self.unread.is_some() {
+            return Vec::new();
+        }
         let Some(tap) = self.tap_on(day, &prefs) else {
             return Vec::new();
         };
@@ -306,6 +316,12 @@ impl State {
     /// Why the last read failed, if it did.
     pub fn notice(&self) -> Option<&str> {
         self.notice.as_deref()
+    }
+
+    /// Why the counter's days could not be read, if the last read of them
+    /// failed. Its figures are unknown then, not zero.
+    pub fn unread(&self) -> Option<&str> {
+        self.unread.as_deref()
     }
 
     /// The Trends pick.
@@ -604,5 +620,34 @@ mod tests {
         assert_eq!(state.notice(), Some("disk"), "still failing");
         state.update(Action::Loaded(answer(Ok(Vec::new()))));
         assert_eq!(state.notice(), None);
+    }
+
+    #[test]
+    fn days_that_fail_to_read_take_no_tap_until_they_are_read() {
+        let answer = |entries| {
+            Action::Loaded(Loaded {
+                counter: Ok(Some(counter(None))),
+                entries,
+                events: Ok(Vec::new()),
+            })
+        };
+        let first = State::default();
+        let later = loaded(None, &[(11, 8, 3)]);
+        for (read, mut state) in [("first", first), ("later", later)] {
+            state.update(answer(Err("bad day".to_owned())));
+            assert_eq!(state.unread(), Some("bad day"), "{read}");
+            for delta in [1, -1] {
+                let effects = tap(&mut state, delta);
+                assert!(effects.is_empty(), "{read}, {delta}: {effects:?}");
+            }
+
+            state.update(answer(Ok(Vec::new())));
+            assert_eq!(state.unread(), None, "{read}");
+            let effects = tap(&mut state, 1);
+            assert!(
+                matches!(effects[..], [Effect::Adjust { delta: 1, .. }]),
+                "{read}: {effects:?}"
+            );
+        }
     }
 }
