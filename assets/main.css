@@ -322,6 +322,19 @@ h2 {
     transition: translate 0.24s cubic-bezier(0.2, 0.8, 0.3, 1), transform 0.24s cubic-bezier(0.2, 0.8, 0.3, 1);
 }
 
+/* Under reduced motion every drawer, and the dimmed page behind it, comes and
+   goes at once. The kit's own rule is outranked by the slides above. */
+@media (prefers-reduced-motion: reduce) {
+    .sheet-form-drawer > .bottom-sheet,
+    .sheet-form-drawer > .bottom-sheet.show,
+    .sheet-form-drawer > .bottom-sheet:has(.counter-form),
+    .sheet-form-drawer > .bottom-sheet.show:has(.counter-form),
+    .sheet-backdrop,
+    .sheet-backdrop.show {
+        transition: none;
+    }
+}
+
 /* Every drawer, the menu's too, takes the kit's side padding, so the title,
    the x and what's under them keep the same edges from one to the next. */
 
