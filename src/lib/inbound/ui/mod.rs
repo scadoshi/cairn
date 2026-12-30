@@ -34,7 +34,7 @@ const MAIN_CSS: Asset = asset!("/assets/main.css");
 /// call with the font family and whether to wait for a status bar's room.
 const LAUNCH_JS: &str = include_str!("../../../../assets/launch.js");
 const ENTRANCE_JS: Asset = asset!("/assets/entrance.js");
-/// Keeps focus and VoiceOver out of a shut drawer that stays painted.
+/// Keeps focus and screen readers out of a shut drawer that stays painted.
 const SHUT_DRAWERS_JS: Asset = asset!("/assets/shut-drawers.js");
 
 /// The store as the UI holds it: one shared handle behind both ports.
