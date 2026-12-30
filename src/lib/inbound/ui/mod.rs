@@ -383,26 +383,30 @@ pub fn App() -> Element {
     use_context_provider(|| day);
     // Persist every change; when the rollover hour moves, rebuild the daily
     // entries from the events so history follows the new day boundary. A
-    // rebuild that fails is tried again on the next change.
+    // rebuild that fails is tried again on the next change, and the hour the
+    // entries still follow is the one saved.
     let prefs_store = Arc::clone(&store);
     let mut last_rollover = use_signal(move || saved_prefs.rollover_hour);
     let mut save_error = use_context_provider(|| SaveError(Signal::new(None))).0;
     use_saved(prefs, prefs_unread, move |current| {
-        let mut failed = prefs_store
-            .set_preferences(&current)
-            .err()
-            .map(|e| format!("Couldn't save your settings: {e}"));
+        let mut to_save = current;
+        let mut re_sort_failed = None;
         if current.rollover_hour != *last_rollover.peek() {
             match prefs_store.rebuild_entries(&current) {
                 Ok(()) => last_rollover.set(current.rollover_hour),
                 Err(e) => {
-                    failed = Some(format!(
+                    to_save.rollover_hour = *last_rollover.peek();
+                    re_sort_failed = Some(format!(
                         "Couldn't re-sort past taps to the new day start: {e}"
                     ));
                 }
             }
         }
-        save_error.set(failed);
+        let unsaved = prefs_store
+            .set_preferences(&to_save)
+            .err()
+            .map(|e| format!("Couldn't save your settings: {e}"));
+        save_error.set(re_sort_failed.or(unsaved));
     });
     let read = store.date_format();
     let format_unread = read.is_err();
@@ -750,6 +754,40 @@ mod tests {
         change(&mut dom, |p: &mut Preferences| p.confirm_minus = false);
         assert_eq!(save_error(&dom), None);
         assert_eq!(days(), [day(1)], "a 2 AM tap belongs to the day before");
+    }
+
+    #[tokio::test]
+    async fn a_failed_re_sort_is_not_taken_as_done_at_the_next_open() {
+        let disk = Disk::new("failed-re-sort-reopened");
+        let id = disk.add_counter("Pushups");
+        let late = day(2).and_hms_opt(2, 0, 0).unwrap();
+        disk.store.adjust(id, late, day(2), 1).unwrap();
+        disk.raw
+            .execute("INSERT INTO events VALUES (?1, 'nope', 1)", [id.0])
+            .unwrap();
+        let old = Preferences::default().rollover_hour;
+        assert_ne!(old, 4);
+
+        let mut dom = disk.open_app();
+        change(&mut dom, |p: &mut Preferences| {
+            p.rollover_hour = 4;
+            p.confirm_minus = true;
+        });
+        let saved = disk.store.preferences().unwrap();
+        assert_eq!(saved.rollover_hour, old, "the hour the taps are sorted by");
+        assert!(saved.confirm_minus, "the other settings are saved");
+        drop(dom);
+
+        disk.raw
+            .execute("DELETE FROM events WHERE at = 'nope'", [])
+            .unwrap();
+        let mut dom = disk.open_app();
+        change(&mut dom, |p: &mut Preferences| p.rollover_hour = 4);
+        assert_eq!(save_error(&dom), None);
+        assert_eq!(disk.store.preferences().unwrap().rollover_hour, 4);
+        let entries = disk.store.entries(id).unwrap();
+        let days: Vec<NaiveDate> = entries.iter().map(|e| e.day).collect();
+        assert_eq!(days, [day(1)], "a 2 AM tap belongs to the day before");
     }
 
     #[tokio::test]
