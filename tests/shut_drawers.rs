@@ -33,3 +33,31 @@ fn a_shut_painted_drawer_is_out_of_the_tab_order_and_hidden_from_voiceover() {
     // `inert` coming off repaints the drawer, which stalls the opening.
     assert!(!SCRIPT.contains(r#"setAttribute("inert""#) && !SCRIPT.contains(".inert ="));
 }
+
+#[test]
+fn a_closing_drawer_keeps_its_shadow_until_it_is_away() {
+    let one = |body: &'static str, property: &str| {
+        body.split(';')
+            .find_map(|line| line.trim().strip_prefix(property)?.strip_prefix(": "))
+    };
+    let away = body(".sheet-form-drawer > .bottom-sheet:has(.counter-form)");
+    let moves = one(away, "transition").expect("the slide away");
+    let slide = moves
+        .strip_prefix("translate ")
+        .and_then(|rest| rest.split(' ').next())
+        .expect("the slide's length");
+    assert!(
+        moves.ends_with(&format!(", clip-path 0s linear {slide}")),
+        "the clip waits out the {slide} slide: {moves}"
+    );
+
+    // The clip only waits between two shapes, and the open one leaves the shadow alone.
+    let open = body(".sheet-form-drawer > .bottom-sheet.show:has(.counter-form)");
+    let clip = one(open, "clip-path");
+    assert_eq!(clip, Some("inset(-4rem)"), "{open}");
+    let opening = one(open, "transition").expect("the slide in");
+    assert!(!opening.contains("clip-path"), "opens unclipped: {opening}");
+
+    let shut = body(".sheet-form-drawer > .bottom-sheet:not(.show):has(.counter-form)");
+    assert_eq!(one(shut, "transition"), None, "it would undo the wait");
+}

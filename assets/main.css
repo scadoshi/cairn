@@ -315,13 +315,14 @@ h2 {
     transform: none;
     translate: calc(100% + var(--space-3));
     will-change: translate;
-    transition: translate 0.18s cubic-bezier(0.2, 0.8, 0.3, 1), transform 0.18s cubic-bezier(0.2, 0.8, 0.3, 1), visibility 0s linear 0.18s;
+    transition: translate 0.18s cubic-bezier(0.2, 0.8, 0.3, 1), transform 0.18s cubic-bezier(0.2, 0.8, 0.3, 1), visibility 0s linear 0.18s, clip-path 0s linear 0.18s;
 }
 
 /* WebKit drops the paint of a drawer that is hidden or wholly off screen, and
    painting all those shadows again stalls the opening. So a shut one stays
-   visible with 1px inside the screen, clipped away. Its text fields are hidden
-   once it is away, and shut-drawers.js keeps focus and VoiceOver off the rest. */
+   visible with 1px inside the screen, clipped once the slide is over so the
+   shadow travels with it. Its text fields are hidden once it is away, and
+   shut-drawers.js keeps focus and VoiceOver off the rest. */
 .sheet-form-drawer > .bottom-sheet:not(.show):has(.counter-form) {
     visibility: visible;
     translate: calc(100% + var(--space-3) - 1px);
@@ -334,8 +335,11 @@ h2 {
     transition: visibility 0s linear 0.18s;
 }
 
+/* The open drawer's clip sits clear of the shadow and cuts nothing. The shut
+   clip can only wait out the slide from another shape, not from `none`. */
 .sheet-form-drawer > .bottom-sheet.show:has(.counter-form) {
     translate: none;
+    clip-path: inset(-4rem);
     transition: translate 0.24s cubic-bezier(0.2, 0.8, 0.3, 1), transform 0.24s cubic-bezier(0.2, 0.8, 0.3, 1);
 }
 
