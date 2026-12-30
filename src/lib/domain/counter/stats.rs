@@ -4,7 +4,7 @@
 //! All functions take `today` as a parameter. The clock is read once, at the
 //! UI edge, so these are testable with fixed dates.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use chrono::{Datelike, NaiveDate};
 
@@ -282,31 +282,24 @@ fn longest_streak(entries: &[DayCount], prefs: &Preferences) -> u32 {
 }
 
 /// Consecutive logged days ending today (or yesterday if today is still
-/// empty), stepping over rest days.
+/// empty), stepping over rest days. Ends at the first day ever logged, so
+/// it ends with all seven days set to rest too.
 fn streak(entries: &[DayCount], today: NaiveDate, prefs: &Preferences) -> u32 {
-    let has = |d: NaiveDate| entries.iter().any(|e| e.day == d && e.count > 0);
-    // Walk back over today and any rest days to the last day that counts.
-    let mut cursor = today;
-    let mut allow_empty = true; // today may be unlogged without breaking
-    loop {
-        if has(cursor) {
-            break;
-        }
-        if prefs.is_rest(cursor) || allow_empty {
-            allow_empty = false;
-            match cursor.pred_opt() {
-                Some(p) => cursor = p,
-                None => return 0,
-            }
-        } else {
-            return 0;
-        }
-    }
+    let logged: BTreeSet<NaiveDate> = entries
+        .iter()
+        .filter(|e| e.count > 0)
+        .map(|e| e.day)
+        .collect();
+    let Some(&first) = logged.first() else {
+        return 0;
+    };
     let mut n = 0u32;
-    loop {
-        if has(cursor) {
+    let mut cursor = today;
+    while cursor >= first {
+        if logged.contains(&cursor) {
             n = n.saturating_add(1);
-        } else if !prefs.is_rest(cursor) {
+        } else if cursor != today && !prefs.is_rest(cursor) {
+            // Only today may be empty on a day that counts.
             break;
         }
         match cursor.pred_opt() {
@@ -1331,5 +1324,85 @@ mod creation_day_tests {
         let last_year = s.years.iter().find(|y| y.year == 2025).unwrap();
         assert_eq!(last_year.days_counted, 365);
         assert!((last_year.per_day - 1.0).abs() < 1e-9);
+    }
+}
+
+#[cfg(test)]
+mod every_day_rest_tests {
+    use std::sync::mpsc;
+    use std::thread;
+    use std::time::Duration;
+
+    use chrono::Weekday;
+
+    use super::*;
+
+    /// How long a summary may take before it counts as never ending.
+    const LIMIT: Duration = Duration::from_secs(1);
+
+    fn d(y: i32, m: u32, day: u32) -> NaiveDate {
+        NaiveDate::from_ymd_opt(y, m, day).unwrap()
+    }
+
+    fn on(day: NaiveDate) -> DayCount {
+        DayCount { day, count: 1 }
+    }
+
+    /// Preferences with all seven days set to rest.
+    fn all_rest() -> Preferences {
+        [
+            Weekday::Mon,
+            Weekday::Tue,
+            Weekday::Wed,
+            Weekday::Thu,
+            Weekday::Fri,
+            Weekday::Sat,
+            Weekday::Sun,
+        ]
+        .into_iter()
+        .fold(Preferences::default(), Preferences::toggle_rest)
+    }
+
+    /// The summary on 2026-12-30 with every day a rest day, failing past [`LIMIT`].
+    fn summary(entries: Vec<DayCount>) -> Summary {
+        let (tx, rx) = mpsc::channel();
+        thread::spawn(move || {
+            let _ = tx.send(summarize_with(&entries, None, d(2026, 12, 30), &all_rest()));
+        });
+        rx.recv_timeout(LIMIT)
+            .expect("the summary should end at the first day logged")
+    }
+
+    #[test]
+    fn nothing_logged_has_no_streak() {
+        assert_eq!(summary(Vec::new()).streak, 0);
+    }
+
+    #[test]
+    fn the_streak_counts_logged_days_and_steps_over_empty_ones() {
+        let days = [d(2026, 12, 28), d(2026, 12, 20), d(2026, 1, 1)];
+        let s = summary(days.map(on).to_vec());
+        assert_eq!(s.streak, 3);
+        assert_eq!(s.longest_streak, 3);
+    }
+
+    #[test]
+    fn a_day_emptied_to_zero_is_not_the_first_day() {
+        let emptied = DayCount {
+            day: d(2020, 1, 1),
+            count: 0,
+        };
+        assert_eq!(summary(vec![emptied, on(d(2026, 12, 1))]).streak, 1);
+    }
+
+    #[test]
+    fn ten_years_of_days_end_too() {
+        let days: Vec<DayCount> = d(2016, 12, 31)
+            .iter_days()
+            .take_while(|day| *day <= d(2026, 12, 30))
+            .map(on)
+            .collect();
+        let logged = u32::try_from(days.len()).unwrap();
+        assert_eq!(summary(days).streak, logged);
     }
 }
