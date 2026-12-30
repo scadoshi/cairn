@@ -310,12 +310,31 @@ pub(crate) fn dispatch<S: 'static, A, E>(
     }
 }
 
+/// Calls `save` with `value` as the app opens and on every change. When the saved value couldn't
+/// be read, the first call is skipped, so the defaults never replace it unasked.
+fn use_saved<T: Clone + 'static>(
+    value: Signal<T>,
+    read_failed: bool,
+    mut save: impl FnMut(T) + 'static,
+) {
+    let mut skip = use_hook(|| CopyValue::new(read_failed));
+    use_effect(move || {
+        // Read even when the call is skipped, so the effect follows the value.
+        let current = value();
+        if !skip.replace(false) {
+            save(current);
+        }
+    });
+}
+
 /// Root component. The binary opens the store and provides it through launch
 /// context, so this crate never decides where the database lives.
 #[component]
 pub fn App() -> Element {
     let store = use_store();
-    let saved = store.theme().ok().flatten();
+    let read = store.theme();
+    let theme_unread = read.is_err();
+    let saved = read.ok().flatten();
     let theme = use_signal(move || saved.unwrap_or_default());
     use_context_provider(|| theme);
     // An icon a retired theme drew switches to its replacement, once a launch.
@@ -345,7 +364,9 @@ pub fn App() -> Element {
         },
         no_steps.into(),
     );
-    let saved_prefs = store.preferences().unwrap_or_default();
+    let read = store.preferences();
+    let prefs_unread = read.is_err();
+    let saved_prefs = read.unwrap_or_default();
     let prefs = use_signal(move || saved_prefs);
     use_context_provider(|| prefs);
     // A page iOS killed comes back in a rebuilt window. It needs a real
@@ -361,32 +382,36 @@ pub fn App() -> Element {
     let day = use_day_keeper(prefs);
     use_context_provider(|| day);
     // Persist every change; when the rollover hour moves, rebuild the daily
-    // entries from the events so history follows the new day boundary.
+    // entries from the events so history follows the new day boundary. A
+    // rebuild that fails is tried again on the next change.
     let prefs_store = Arc::clone(&store);
     let mut last_rollover = use_signal(move || saved_prefs.rollover_hour);
     let mut save_error = use_context_provider(|| SaveError(Signal::new(None))).0;
-    use_effect(move || {
-        let current = prefs();
+    use_saved(prefs, prefs_unread, move |current| {
         let mut failed = prefs_store
             .set_preferences(&current)
             .err()
             .map(|e| format!("Couldn't save your settings: {e}"));
-        if current.rollover_hour != last_rollover() {
-            last_rollover.set(current.rollover_hour);
-            if let Err(e) = prefs_store.rebuild_entries(&current) {
-                failed = Some(format!(
-                    "Couldn't re-sort past taps to the new day start: {e}"
-                ));
+        if current.rollover_hour != *last_rollover.peek() {
+            match prefs_store.rebuild_entries(&current) {
+                Ok(()) => last_rollover.set(current.rollover_hour),
+                Err(e) => {
+                    failed = Some(format!(
+                        "Couldn't re-sort past taps to the new day start: {e}"
+                    ));
+                }
             }
         }
         save_error.set(failed);
     });
-    let saved_format = store.date_format().unwrap_or_default();
+    let read = store.date_format();
+    let format_unread = read.is_err();
+    let saved_format = read.unwrap_or_default();
     let date_format = use_signal(move || saved_format);
     use_context_provider(|| date_format);
     let format_store = Arc::clone(&store);
-    use_effect(move || {
-        let _ = format_store.set_date_format(date_format());
+    use_saved(date_format, format_unread, move |format| {
+        let _ = format_store.set_date_format(format);
     });
     let overlays = orangui::use_overlay_back_stack();
     use_context_provider(|| overlays);
@@ -397,11 +422,10 @@ pub fn App() -> Element {
     let celebrations = components::celebration::CelebrationHost(use_signal(Vec::new));
     use_context_provider(|| celebrations);
 
-    // Persist every theme change. Runs once at mount too, which is harmless:
-    // it writes back whatever was just loaded.
+    // Persist every theme change. Runs once at mount too, unless the read
+    // failed, which is harmless: it writes back whatever was just loaded.
     let persist_store = Arc::clone(&store);
-    use_effect(move || {
-        let cfg = theme.read().clone();
+    use_saved(theme, theme_unread, move |cfg| {
         let _ = persist_store.set_theme(&cfg);
     });
     // Whatever sets the theme, a change the reader made eases over the app.
@@ -532,7 +556,178 @@ pub fn Shell() -> Element {
 
 #[cfg(test)]
 mod tests {
+    use std::path::PathBuf;
+    use std::rc::Rc;
+
+    use dioxus::history::{History, MemoryHistory};
+    use rusqlite::Connection;
+
     use super::*;
+    use crate::domain::counter::{CounterName, Step};
+    use crate::outbound::sqlite::SqliteStore;
+
+    /// A database on disk, so a test can damage it behind the store's back.
+    struct Disk {
+        dir: PathBuf,
+        store: SharedStore,
+        raw: Connection,
+    }
+
+    impl Disk {
+        fn new(name: &str) -> Self {
+            let dir = std::env::temp_dir().join(format!("cairn-ui-{name}"));
+            let _ = std::fs::remove_dir_all(&dir);
+            std::fs::create_dir_all(&dir).unwrap();
+            let path = dir.join("cairn.db");
+            let store: SharedStore = Arc::new(SqliteStore::open(&path).unwrap());
+            let raw = Connection::open(&path).unwrap();
+            Self { dir, store, raw }
+        }
+
+        /// Makes every saved setting fail to read. Writes still work.
+        fn garble_settings(&self) {
+            self.raw
+                .execute("UPDATE settings SET value = CAST(value AS BLOB)", [])
+                .unwrap();
+        }
+
+        /// The keys of the settings nothing has written since they were garbled.
+        fn untouched(&self) -> Vec<String> {
+            self.raw
+                .prepare("SELECT key FROM settings WHERE typeof(value) = 'blob' ORDER BY key")
+                .unwrap()
+                .query_map([], |r| r.get(0))
+                .unwrap()
+                .collect::<Result<_, _>>()
+                .unwrap()
+        }
+
+        /// The app on Home, settled.
+        fn open_app(&self) -> VirtualDom {
+            let history: Rc<dyn History> = Rc::new(MemoryHistory::with_initial_path("/"));
+            let mut dom = VirtualDom::new(App)
+                .with_root_context(Arc::clone(&self.store))
+                .with_root_context(history);
+            dom.rebuild_in_place();
+            settle(&mut dom);
+            dom
+        }
+
+        fn add_counter(&self, name: &str) -> CounterId {
+            let name = CounterName::new(name).unwrap();
+            let step = Step::new(1).unwrap();
+            self.store
+                .create_counter(&name, None, step, None, None, day(1))
+                .unwrap()
+                .id
+        }
+    }
+
+    impl Drop for Disk {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.dir);
+        }
+    }
+
+    fn day(day: u32) -> NaiveDate {
+        NaiveDate::from_ymd_opt(2026, 3, day).unwrap()
+    }
+
+    /// Renders until the effects a render queued have run and drawn.
+    fn settle(dom: &mut VirtualDom) {
+        for _ in 0..4 {
+            dom.render_immediate_to_vec();
+        }
+    }
+
+    /// Changes a setting the app holds, as the Settings screen does.
+    fn change<T: 'static>(dom: &mut VirtualDom, edit: impl FnOnce(&mut T)) {
+        dom.in_scope(ScopeId::APP, || {
+            edit(&mut *consume_context::<Signal<T>>().write());
+        });
+        settle(dom);
+    }
+
+    fn save_error(dom: &VirtualDom) -> Option<String> {
+        dom.in_scope(ScopeId::APP, || {
+            consume_context::<SaveError>().0.peek().clone()
+        })
+    }
+
+    #[tokio::test]
+    async fn settings_that_fail_to_read_are_kept_until_the_reader_changes_one() {
+        let disk = Disk::new("unread-settings");
+        disk.store.set_preferences(&Preferences::default()).unwrap();
+        disk.store.set_date_format(DateFormat::default()).unwrap();
+        disk.store
+            .set_theme(&orangui::ThemeConfig::default())
+            .unwrap();
+        disk.garble_settings();
+        assert!(disk.store.preferences().is_err());
+        assert!(disk.store.date_format().is_err());
+        assert!(disk.store.theme().is_err());
+
+        let mut dom = disk.open_app();
+        assert_eq!(disk.untouched(), ["date_format", "prefs", "theme"]);
+
+        change(&mut dom, |p: &mut Preferences| p.confirm_minus = true);
+        assert_eq!(disk.untouched(), ["date_format", "theme"]);
+        assert!(disk.store.preferences().unwrap().confirm_minus);
+        change(&mut dom, |_: &mut DateFormat| {});
+        assert_eq!(disk.untouched(), ["theme"]);
+        change(&mut dom, |_: &mut orangui::ThemeConfig| {});
+        assert_eq!(disk.untouched(), Vec::<String>::new());
+    }
+
+    #[tokio::test]
+    async fn a_failed_re_sort_says_so_until_a_later_save_does_it() {
+        let disk = Disk::new("failed-re-sort");
+        let id = disk.add_counter("Pushups");
+        let late = day(2).and_hms_opt(2, 0, 0).unwrap();
+        disk.store.adjust(id, late, day(2), 1).unwrap();
+        disk.raw
+            .execute("INSERT INTO events VALUES (?1, 'nope', 1)", [id.0])
+            .unwrap();
+        let days = || -> Vec<NaiveDate> {
+            let entries = disk.store.entries(id).unwrap();
+            entries.iter().map(|e| e.day).collect()
+        };
+
+        let mut dom = disk.open_app();
+        assert_eq!(save_error(&dom), None);
+        change(&mut dom, |p: &mut Preferences| p.rollover_hour = 4);
+        let said = save_error(&dom).expect("the failure is said");
+        assert!(said.starts_with("Couldn't re-sort past taps"), "{said}");
+        assert_eq!(days(), [day(2)]);
+        change(&mut dom, |p: &mut Preferences| p.confirm_minus = true);
+        assert_eq!(save_error(&dom), Some(said), "it failed again");
+
+        disk.raw
+            .execute("DELETE FROM events WHERE at = 'nope'", [])
+            .unwrap();
+        change(&mut dom, |p: &mut Preferences| p.confirm_minus = false);
+        assert_eq!(save_error(&dom), None);
+        assert_eq!(days(), [day(1)], "a 2 AM tap belongs to the day before");
+    }
+
+    #[tokio::test]
+    async fn a_first_read_that_fails_says_why_and_not_no_counters() {
+        for (table, broken) in [
+            ("days", "UPDATE entries SET day = 'nope'"),
+            ("list", "UPDATE counters SET created_on = 'nope'"),
+        ] {
+            let disk = Disk::new(&format!("unread-{table}"));
+            let id = disk.add_counter("Pushups");
+            let noon = day(2).and_hms_opt(12, 0, 0).unwrap();
+            disk.store.adjust(id, noon, day(2), 1).unwrap();
+            disk.raw.execute(broken, []).unwrap();
+
+            let html = dioxus_ssr::render(&disk.open_app());
+            assert!(html.contains("form-error"), "{table}: {html}");
+            assert!(!html.contains("No counters yet"), "{table}: {html}");
+            assert!(!html.contains("Create new counter"), "{table}: {html}");
+        }
+    }
 
     #[test]
     fn sentence_case_uppercases_only_the_first_letter() {

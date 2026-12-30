@@ -340,15 +340,18 @@ pub struct Preferences {
     /// the period's total.
     pub trend_per_day: bool,
     /// Counter list order.
+    #[serde(deserialize_with = "known_or_default")]
     pub counter_order: CounterOrder,
     /// Minus buttons ask before subtracting.
     pub confirm_minus: bool,
     /// Which mark the home screen shows.
+    #[serde(deserialize_with = "known_or_default")]
     pub logo: Logo,
     /// What happens when a daily goal is met.
     #[serde(deserialize_with = "known_or_default")]
     pub celebration: Celebration,
     /// What colors the home-screen icon.
+    #[serde(deserialize_with = "known_or_default")]
     pub app_icon: AppIcon,
     /// The typeface the app's words are set in.
     #[serde(deserialize_with = "known_or_default")]
@@ -580,6 +583,20 @@ mod tests {
         assert_eq!(p.font, Font::JetBrainsMono);
         assert_eq!(p.week_start, Weekday::Sun);
         assert_eq!(p.rest_days, 5);
+    }
+
+    #[test]
+    fn an_unknown_order_logo_or_icon_falls_back_and_keeps_every_other_setting() {
+        for field in ["counter_order", "logo", "app_icon"] {
+            let stored = format!(r#"{{"week_start":"Sun","rest_days":5,"{field}":"Gone"}}"#);
+            let read: Result<Preferences, _> = serde_json::from_str(&stored);
+            let expected = Preferences {
+                week_start: Weekday::Sun,
+                rest_days: 5,
+                ..Preferences::default()
+            };
+            assert_eq!(read.ok(), Some(expected), "{field}");
+        }
     }
 
     #[test]

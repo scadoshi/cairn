@@ -119,17 +119,16 @@ impl Driver {
     }
 }
 
-/// Every counter with its entries, or why the list could not be read. A
-/// counter whose entries fail to read shows as empty.
+/// Every counter with its entries, or why any of it could not be read.
 fn load(store: &SharedStore) -> Result<Vec<Row>, String> {
     let counters = store.list_counters().map_err(|e| e.to_string())?;
-    Ok(counters
+    counters
         .into_iter()
         .map(|c| {
-            let entries = store.entries(c.id).unwrap_or_default();
-            Row::new(c, entries)
+            let entries = store.entries(c.id).map_err(|e| e.to_string())?;
+            Ok(Row::new(c, entries))
         })
-        .collect())
+        .collect()
 }
 
 /// The landing screen, which is also the counter list.

@@ -244,9 +244,10 @@ impl State {
         effects
     }
 
-    /// Whether there are no counters yet, known only once the list is read.
+    /// Whether there are no counters yet, known only once the list is read and never while the
+    /// last read failed.
     pub fn is_empty(&self) -> bool {
-        self.loaded && self.rows.is_empty()
+        self.loaded && self.error.is_none() && self.rows.is_empty()
     }
 
     /// Whether the first read is still out.
@@ -661,6 +662,14 @@ mod tests {
             "a tap that changed nothing"
         );
         assert_eq!(state.tally(CounterId(9), 1), None, "no such counter");
+    }
+
+    #[test]
+    fn a_first_read_that_fails_does_not_say_there_are_no_counters() {
+        let mut state = State::default();
+        state.update(Action::Loaded(Err("disk".to_owned())));
+        assert!(!state.is_loading() && !state.is_empty());
+        assert_eq!(state.error(), Some("disk"));
     }
 
     #[test]
