@@ -34,6 +34,8 @@ const MAIN_CSS: Asset = asset!("/assets/main.css");
 /// call with the font family and whether to wait for a status bar's room.
 const LAUNCH_JS: &str = include_str!("../../../../assets/launch.js");
 const ENTRANCE_JS: Asset = asset!("/assets/entrance.js");
+/// Keeps focus and VoiceOver out of a shut drawer that stays painted.
+const SHUT_DRAWERS_JS: Asset = asset!("/assets/shut-drawers.js");
 
 /// The store as the UI holds it: one shared handle behind both ports.
 pub type SharedStore = Arc<dyn Store + Send + Sync>;
@@ -420,6 +422,7 @@ pub fn App() -> Element {
         // Reveals cards and rolls their figures from inside the page, where it
         // keeps running while the page scrolls.
         document::Script { src: ENTRANCE_JS, defer: true }
+        document::Script { src: SHUT_DRAWERS_JS, defer: true }
         // Slides the header away as the content scrolls down and back on a scroll up.
         document::Script { {orangui::HEADER_HIDE_JS} }
         // Lifts the action docks over the keyboard.

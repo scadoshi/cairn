@@ -314,7 +314,24 @@ h2 {
 .sheet-form-drawer > .bottom-sheet:has(.counter-form) {
     transform: none;
     translate: calc(100% + var(--space-3));
+    will-change: translate;
     transition: translate 0.18s cubic-bezier(0.2, 0.8, 0.3, 1), transform 0.18s cubic-bezier(0.2, 0.8, 0.3, 1), visibility 0s linear 0.18s;
+}
+
+/* WebKit drops the paint of a drawer that is hidden or wholly off screen, and
+   painting all those shadows again stalls the opening. So a shut one stays
+   visible with 1px inside the screen, clipped away. Its text fields are hidden
+   once it is away, and shut-drawers.js keeps focus and VoiceOver off the rest. */
+.sheet-form-drawer > .bottom-sheet:not(.show):has(.counter-form) {
+    visibility: visible;
+    translate: calc(100% + var(--space-3) - 1px);
+    clip-path: inset(0 0 0 1px);
+    pointer-events: none;
+}
+
+.sheet-form-drawer > .bottom-sheet:not(.show) .counter-form :is(input, textarea) {
+    visibility: hidden;
+    transition: visibility 0s linear 0.18s;
 }
 
 .sheet-form-drawer > .bottom-sheet.show:has(.counter-form) {
@@ -329,6 +346,7 @@ h2 {
     .sheet-form-drawer > .bottom-sheet.show,
     .sheet-form-drawer > .bottom-sheet:has(.counter-form),
     .sheet-form-drawer > .bottom-sheet.show:has(.counter-form),
+    .sheet-form-drawer > .bottom-sheet:not(.show) .counter-form :is(input, textarea),
     .sheet-backdrop,
     .sheet-backdrop.show {
         transition: none;
