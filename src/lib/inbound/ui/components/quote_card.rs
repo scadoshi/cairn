@@ -9,11 +9,10 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
-use chrono::{Local, NaiveDateTime, TimeZone};
+use chrono::Local;
 use dioxus::prelude::*;
 
 use crate::domain::quote::{self, Quote};
-use crate::inbound::ui;
 
 /// The gap between two letters while a quote types out.
 const LETTER_MS: u64 = 20;
@@ -32,11 +31,11 @@ pub fn QuoteCard() -> Element {
     let mut arriving = use_signal(|| !*typed.peek());
     // Checked once a second, set only when the hour turns, so the card
     // redraws once an hour rather than every tick.
-    let mut quote = use_signal(|| quote_at(&ui::now()));
+    let mut quote = use_signal(|| quote::for_time(&Local::now()));
     use_future(move || async move {
         loop {
             tokio::time::sleep(Duration::from_secs(1)).await;
-            let next = quote_at(&ui::now());
+            let next = quote::for_time(&Local::now());
             if next != *quote.peek() {
                 quote.set(next);
                 typed.set(false);
@@ -45,8 +44,7 @@ pub fn QuoteCard() -> Element {
         }
     });
 
-    // `None` across a daylight saving gap: rather than guess an offset, the
-    // card sits the hour out.
+    // `None` only with no quotes to show.
     let Some(Quote {
         text,
         author,
@@ -75,12 +73,6 @@ pub fn QuoteCard() -> Element {
             p { class: cite, "{author}, {source}" }
         }
     }
-}
-
-/// The quote for a naive local time, `None` across a daylight saving gap. The
-/// rotation works in absolute time, so the clock gets its offset back first.
-fn quote_at(at: &NaiveDateTime) -> Option<&'static Quote> {
-    quote::for_time(&Local.from_local_datetime(at).single()?)
 }
 
 /// `text`, typed out behind a block cursor that goes away once the typing stops.
@@ -125,6 +117,22 @@ fn TypedText(text: &'static str, typed: Signal<bool>) -> Element {
                     span { class: "typed-cursor" }
                 }
             }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    /// A naive local time names two moments in the hour that repeats when the
+    /// clocks go back, so the card has to read a clock that keeps its offset.
+    #[test]
+    fn the_card_reads_a_clock_with_its_offset() {
+        let source = include_str!("quote_card.rs");
+        let (card, _) = source
+            .split_once("#[cfg(test)]")
+            .expect("the tests follow the card");
+        for naive in ["ui::now()", "from_local_datetime", ".single()"] {
+            assert!(!card.contains(naive), "the card goes through {naive}");
         }
     }
 }

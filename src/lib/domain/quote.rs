@@ -509,7 +509,7 @@ pub const QUOTES: &[Quote] = &[
 
 #[cfg(test)]
 mod tests {
-    use chrono::{TimeZone, Utc};
+    use chrono::{FixedOffset, TimeZone, Utc};
 
     use super::*;
 
@@ -564,6 +564,19 @@ mod tests {
             }
         }
         assert_eq!(adjacent, 0, "{adjacent} hours land on a neighboring quote");
+    }
+
+    #[test]
+    fn the_hour_that_repeats_has_a_quote_each_time() {
+        let half_past_one = |offset_hours: i32| {
+            FixedOffset::west_opt(offset_hours * 3600)
+                .unwrap()
+                .with_ymd_and_hms(2026, 11, 1, 1, 30, 0)
+                .unwrap()
+        };
+        let first = for_time(&half_past_one(7)).expect("a quote before the clocks go back");
+        let second = for_time(&half_past_one(8)).expect("a quote after they do");
+        assert_ne!(first, second);
     }
 
     #[test]
