@@ -1784,16 +1784,22 @@ h2 {
 }
 
 /* A counter's figures as two rows of two, today and month over year and
-   lifetime, so full numbers fit beside the rings. */
+   lifetime. The columns are equal, so month and lifetime start at the same
+   place on every counter whatever its numbers. */
 .ring-grid {
     display: grid;
-    grid-template-columns: repeat(2, auto);
-    justify-content: start;
+    grid-template-columns: repeat(2, 1fr);
     gap: var(--space-3) var(--space-5);
 }
 
 .ring-grid > .ring-figure {
     max-width: none;
+}
+
+/* The longest totals borrow 8px of the section's side padding before they
+   push the column out of line. */
+.ring-grid > .ring-figure:nth-child(even) {
+    margin-right: calc(-1 * var(--space-2));
 }
 
 /* A figure can't break inside its digits. Columns too wide for the room
