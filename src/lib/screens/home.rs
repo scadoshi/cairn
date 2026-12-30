@@ -153,6 +153,7 @@ impl State {
             Action::Loaded(Ok(rows)) => {
                 self.loaded = true;
                 self.rows = rows;
+                self.error = None;
                 Vec::new()
             }
             // The last list stays up under the message.
@@ -260,7 +261,7 @@ impl State {
         Tally::new(row.counter.name.as_str(), applied)
     }
 
-    /// Why the list last failed to load, if it did.
+    /// Why the last read of the list failed, if it did.
     pub fn error(&self) -> Option<&str> {
         self.error.as_deref()
     }
@@ -660,5 +661,13 @@ mod tests {
             "a tap that changed nothing"
         );
         assert_eq!(state.tally(CounterId(9), 1), None, "no such counter");
+    }
+
+    #[test]
+    fn a_good_read_takes_the_message_with_it() {
+        let mut state = loaded(vec![row(1, "Pushups", None, &[])]);
+        state.update(Action::Loaded(Err("disk".to_owned())));
+        state.update(Action::Loaded(Ok(vec![row(1, "Pushups", None, &[])])));
+        assert_eq!(state.error(), None);
     }
 }

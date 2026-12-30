@@ -179,9 +179,11 @@ impl State {
     }
 
     /// Takes each read that worked; a failed one keeps what was there and
-    /// leaves its message, the last failure winning.
+    /// leaves its message, the last failure winning. The message from an
+    /// earlier read goes.
     fn loaded(&mut self, loaded: Loaded) {
         self.loaded = true;
+        self.notice = None;
         match loaded.counter {
             Ok(counter) => self.counter = counter,
             Err(e) => self.notice = Some(e),
@@ -295,7 +297,7 @@ impl State {
         &self.events
     }
 
-    /// Why a read last failed, if one did.
+    /// Why the last read failed, if it did.
     pub fn notice(&self) -> Option<&str> {
         self.notice.as_deref()
     }
@@ -562,5 +564,20 @@ mod tests {
         );
         assert_eq!(state.tally(0), None, "a tap that changed nothing");
         assert_eq!(State::default().tally(1), None, "not loaded yet");
+    }
+
+    #[test]
+    fn a_good_read_takes_the_notice_with_it() {
+        let mut state = loaded(None, &[(11, 8, 3)]);
+        let answer = |entries| Loaded {
+            counter: Ok(None),
+            entries,
+            events: Ok(Vec::new()),
+        };
+        state.update(Action::Loaded(answer(Err("busy".to_owned()))));
+        state.update(Action::Loaded(answer(Err("disk".to_owned()))));
+        assert_eq!(state.notice(), Some("disk"), "still failing");
+        state.update(Action::Loaded(answer(Ok(Vec::new()))));
+        assert_eq!(state.notice(), None);
     }
 }
