@@ -88,10 +88,7 @@ impl CounterFormState {
     fn set(&mut self, fields: &Fields) {
         self.name.set(fields.name.clone());
         self.amount.set(fields.amount.clone());
-        // A counter without a goal leaves the unit as it was.
-        if !fields.amount.is_empty() {
-            self.unit.set(fields.unit);
-        }
+        self.unit.set(fields.unit);
         self.step.set(fields.step);
         self.big_step.set(fields.big_step);
         self.celebration.set(fields.celebration);
@@ -473,6 +470,24 @@ mod tests {
             assert!(errors.big_step.is_some(), "{errors:?}");
             assert!(errors.goal.is_none(), "{errors:?}");
             assert!(errors.step.is_none(), "{errors:?}");
+        });
+    }
+
+    #[test]
+    fn a_blank_form_goes_back_to_per_day() {
+        let mut dom = VirtualDom::new(|| rsx! {});
+        dom.rebuild_in_place();
+        dom.in_scope(ScopeId::APP, || {
+            let per_year = Fields::of("Pushups", Some(Goal::PerYear(365)), 1, None, None);
+            let no_goal = Fields::of("Water", None, 1, None, None);
+            let mut state = CounterFormState::default();
+            state.set(&per_year);
+            assert_eq!((state.unit)(), GoalUnit::Year, "a goal per year loads");
+            state.clear();
+            assert_eq!((state.unit)(), GoalUnit::Day, "after a clear");
+            state.set(&per_year);
+            state.set(&no_goal);
+            assert_eq!((state.unit)(), GoalUnit::Day, "after no goal");
         });
     }
 
