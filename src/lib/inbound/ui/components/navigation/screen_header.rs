@@ -6,10 +6,11 @@
 //! and back on a scroll up.
 
 use dioxus::prelude::*;
+use orangui::icons::CHEVRON_LEFT;
 use orangui::{IconButton, InfoButton, MoreMenu, MoreMenuItem, PageHeader};
 
 use super::menu::{Menu, MenuOpen};
-use crate::inbound::ui::components::icons::{BACK, MENU};
+use crate::inbound::ui::components::icons::MENU;
 use crate::inbound::ui::router::Route;
 
 /// The header bar titled `title`.
@@ -53,7 +54,7 @@ pub fn ScreenHeader(
                 title,
                 leading: rsx! {
                     if let Some(back) = back {
-                        IconButton { label: "Back", path: BACK, onclick: move |_| back.call(()) }
+                        IconButton { label: "Back", path: CHEVRON_LEFT, onclick: move |_| back.call(()) }
                     }
                 },
                 trailing: buttons,
