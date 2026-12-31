@@ -6,6 +6,15 @@ Every entry added here also goes into portfolio's `src/changelog.rs` in the same
 
 ## Unreleased
 
+- The week over New Year counts all its days in Trends, in both years.
+- An entry dated tomorrow counts its day in the rings, Bests, the year's figures and the streak.
+- Deleting a counter goes back to the screen you were on before it, and Back skips the deleted counter.
+- Settings that can't be read are kept until you change one.
+- A new day start is saved only once past taps have moved to match it.
+- The 60 day chart's 7-day average covers a whole week at every point.
+- Create counter always opens on Per day.
+- Home keeps its quote through the hour that repeats when the clocks go back.
+- A counter that can't be read says so with Retry, and the others stay on Home.
 - On Android, pressing Back on Home leaves the app instead of crashing it, and it opens again where you were.
 - By year keeps a counter's first year at its real daily average after New Year, counted from the day the counter was made.
 - Typing fast in a counter's name or goal no longer loses letters while the phone is busy.
