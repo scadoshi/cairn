@@ -6,68 +6,95 @@ Every entry added here also goes into portfolio's `src/changelog.rs` in the same
 
 ## Unreleased
 
-- The week over New Year counts all its days in Trends, in both years.
-- An entry dated tomorrow counts its day in the rings, Bests, the year's figures and the streak.
-- Deleting a counter goes back to the screen you were on before it, and Back skips the deleted counter.
-- Settings that can't be read are kept until you change one.
-- A new day start is saved only once past taps have moved to match it.
-- The 60 day chart's 7-day average covers a whole week at every point.
-- Create counter always opens on Per day.
-- Home keeps its quote through the hour that repeats when the clocks go back.
-- A counter that can't be read says so with Retry, and the others stay on Home.
-- On Android, pressing Back on Home leaves the app instead of crashing it, and it opens again where you were.
-- By year keeps a counter's first year at its real daily average after New Year, counted from the day the counter was made.
-- Typing fast in a counter's name or goal no longer loses letters while the phone is busy.
-- A goal too large to keep says the most it can be.
-- In Edit counter, tapping the word Name or Goal puts the cursor in its box, as in Create.
-- The menu has a Home button, first in its row of icons, in place of the word Home at the top of the counters.
-- Shorter headings, labels and hints across the app, and the minus dialog says in its title that it takes from today.
-- A picked theme slides the marker to its row, then the new colors fade in, in place of a sweep across the screen.
-- A second quick tap on Cancel, Close, Save or a counter's dots menu no longer presses what was behind the dialog, drawer or menu.
-- Each field in the Create and Edit counter drawer has its own ?, in place of one in the drawer's header.
-- A play button beside Goal animation in that drawer plays the pick, and play in Settings is now the size of the ? beside it.
-- Progress bars, and the fill inside the goal rings, take square, squircle or round ends from the Ring shape setting, however short the bar.
-- On Vantablack, drawers, dialogs and menus have a faint edge.
-- A counter's Total, Per day, Active days and All days buttons sit under the trend chart, smaller than the chart picks.
-- The Trends hint says Weeks and Months cover this year and what Active days and All days count, and the Ring shape hint names the counter's screen.
-- Themes open from the palette in the menu, and Settings no longer has a Theme row.
-- Neovim is with the black and gray themes.
+## 1.9.0, 2027-01-01
+
+- A new look, with each counter on Home a full-width section of the screen.
+- Every icon is a filled shape, easier to see at a glance.
+- Every button has the same gray and changes while held.
+- Goals, dates and pace have their own colors in every theme.
 - Drawers sit on the page color, with their title and x at the same edges as the menu's.
-- Every button has the same gray and changes while held, and the menu's icons line up with its title.
-- A counter's screen draws its figures as rings and bars in place of rows of numbers.
-- A yellow tag on Home says how far behind pace the year is.
-- Goal rings and their color marks are squircles, and Settings has a Ring shape option for circles or squares, with a preview that morphs between them.
-- A new look built on the same kit as zwipe, with each counter on Home a full-width section of the screen and new buttons, chips, drawers and menu.
-- Goals, dates and pace have their own colors in every theme, and the Every day grid uses the theme's accent.
-- A counter opens from the arrow button beside its name.
-- On Home, a counter's edit button sits beside its open button.
-- Delete sits in the dots menu beside a counter's name.
 - Settings has a Font option, JetBrains Mono or Iosevka Aile.
+- A picked theme's colors fade in, and so does a picked font.
 - Cairn opens straight to Home, with no splash screen.
-- A new counter's pace counts from the day it was made, not January 1.
-- Today's share of a goal is due today, so pace shows it as behind until you log it.
-- A counter made partway through the year celebrates goal marks against its own target.
-- The note from the developer and About open in the middle of the screen over the menu, which stays open behind them.
-- A tap between two chips picks the nearer one.
-- Seven new quotes from ultra runner Mark Dowdle.
-- The This week chart shows Monday's count.
-- Home counters with a goal show rings that fill for today, this month and this year, beside their figures, and move with every tap.
-- Home's totals sit in one row, with goals met as a count over its total.
+- On Vantablack, drawers, dialogs and menus have a faint edge.
+
+## 1.8.0, 2027-01-01
+
+- Home counters with a goal show rings that fill for today, this month and this year.
+- A goal counter's figures sit beside its rings, each as a count over its target.
+- Goal rings are squircles, with a Ring shape setting for circles or squares.
+- Progress bars take square, squircle or round ends from the Ring shape setting.
 - A new counter's rings show from the start, and the first tap no longer pushes Home down.
+- A yellow tag on Home says how far behind pace the year is.
+- A counter whose year goal is reached reads goal met, with nothing left to go today.
+- A counter made partway through the year celebrates goal marks against its own target.
+- A goal's tenth is celebrated only once you reach it.
+- The Pulse celebration's rings follow the rounded corners of the phone's screen.
+
+## 1.7.0, 2027-01-01
+
+- A counter's screen draws its figures as rings and bars in place of rows of numbers.
+- A counter's screen shows exact counts instead of rounding from ten thousand up.
+- A counter opens from the arrow button beside its name, next to its edit button.
+- Delete sits in the dots menu beside a counter's name.
+- Home's totals sit in one row, with goals met as a count over its total.
+- Home's top totals shorten big numbers from a thousand up, to two decimals at most.
 - With no counters yet, Home centers a Create new counter button below the quote.
 - Home's title is centered over a line, as on the other screens.
-- A streak of one reads 1 day.
-- The Pulse celebration's rings round like the phone's screen.
-- Today, this month and this year read as a count over the ring's target.
-- Home's top totals shorten big numbers from 1,000 up, so 1,125 reads 1.12k.
-- A goal counter on Home sets its figures in two rows of two beside the rings, with full numbers, and month and lifetime line up from one counter to the next.
-- A counter's screen shows exact counts, so 99,999 of 100,000 no longer reads 100k.
-- A counter whose year goal is reached reads goal met, with nothing left to go today, and counts in Home's goals met.
-- A +1 then a -1 leaves a toast saying the counter is back where it was, in place of +0.
-- With a hint open, one tap on another ? opens that one, and Escape closes the hint alone.
-- The best week says Week of its date, and the Hour chart writes its hours as Settings does, 8am and 8pm.
+- The best week says Week of its date.
+- The Hour chart writes its hours the way Settings does.
+
+## 1.6.0, 2027-01-01
+
+- The menu has a Home button, first in its row of icons.
+- Themes open from the palette in the menu, and Settings no longer has a Theme row.
+- Each field in the Create and Edit counter drawer has its own ?.
+- A play button beside Goal animation plays the pick.
+- Seven new quotes from ultra runner Mark Dowdle.
+- Shorter headings, labels and hints across the app.
+- The note from the developer and About open over the menu, which stays open.
 - Settings' second export row is named Spreadsheet, with an Export CSV button.
 - Settings labels are a little larger.
+- Neovim is with the black and gray themes.
+
+## 1.5.4, 2027-01-01
+
+- A new counter's pace counts from the day it was made, not January 1.
+- By year keeps a counter's first year at its real daily average after New Year.
+- Today's share of a goal is due today, so pace shows it as behind until you log it.
+- The week over New Year counts all its days in Trends, in both years.
+- The 60 day chart's 7-day average covers a whole week at every point.
+- An entry dated tomorrow counts its day in the rings, the year's figures and the streak.
+- The This week chart shows Monday's count.
+- A counter's Total, Per day, Active days and All days buttons sit under the trend chart.
+- The Trends hint says what Active days and All days count.
+- A streak of one reads 1 day.
+
+## 1.5.3, 2027-01-01
+
+- Typing fast in a counter's name or goal no longer loses letters while the phone is busy.
+- In Edit counter, tapping the word Name or Goal puts the cursor in its box, as in Create.
+- Create counter always opens on Per day.
+- A goal too large to keep says the most it can be.
+- Create counter and Edit counter slide away when you close them.
+- With Reduce Motion on, drawers open and close at once.
+- A quick second tap on Cancel, Close or Save no longer presses what was behind it.
+- A tap between two chips picks the nearer one.
+- With a hint open, one tap on another ? opens that one, and Escape closes the hint alone.
+- A +1 then a -1 leaves a toast saying the counter is back where it was, in place of +0.
+
+## 1.5.2, 2027-01-01
+
+- A tap or an update cut off part way no longer loses a count or stops Cairn opening.
+- A counter that can't be read says so with Retry, and the others stay on Home.
+- Settings that can't be read are kept until you change one.
+- A new day start is saved only once past taps have moved to match it.
+- Every counter exports to its own CSV file, even when names are alike.
+- Home opens at once when all seven days are set as rest days.
+- Deleting a counter goes back to the screen you were on before it.
+- An error message goes away as soon as the next read works.
+- Home keeps its quote through the hour that repeats when the clocks go back.
+- On Android, Back on Home leaves the app instead of crashing it.
 
 ## 1.5.1, 2026-12-02
 
