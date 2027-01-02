@@ -30,21 +30,17 @@ Count the things you do, for life. One tap a day, and the total breaks down by y
 
 ## Description
 
-Cairn counts the things you do, for life. Name a counter, log how many you did today, and the number goes up and stays up.
+Cairn counts the things you do, for life. Name a counter, tap when you do the thing, and the total only goes up.
 
-A lifetime total on its own is trivia. So every counter also shows this year's total, the average per day, what day of the year it is, and, if you set a goal, whether you're ahead or behind and what today needs to be to catch up.
+It was built for pull-ups and push-ups, but pages read or miles run work just as well. Anything you count in whole numbers does.
 
-Built to track pull-ups and push-ups, and it counts anything that happens in whole numbers: pages read, miles run, days without.
+Set a goal and three rings fill for today, this month and this year. Cairn tells you if you're ahead or behind, and what today needs to be to catch up. Rest days don't count against you. Hit the goal and you get a little celebration.
 
-- Today across every counter on one screen, then a quote
-- Sixty days of history and a heatmap for every counter
-- Goals with pace: ahead, behind, and the number today needs
-- Rest days that don't count against you
-- A celebration when you hit a goal, your pick of several
-- 50 color themes, dark and light, including colorblind-accessible ones, and an app icon to match any of them
-- Export is a CSV of two columns, day and count, because that's all the raw data is
+Each counter keeps its whole history: a heatmap, trends, your best days, and every year side by side.
 
-Everything lives on your phone. No account, no server, nothing leaves the device.
+There are 45 color themes, a quote on the home screen, and a CSV export if you want your numbers somewhere else.
+
+Everything stays on your phone. No account, no server, no ads.
 
 ---
 
@@ -108,4 +104,4 @@ Data Not Collected. Nothing leaves the device; there is no account, no analytics
 
 ## Screenshots
 
-The current set is [`store-screenshots/2026-11-08/`](../../../store-screenshots/2026-11-08/README.md): five per store in Gruvbox dark, from the Android emulator with demo data. `app-store/` holds 1206x2622 PNGs for App Store Connect's iPhone slot ("iPhone with Dynamic Island (medium display)", which takes 1206x2622 or 1179x2556), and `play/` holds 1080x1920 ones for Google Play. Its README gives the order. The numbers are made up, so no real data is on the store. Redo the set when the screens change. From April 2027 Apple also wants iPhone Duo screenshots for apps on the iOS 27.1 SDK or later.
+The current set is [`store-screenshots/2027-01-01/`](../../../store-screenshots/2027-01-01/README.md): five 1206x2622 PNGs in `app-store/` for App Store Connect's iPhone slot, from Cairn 1.9.0 on the iOS simulator in Gruvbox dark with demo data. Its README gives the order. The numbers are made up, so no real data is on the store. Redo the set when the screens change. From April 2027 Apple also wants iPhone Duo screenshots for apps on the iOS 27.1 SDK or later.
